@@ -3,7 +3,7 @@ import {readdir,readFile,mkdir,copyFile} from 'node:fs/promises'
 import path from 'node:path'
 const assets={}
 const base=path.resolve('dist/client')
-const types={'.css':'text/css','.html':'text/html','.js':'application/javascript','.woff2':'font/woff2','.svg':'image/svg+xml','.json':'application/json','.png':'image/png'}
+const types={'.css':'text/css','.html':'text/html','.js':'application/javascript','.woff2':'font/woff2','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.webp':'image/webp'}
 async function walk(dir){
   for(const entry of await readdir(dir,{withFileTypes:true})){
     const file=path.join(dir,entry.name)
