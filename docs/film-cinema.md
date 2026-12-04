@@ -21,9 +21,9 @@ Generation outputs: `exec-eb3ffd79-8d0a-4693-94b5-5a62b6c7f9f8.png` and `exec-ee
 
 - 25 unit tests, including monotonic chapter clocks, actual UTC calendar placement, exclusion of future observations and empty-history behavior.
 - TypeScript and the production build pass.
-- Headless Chrome rendering: twelve landscape and twelve portrait compositions, zero page or shader errors in the render harness.
+- Headless Chrome rendering: twelve landscape and twelve portrait compositions, zero page or shader errors in the render harness. Empty-history and 5,000-signature profiles also rendered all twelve chapters without errors.
 - 36 compositor endpoint/color checks across nine modes; channel error at most two levels.
-- 33 boundary continuity checks; largest mean RGB difference across a 0.2ms boundary interval was 0.061/255.
+- 33 boundary continuity checks; largest mean RGB difference across a 0.2ms boundary interval remained below 0.1/255.
 - Full 1920×1080 recording with generated stereo sound, plus an isolated final-chapter recording. The first recording exposed truncated video despite complete audio; explicit canvas readback and frame requests corrected the offscreen capture path. The corrected MP4 contains 120.042 seconds of H.264 video and 120.127 seconds of AAC stereo audio at 1920?1080; the decoded last second contains the closing card. Average encoded cadence on this machine was 25.48 fps. An ffmpeg scene-change scan found no frames above the 0.35 hard-cut threshold.
 - Physical iOS/Android export and subjective audio listening on those devices remain unverified. Browser scheduling can lower the encoded frame rate on busy devices.
 
