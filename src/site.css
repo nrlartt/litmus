@@ -61,7 +61,7 @@ body.exporting #monitor{pointer-events:none}
 .atmo .atmo-head h1{max-width:8ch;grid-row:2/4}.atmo .atmo-head .atmo-deck{grid-column:2}
 .atmo .atmo-figure{height:clamp(370px,39vw,550px)!important}
 .weather-probe{display:flex;align-items:center;gap:32px;border:1px solid #ffffff18;border-radius:10px;padding:17px 22px;background:#ffffff03;margin:20px 0}.weather-probe label{font:13px system-ui,sans-serif!important;color:#b2c2ca!important;letter-spacing:0!important;text-transform:none!important;flex:1;margin:0!important}.weather-probe input{display:block;width:100%;accent-color:#a9ded6;margin-top:10px}.weather-probe output{font:13px var(--mono);color:#d1e3e5}
-@media(max-width:760px){.atmo .atmo-footnote>span{flex:0 0 100%}.atmo .atmo-footnote{align-items:center}.atmo .atmo-motion{margin-left:auto}}
+@media(max-width:760px){.atmo .atmo-footnote>span{flex:0 0 100%!important}.atmo .atmo-footnote{align-items:center}.atmo .atmo-motion{margin-left:auto}}
 .forest-lab .fl-intro p{max-width:44ch}.forest-lab .fl-art{box-shadow:0 25px 80px #0003}.forest-lab .fl-actions [data-png]{background:#c2dfa5;color:#1b2c20;border-color:#c2dfa5;padding:12px 20px}
 .forest-lab .share-caption input{width:100%;max-width:none}.forest-lab .share-copy>p{max-width:40ch}.forest-lab .share-copy .share-eyebrow{color:#c2dfa5}
 @media(max-width:760px){.atmo .atmo-head h1{max-width:9ch;font-size:66px!important}.atmo .atmo-figure{height:360px!important}.weather-probe{flex-direction:column;align-items:stretch;gap:14px;padding:15px}.weather-probe output{font-size:12px}.atmo .atmo-share-top{margin-top:18px}.share-caption input{min-width:0}}
