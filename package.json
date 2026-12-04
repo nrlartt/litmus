@@ -10,13 +10,17 @@
     "dev": "vite --host 127.0.0.1",
     "test": "tsx --test tests/*.test.ts",
     "build": "tsc --noEmit && vite build && node scripts/build-worker.mjs",
-    "start": "vite --host 127.0.0.1"
+    "start": "node --env-file-if-exists=.env scripts/serve.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
+    "@types/three": "^0.187.0",
     "esbuild": "^0.25.0",
     "tsx": "^4.20.0",
     "typescript": "~5.9.0",
     "vite": "^7.3.0"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
   }
 }

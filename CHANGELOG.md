@@ -5,3 +5,9 @@
 - Created a project-local Git repository. The workspace started empty inside an unrelated parent Git working tree.
 - Chose CoinGecko's four Solana wallet endpoints and finalized Solana RPC. Use direct signatures for age and native SOL flows. Keep missing basis, prices and dates explicit.
 - Checked two GeckoTerminal fills against onchain transfer amounts. Paid wallet entitlement and latency need verification with the project key.
+- Verified paid wallet endpoints with the configured server-only key and deployed the working preview on Railway.
+- Replaced the chapter gallery and insight grid with a centered wallet entry, full-screen player and compact export area. Added shared navigation, responsive dark styling, real loading phases, keyboard focus containment and persistent sample labeling.
+- Extended export to the complete ten-scene, 100-second film. Added score capture, MP4/AAC preference, cancellation, progress and a PNG fallback. Hidden-tab exports stop explicitly.
+- Added Long Tail Forest, Market Weather and Market Sound routes powered by a bounded CoinGecko market sample. Weekly rings remain empty without directly observed history. The personal garden intersects positive wallet balances with this cohort.
+- Validated twelve core/data tests, desktop and 390px layouts in both languages, poster and WAV downloads, and complete vertical film capture. Physical mobile browser export verification remains outstanding.
+- Preserved the independently developed cinematic scene renderer while updating the surrounding product interface.

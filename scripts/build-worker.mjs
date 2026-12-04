@@ -18,5 +18,5 @@ await mkdir('dist/.openai',{recursive:true})
 await copyFile('.openai/hosting.json','dist/.openai/hosting.json')
 await build({stdin:{contents:`import {api} from './server/api';const assets=${JSON.stringify(assets)};
 export default {async fetch(req,env){const p=new URL(req.url).pathname;if(p.startsWith('/api/'))return api(req,env,req.headers.get('cf-connecting-ip')||'shared');
-const a=assets[p==='/'?'/index.html':p];if(!a)return new Response('Not found',{status:404});
+const a=assets[['/','/forest','/weather','/sound'].includes(p.replace(/\\/$/,'')||'/')?'/index.html':p];if(!a)return new Response('Not found',{status:404});
 const bytes=Uint8Array.from(atob(a[1]),c=>c.charCodeAt(0));return new Response(req.method==='HEAD'?null:bytes,{headers:{'content-type':a[0],'cache-control':p.startsWith('/assets/')?'public,max-age=31536000,immutable':'no-cache','x-content-type-options':'nosniff'}})}}`,resolveDir:process.cwd(),loader:'js'},bundle:true,format:'esm',target:'es2022',outfile:'dist/server/index.js',minify:true})

@@ -1,0 +1,45 @@
+.forest-lab{--leaf:#bcdfa0;--cream:#f2f0db;--bark:#c1c6b8;--border:#364137;color:var(--cream);width:min(1216px,100%);margin:0 auto;padding:clamp(32px,6vw,83px) 0 56px;font-family:system-ui,sans-serif}
+.forest-lab *{box-sizing:border-box}
+.forest-lab .fl-intro{display:flex;gap:30px;align-items:flex-end;justify-content:space-between;margin-bottom:30px}
+.forest-lab .fl-title{font:400 clamp(52px,6.5vw,96px)/.99 "Instrument Serif",Georgia,serif;letter-spacing:-.04em;margin:0;color:var(--cream)}
+.forest-lab .fl-intro p,.forest-lab .fl-note{color:var(--bark);max-width:64ch;line-height:1.6}
+.forest-lab .fl-intro p{font-size:clamp(16px,1.4vw,20px);margin:13px 0 0}
+.forest-lab .fl-stamp,.forest-lab .fl-key,.forest-lab .fl-caption,.forest-lab .fl-controls label,.forest-lab .fl-field span,.forest-lab .fl-legend,.forest-lab .fl-inspector dt,.forest-lab .fl-credit,.forest-lab .fl-stat-label{font:12px/1.5 "IBM Plex Mono",monospace;letter-spacing:.045em}
+.forest-lab .fl-stamp{color:var(--leaf);white-space:nowrap}
+.forest-lab .fl-tools{border-block:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;padding:12px 0}
+.forest-lab .fl-switch,.forest-lab .fl-controls,.forest-lab .fl-actions,.forest-lab .fl-garden-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.forest-lab button,.forest-lab select,.forest-lab input,.forest-lab .fl-link{border:1px solid var(--border);border-radius:5px;padding:10px 14px;background:#19221d;color:var(--cream);font:14px/1.35 system-ui,sans-serif;letter-spacing:0}
+.forest-lab button,.forest-lab select,.forest-lab .fl-link{cursor:pointer}
+.forest-lab button[aria-pressed=true],.forest-lab .fl-primary{background:var(--leaf);color:#17281b;border-color:var(--leaf)}
+.forest-lab button:not(:disabled):hover,.forest-lab select:hover,.forest-lab .fl-link:hover{border-color:var(--leaf)}
+.forest-lab button:disabled{opacity:.55;cursor:progress}
+.forest-lab :focus-visible{outline:2px solid #e2efae;outline-offset:3px}
+.forest-lab input{width:min(320px,100%);background:#121b15;color:var(--cream)}
+.forest-lab .fl-controls label{color:var(--bark);margin:0;display:inline}
+.forest-lab .fl-garden{padding:18px 0 0}
+.forest-lab .fl-garden-form{margin-top:9px}
+.forest-lab .fl-field span{display:block;color:var(--bark);text-transform:uppercase}
+.forest-lab .fl-note{font-size:14px;margin:10px 0}
+.forest-lab .fl-note:empty{display:none}
+.forest-lab .fl-art{margin:22px 0 0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#12231c}
+.forest-lab .fl-scene{width:100%;height:clamp(310px,38vw,440px);display:block;touch-action:pan-y}
+.forest-lab .fl-figfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:#131d17;border-top:1px solid #354438;flex-wrap:wrap}
+.forest-lab .fl-credit{display:inline-flex;gap:6px;align-items:center;color:#d9decb;text-decoration:none;letter-spacing:0}
+.forest-lab .fl-credit img{width:15px;height:15px}
+.forest-lab .fl-legend{display:flex;gap:13px;align-items:center;flex-wrap:wrap;color:#d9decb;letter-spacing:0}
+.forest-lab .fl-legend span{display:inline-flex;gap:6px;align-items:center}
+.forest-lab .fl-legend i{width:7px;height:7px;border-radius:50%;background:#b6d494;display:block}
+.forest-lab .fl-legend i.fl-thin{background:#dac88b}.forest-lab .fl-legend i.fl-fallen{background:#b58f77}
+.forest-lab .fl-below{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:clamp(22px,4vw,60px);padding:24px 0;border-bottom:1px solid var(--border)}
+.forest-lab .fl-insight{font:400 clamp(29px,3vw,42px)/1.09 "Instrument Serif",Georgia,serif;letter-spacing:-.015em;color:var(--cream);margin:0 0 10px}
+.forest-lab .fl-inspector{border-left:1px solid var(--border);padding-left:clamp(18px,2.5vw,36px)}
+.forest-lab .fl-inspector dl{display:grid;grid-template-columns:1fr auto;gap:7px 15px;margin:13px 0 0}
+.forest-lab .fl-inspector dd,.forest-lab .fl-inspector dt{margin:0}.forest-lab .fl-inspector dt{color:var(--bark)}
+.forest-lab .fl-inspector dd{font-size:14px;text-align:right}
+.forest-lab .fl-rings{display:flex;align-items:center;gap:12px;color:var(--bark);font-size:13px;margin-top:12px}
+.forest-lab .fl-rings canvas{width:70px;height:70px;flex:none}
+.forest-lab .fl-inspector select{max-width:100%;margin-top:6px}
+.forest-lab .fl-actions{margin-top:20px}.forest-lab .fl-link{text-decoration:none}
+.forest-lab details{color:var(--bark);margin:18px 0 0}.forest-lab summary{cursor:pointer}
+.forest-lab details p{max-width:85ch;font-size:14px;line-height:1.6}.forest-lab .fl-garden[hidden]{display:none}
+@media(max-width:660px){.forest-lab .fl-intro{display:block}.forest-lab .fl-stamp{display:block;margin-top:14px}.forest-lab .fl-below{grid-template-columns:1fr}.forest-lab .fl-inspector{border:0;border-top:1px solid var(--border);padding:18px 0 0}.forest-lab .fl-controls{width:100%}.forest-lab .fl-scene{height:315px}.forest-lab .fl-figfoot{padding:9px 11px}.forest-lab .fl-garden-form input{width:100%}}

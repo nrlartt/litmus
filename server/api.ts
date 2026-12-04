@@ -2,6 +2,7 @@ import {insights} from '../core/insights'
 import {isAddress} from '../core/address'
 import {POLICY} from '../core/config'
 import {ApiError,randomActive,wallet,type Env} from './wallet'
+import {market} from './market'
 const cache=new Map<string,{until:number;value:Awaited<ReturnType<typeof wallet>>}>()
 const limits=new Map<string,{until:number;count:number}>()
 function allowed(ip:string){
@@ -18,9 +19,10 @@ const error=(e:unknown)=>e instanceof ApiError?e:new ApiError('upstream',502)
 export async function api(request:Request,env:Env,ip:string){
   const url=new URL(request.url)
   if(request.method!=='GET')return Response.json({error:'method'},{status:405,headers:{Allow:'GET'}})
-  if(!['/api/wallet','/api/active'].includes(url.pathname))return Response.json({error:'missing'},{status:404})
+  if(!['/api/wallet','/api/active','/api/market'].includes(url.pathname))return Response.json({error:'missing'},{status:404})
   if(!allowed(ip))return Response.json({error:'rate'},{status:429,headers:{'Retry-After':'60'}})
   try{
+    if(url.pathname==='/api/market')return Response.json(await market(env),{headers:{'Cache-Control':'public, max-age=60, s-maxage=600'}})
     if(url.pathname==='/api/active')return Response.json({address:await randomActive(env)})
     const address=(url.searchParams.get('address')??'').trim()
     if(!isAddress(address))throw new ApiError('address',400)

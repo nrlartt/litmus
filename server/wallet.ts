@@ -150,8 +150,15 @@ export async function wallet(address:string,env:Env,progress:(phase:string)=>voi
     }
   }
   const txCount=signatures?.length??null
+  const firstSource=dates.length?'Solana finalized signatures':'CoinGecko wallet activity'
+  if(!dates.length){
+    for(const {attributes:a} of [...fills,...(transfers?.data??[])]){
+      const ts=Date.parse(a.block_timestamp)/1000
+      if(Number.isFinite(ts))dates.push(ts)
+    }
+  }
   if(txCount===0 && balances.total_holdings===0 && history?.data.length===0 && (pnl?.data.attributes.total_tokens??0)===0) throw new ApiError('empty',404)
   coverage.push('scope')
   if(!capitalComplete)coverage.push('capital')
-  return {address,sample:false,asOf,firstActivityAt:dates.length?Math.min(...dates):null,firstVerified:false,txCount,txCapped:txCount===POLICY.signatureLimit,holdings,trades,losses,cashflows,solPrice:holdings.find(h=>h.coinId==='solana')?.price??null,capitalComplete,realizedPnL:num(pnl?.data.attributes.total_realized_pnl_usd),unrealizedPnL:num(pnl?.data.attributes.total_unrealized_pnl_usd),ranked:!!ids,source:'CoinGecko wallet data · Solana RPC',coverage:[...new Set(coverage)],tradeCount:history?fills.length:null,holdingsComplete:balances.total_holdings===holdings.length}
+  return {address,sample:false,asOf,firstSource,firstActivityAt:dates.length?Math.min(...dates):null,firstVerified:false,txCount,txCapped:txCount===POLICY.signatureLimit,holdings,trades,losses,cashflows,solPrice:holdings.find(h=>h.coinId==='solana')?.price??null,capitalComplete,realizedPnL:num(pnl?.data.attributes.total_realized_pnl_usd),unrealizedPnL:num(pnl?.data.attributes.total_unrealized_pnl_usd),ranked:!!ids,source:'CoinGecko wallet data · Solana RPC',coverage:[...new Set(coverage)],tradeCount:history?fills.length:null,holdingsComplete:balances.total_holdings===holdings.length}
 }

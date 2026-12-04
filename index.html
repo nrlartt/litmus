@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#141416">
+  <meta name="description" content="Turn a public Solana wallet into a short 3D data-driven film.">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <title>Wallet Portrait — Solana 3D Film Studio</title>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header>
+    <a class="wordmark" href="/"><img src="/mark.svg" width="36" height="36" alt="">Wallet Portrait</a>
+    <nav class="nav" aria-label="Studio navigation">
+      <a href="/" data-route="film">Wallet Film</a><a href="/forest" data-route="forest">Long Tail Forest</a><a href="/weather" data-route="weather">Market Weather</a><a href="/sound" data-route="sound">Market Sound</a>
+      <button id="lang" aria-label="Change language">EN / TR</button>
+    </nav>
+  </header>
+  <main id="main-content" tabindex="-1">
+    <section class="hero" id="studio">
+      <div class="home-horizon" aria-hidden="true"></div>
+      <div class="intro">
+        <p class="kicker"><i></i><span id="eyebrow"></span></p>
+        <h1 id="headline"></h1>
+        <p class="lead" id="lead"></p>
+        <form id="wallet-form">
+          <label for="address" id="address-label"></label>
+          <div class="inputrow">
+            <span class="input-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 8V6a2 2 0 0 1 1.5-2L17 2v3m4 7h-5v4h5"/></svg></span><input id="address" aria-describedby="wallet-note status" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="52" required>
+            <button class="primary" id="generate"></button>
+          </div>
+        </form>
+        <p class="wallet-note" id="wallet-note"></p>
+        <div class="alternates">
+          <button type="button" class="textbutton" id="sample"></button>
+          <span aria-hidden="true">·</span>
+          <button class="textbutton" id="random"></button>
+        </div>
+        <p id="status" role="status" aria-live="polite"></p>
+        <ol id="wallet-progress" hidden aria-hidden="true"><li data-phase="reading"></li><li data-phase="pricing"></li><li data-phase="building"></li></ol>
+      </div>
+
+    </section>
+    <div id="result" hidden>
+      <div class="monitor" id="monitor">
+        <div class="monitor-top">
+          <span id="monitor-title"></span>
+          <span id="mode"></span>
+        </div>
+        <div class="cover" id="cover">
+          <canvas id="poster" aria-hidden="true"></canvas>
+          <div class="poster-meta"><span>SOLANA</span><span id="poster-address"></span></div>
+          <div class="poster-caption"><span id="poster-caption"></span><strong id="poster-name"></strong></div>
+          <button id="play-cover" class="round" aria-label="Play film">▶</button>
+        </div>
+        <div id="player" hidden>
+          <canvas id="screen" aria-label="Wallet film"></canvas>
+        </div>
+        <div class="transport">
+          <button id="prev" aria-label="Previous chapter">│◂</button>
+          <button id="play" aria-label="Play">▶</button>
+          <input id="seek" type="range" min="0" max="2399" value="0" aria-label="Film position">
+          <span id="time">00:00 / 01:40</span>
+          <button id="skip" aria-label="Next chapter">▸│</button>
+          <button id="mute" aria-label="Mute or unmute sound" aria-pressed="false">🔊</button>
+          <button id="fullscreen" aria-label="Open cinema theater">⛶</button>
+        </div>
+        <div class="credit">
+          <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer"><img src="/brand/coingecko.svg" alt="">Data by CoinGecko API</a>
+          <span class="shortcuts" id="shortcuts"></span>
+          <a href="https://www.geckoterminal.com/" target="_blank" rel="noreferrer"><img src="/brand/geckoterminal.svg" alt="">GeckoTerminal</a>
+        </div>
+      </div>
+
+
+    <div id="verification">
+      <details>
+        <summary id="coverage-title"></summary>
+        <div id="coverage"></div>
+      </details>
+    </div>
+
+    <section id="share">
+      <div>
+        
+        <h2 id="export-title"></h2>
+        <p id="export-description"></p>
+        <label class="privacy"><input id="hide" type="checkbox"><span id="hide-label"></span></label>
+      </div>
+      <div class="export-controls">
+        <label id="ratio-label" for="ratio"></label>
+        <select id="ratio">
+          <option>9:16</option>
+          <option>1:1</option>
+          <option>16:9</option>
+        </select>
+        <button id="video" class="primary"></button>
+        <button id="card"></button>
+        <button id="cancel-export" type="button" hidden></button>
+        <progress id="export-progress" max="100" value="0" hidden></progress>
+        <div id="share-links"></div>
+        <p role="status" id="export-status"></p>
+      </div>
+    </section>
+    </div>
+  </main>
+  <footer>
+    <a class="wordmark" href="/"><img src="/mark.svg" alt="">Wallet Portrait</a>
+    <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer"><img src="/brand/coingecko.svg" alt="">Data by CoinGecko API</a>
+  </footer>
+
+  <!-- Full-Viewport Cinema Theater Mode -->
+  <div id="theater" hidden role="dialog" aria-modal="true" aria-label="Cinema theater">
+    <canvas id="theater-screen" aria-label="3D wallet film"></canvas>
+
+    <div id="theater-top">
+      <div class="theater-brand">
+        <span class="theater-dot"></span>
+        <span id="theater-badge">SOLANA</span>
+      </div>
+      <div class="theater-actions"><button id="theater-export" type="button">Export</button>
+        <button id="theater-mute" aria-label="Mute or unmute sound" aria-pressed="false">🔊</button>
+        <button id="theater-fs" aria-label="Toggle OS fullscreen">⛶</button>
+        <button id="theater-close" aria-label="Return to studio">✕ Studio</button>
+      </div>
+    </div>
+
+    <div id="finale-bar" hidden>
+      <button id="finale-replay" class="primary"></button>
+      <button id="finale-video"></button>
+      <button id="finale-card"></button>
+      <button id="finale-studio" class="textbutton"></button>
+    </div>
+
+    <div id="theater-hud">
+      <div id="theater-chapters" role="group" aria-label="Chapters"></div>
+      <div class="theater-controls">
+        <button id="theater-prev" aria-label="Previous chapter">│◂</button>
+        <button id="theater-play" aria-label="Play or pause">Ⅱ</button>
+        <span id="theater-time">00:00 / 01:40</span>
+        <button id="theater-skip" aria-label="Next chapter">▸│</button>
+        <button id="theater-speed" aria-label="Playback speed">1× </button>
+        <span id="theater-shortcuts"></span>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/site.ts"></script>
+</body>
+</html>
