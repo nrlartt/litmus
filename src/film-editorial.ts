@@ -21,6 +21,9 @@ function lines(ctx:CanvasRenderingContext2D,value:string,x:number,y:number,size:
 function footer(ctx:CanvasRenderingContext2D,w:number,h:number,logo:HTMLImageElement,p?:WalletProfile,dark=false){
   const s=Math.min(w/1280,h/720),pad=Math.max(24,w*.055),size=Math.max(11,15*s)
   ctx.save();ctx.shadowBlur=0;ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle=dark?'#27353b':'#ebeee8';ctx.font=`${size}px ${mono}`
+  const sourceShade=ctx.createLinearGradient(0,h*.89,0,h)
+  sourceShade.addColorStop(0,dark?'#f4f1e900':'#07151a00');sourceShade.addColorStop(1,dark?'#f4f1e9ee':'#07151acc')
+  ctx.fillStyle=sourceShade;ctx.fillRect(0,h*.89,w,h*.11);ctx.fillStyle=dark?'#27353b':'#ebeee8'
   const y=h-Math.max(22,h*.04)
   if(logo.complete&&logo.naturalWidth)ctx.drawImage(logo,pad,y-size,size+2,size+2)
   ctx.fillText('Data by CoinGecko API',pad+size+10,y)
