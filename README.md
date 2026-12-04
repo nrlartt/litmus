@@ -2,9 +2,9 @@
 
 [Open Wallet Portrait](https://wallet-portrait-production.up.railway.app/) · [Three-minute demo script](DEMO_SCRIPT.md)
 
-Enter a public Solana address to create a 100-second, ten-scene film about its observed history, holdings, verifiable exits, distressed positions, SOL comparison and rule-based identity. Download the complete film with its generated score. The player, captions and export controls support English and Turkish.
+Enter a public Solana address to create a 100-second, ten-scene film about its observed history, holdings, verifiable exits, distressed positions, SOL comparison and rule-based identity. Download the complete film with its generated score. The entire site, film captions and exports use English.
 
-Explore three additional perspectives on Solana. **Long Tail Forest** shows an observed cohort of newly indexed launch pools, with filters, measured weekly reserves, a read-only personal garden and a downloadable poster. **Market Weather** turns one SOL/USDC pool's hourly volume and returns into an animated atmosphere. **Market Sound** turns those same observed candles into a playable score and a WAV file.
+Navigate between **Film**, **Long Tail Forest**, **Weather** and **Music**. Explore three additional perspectives on Solana. **Long Tail Forest** shows an observed cohort of newly indexed launch pools, with filters, measured weekly reserves, a read-only personal garden and a downloadable poster. **Weather** turns one SOL/USDC pool's hourly volume and returns into an animated atmosphere. **Music** turns those same observed candles into a playable score and a WAV file. Each exploration page has a share studio with custom headlines, square (1080×1080), portrait (1080×1350) and story (1080×1920) images, source attribution, native sharing and an X compose link.
 
 ![Centered wallet entry](docs/screens/home.png)
 ![Long Tail Forest](docs/screens/forest.png)

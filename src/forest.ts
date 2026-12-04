@@ -2,6 +2,7 @@ import type { MarketData } from '../core/market'
 import { isAddress } from '../core/address'
 import { POLICY } from '../core/config'
 import './forest.css'
+import {mountShareStudio} from './share-studio'
 
 type Tree = MarketData['trees'][number]
 type Hit = { mint:string; x:number; y:number; r:number }
@@ -94,7 +95,8 @@ function landscape(ctx:CanvasRenderingContext2D,w:number,h:number,trees:Tree[],a
   return hits
 }
 
-export function mountForest(root:HTMLElement,market:MarketData,tr:boolean):()=>void {
+export function mountForest(root:HTMLElement,market:MarketData,_tr:boolean):()=>void {
+  const tr=false
   const say=(en:string,turkish:string)=>tr?turkish:en
   const locale=tr?'tr-TR':'en-US',asOf=normalize(market.asOf)
   const date=(s:number)=>new Intl.DateTimeFormat(locale,{day:'2-digit',month:'short',timeZone:'UTC'}).format(normalize(s)*1000)
@@ -103,7 +105,7 @@ export function mountForest(root:HTMLElement,market:MarketData,tr:boolean):()=>v
   const tname=(t:Tree)=>t.symbol||t.mint.slice(0,6)+'…'
   const venueName=(v:string)=>v==='Unknown'?say('Unidentified launchpad','Platform bilinmiyor'):v
   const app=document.createElement('div');app.className='forest-lab';root.replaceChildren(app)
-  app.innerHTML=`<div class="fl-intro"><div><h1 class="fl-title">${say('Long Tail Forest','Uzun Kuyruk Ormanı')}</h1><p>${say('Explore liquidity across newly observed Solana pools, one token at a time.','Solana’da yeni gözlenen havuzların likiditesini, token token keşfet.')}</p></div><span class="fl-stamp"></span></div>
+  app.innerHTML=`<div class="fl-intro"><div><h1 class="fl-title">${say('Long Tail Forest','Uzun Kuyruk Ormanı')}</h1><p>${say('A living portrait of the long tail. Find your trees. Discover what survives. Take your forest with you.','Solana’da yeni gözlenen havuzların likiditesini, token token keşfet.')}</p></div><span class="fl-stamp"></span></div>
   <div class="fl-tools"><div class="fl-switch" role="group" aria-label="${say('Forest view','Orman görünümü')}"><button data-view="all"></button><button data-view="garden"></button></div><div class="fl-controls"><label for="fl-venue">${say('Launchpad','Platform')}</label><select id="fl-venue"></select></div></div>
   <div class="fl-garden" hidden><form class="fl-garden-form"><input data-address aria-label="${say('Public Solana wallet address','Herkese açık Solana adresi')}" placeholder="${say('Public Solana wallet address','Herkese açık Solana adresi')}" spellcheck="false" autocomplete="off"><button class="fl-primary" type="submit">${say('Find my trees','Ağaçlarımı bul')}</button><button data-connect type="button">Phantom</button></form><p class="fl-note" data-garden-note role="status"></p></div>
   <figure class="fl-art"><canvas class="fl-scene" role="img"></canvas><figcaption class="fl-figfoot"><div class="fl-legend"><span><i></i>${say('Liquid','Likit')}</span><span><i class="fl-thin"></i>${say('Thin','Sığ')}</span><span><i class="fl-fallen"></i>${say('Below $1k','1.000 $ altı')}</span></div><a class="fl-credit" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer"><img src="/brand/coingecko.svg" alt="">Data by CoinGecko API</a></figcaption></figure>
@@ -124,6 +126,7 @@ export function mountForest(root:HTMLElement,market:MarketData,tr:boolean):()=>v
   get('.fl-stamp').textContent=date(asOf-30*DAY)+' — '+date(asOf)+' UTC'
   let inGarden=false,owned:Set<string>|null=null,selected='',subset:Tree[]=[],hits:Hit[]=[]
   let disposed=false,controller:AbortController|undefined
+  let shareStudio:ReturnType<typeof mountShareStudio>|undefined
   const draw=(ctx:CanvasRenderingContext2D,w:number,h:number)=>{
     const marks=landscape(ctx,w,h,subset,asOf,selected)
     ctx.fillStyle='#d6e3c4';ctx.font='12px "IBM Plex Mono", monospace'
@@ -178,9 +181,9 @@ export function mountForest(root:HTMLElement,market:MarketData,tr:boolean):()=>v
       say('Day-seven reserve coverage','Yedinci gün rezerv kapsamı')+' · 0/'+old.length+'. '+say('Survival rate is unavailable.','Hayatta kalma oranı hesaplanamadı.')
     get<HTMLAnchorElement>('[data-x]').href='https://twitter.com/intent/tweet?text='+encodeURIComponent((inGarden?say('My Solana garden','Solana bahçem'):say('Long Tail Forest','Uzun Kuyruk Ormanı'))+' · '+summary+' @coingecko_api')+'&url='+encodeURIComponent(location.origin+location.pathname)
     for(const q of ['[data-png]','[data-share]'])get<HTMLButtonElement>(q).disabled=!total
-    inspector();repaint()
+    inspector();repaint();shareStudio?.update()
   }
-  function choose(mint:string){selected=mint;pick.value=mint;inspector();repaint()}
+  function choose(mint:string){selected=mint;pick.value=mint;inspector();repaint();shareStudio?.update()}
   pick.onchange=()=>choose(pick.value)
   canvas.onclick=e=>{
     const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top
@@ -216,28 +219,22 @@ export function mountForest(root:HTMLElement,market:MarketData,tr:boolean):()=>v
     catch{if(!disposed)gardenNote.textContent=say('Wallet connection closed. You can enter an address manually.','Cüzdan bağlantısı kapandı. Adresi elle girebilirsin.')}
     finally{connect.disabled=false}
   }
-  async function poster(share:boolean){
-    if(!subset.length)return
-    try{
-      const c=document.createElement('canvas');c.width=1440;c.height=1000
-      const ctx=c.getContext('2d')!,title=inGarden?say('My Solana garden','Solana bahçem'):say('Long Tail Forest','Uzun Kuyruk Ormanı')
-      ctx.fillStyle='#13251e';ctx.fillRect(0,0,1440,1000);ctx.fillStyle='#f1efda';ctx.font='74px "Instrument Serif",Georgia';ctx.fillText(title,56,100)
-      ctx.fillStyle='#bdcdb0';ctx.font='22px "IBM Plex Mono",monospace';ctx.fillText((select.value?venueName(select.value):say('All launchpads','Tüm platformlar'))+' · '+date(asOf-30*DAY)+' — '+date(asOf)+' UTC',56,153)
-      ctx.save();ctx.translate(0,200);landscape(ctx,1440,615,subset,asOf,selected);ctx.restore()
-      ctx.font='32px "Instrument Serif",Georgia';ctx.fillStyle='#f1efda';ctx.fillText(get('.fl-insight').textContent??'',56,877,1320)
-      const logo=new Image();logo.src='/brand/coingecko.svg';await logo.decode();ctx.drawImage(logo,56,915,34,34)
-      ctx.fillStyle='#c9d5b9';ctx.font='21px "IBM Plex Mono",monospace';ctx.fillText('Data by CoinGecko API · GeckoTerminal',104,941)
-      const blob=await new Promise<Blob>((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('PNG')),'image/png'))
-      if(disposed)return
-      const file=new File([blob],inGarden?'solana-garden.png':'long-tail-forest.png',{type:'image/png'})
-      if(share&&navigator.canShare?.({files:[file]})){await navigator.share({title,files:[file]});return}
-      const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove()
-      setTimeout(()=>URL.revokeObjectURL(url),30000)
-      shareNote.textContent=share?say('Poster saved. Attach it to your X post.','Poster kaydedildi. X gönderine ekleyebilirsin.'):say('PNG poster saved.','PNG poster kaydedildi.')
-    }catch(e){if(!disposed&&(e as Error).name!=='AbortError')shareNote.textContent=say('Could not export the poster. Please retry.','Poster kaydedilemedi. Tekrar dene.')}
-  }
-  get<HTMLButtonElement>('[data-png]').onclick=()=>void poster(false);get<HTMLButtonElement>('[data-share]').onclick=()=>void poster(true)
+  shareStudio=mountShareStudio(app,{
+    name:'Long Tail Forest',filename:'solana-forest',enabled:()=>subset.length>0,
+    get:()=>({
+      title:inGarden?'My little corner of Solana.':'Life in the long tail.',
+      caption:get('.fl-insight').textContent??'',
+      context:(inGarden?'Wallet holdings within the observed cohort. ': 'Observed launch-pool sample. ')+(select.value||'All launchpads')+' · '+subset.filter(t=>state(t.liquidity)==='unknown').length+' reserves unavailable.',
+      date:asOf,accent:'#c2dfa5',
+      metrics:[{label:'Observed tokens',value:String(subset.length)},{label:'Liquid ≥ $25k',value:String(subset.filter(t=>state(t.liquidity)==='healthy').length)},{label:'Below $1k',value:String(subset.filter(t=>state(t.liquidity)==='fallen').length)}],
+      draw:(ctx,w,h)=>{landscape(ctx,w,h,subset,asOf,selected)},
+    }),
+  })
+  get<HTMLButtonElement>('[data-png]').textContent='Create your poster'
+  get<HTMLButtonElement>('[data-png]').onclick=()=>shareStudio?.open()
+  get<HTMLButtonElement>('[data-share]').hidden=true
+  get('[data-x]').hidden=true
   const observer=new ResizeObserver(repaint);observer.observe(canvas)
   refresh()
-  return ()=>{disposed=true;controller?.abort();observer.disconnect();app.remove()}
+  return ()=>{disposed=true;controller?.abort();observer.disconnect();shareStudio?.dispose();app.remove()}
 }

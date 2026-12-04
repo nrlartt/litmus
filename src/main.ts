@@ -17,7 +17,7 @@ const address = el<HTMLInputElement>('address')
 const seek = el<HTMLInputElement>('seek')
 const hide = el<HTMLInputElement>('hide')
 
-let lang: Language = (document.documentElement.lang === 'tr' ? 'tr' : 'en')
+const lang: Language = 'en'
 const say = (en: string, tr: string) => (lang === 'en' ? en : tr)
 
 const reduced = window.matchMedia('(prefers-reduced-motion:reduce)')
@@ -119,7 +119,6 @@ function resetHudTimer() {
 
 function text() {
   document.documentElement.lang = lang
-  set('lang', lang === 'en' ? 'EN / tr' : 'en / TR')
   set('eyebrow', say('Solana · Wallet cinema', 'Solana · Cüzdan sineması'))
   el('headline').innerHTML =
     lang === 'en' ? 'Your wallet, <em>in motion.</em>' : 'Cüzdanın <em>harekete geçsin.</em>'

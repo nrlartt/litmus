@@ -1,5 +1,6 @@
 import type { MarketData } from '../core/market'
 import './atmosphere.css'
+import {mountShareStudio} from './share-studio'
 
 type Mode = 'weather' | 'sound'
 type Candle = MarketData['hourly'][number]
@@ -92,7 +93,8 @@ function sky(c: CanvasRenderingContext2D, w: number, h: number, rows: Observatio
     if(i%15===0){c.fillRect(x-size*2.6,y-.45,size*5.2,.9);c.fillRect(x-.45,y-size*2.6,.9,size*5.2)}
   }
 }
-function spectrum(c: CanvasRenderingContext2D,w:number,h:number,rows:Observation[],pos:number) {
+function spectrum(c: CanvasRenderingContext2D,w:number,h:number,rows:Observation[],pos:number,disc=true) {
+  if(disc){vinyl(c,w,h,rows,pos);return}
   const bg=c.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#171120');bg.addColorStop(.6,'#261a35');bg.addColorStop(1,'#120f1c');c.fillStyle=bg;c.fillRect(0,0,w,h)
   if(!rows.length)return
   const padding=w*.055,usable=w-padding*2,period=usable/rows.length,axis=h*.53
@@ -119,7 +121,31 @@ function spectrum(c: CanvasRenderingContext2D,w:number,h:number,rows:Observation
   c.fillStyle='#ffddaf';c.beginPath();c.moveTo(x-4,h*.1);c.lineTo(x+4,h*.1);c.lineTo(x,h*.12);c.fill()
 }
 
-export function mountAtmosphere(root:HTMLElement, market:MarketData, tr:boolean, mode:Mode):()=>void {
+function vinyl(c:CanvasRenderingContext2D,w:number,h:number,rows:Observation[],pos:number){
+  const bg=c.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#1e152b');bg.addColorStop(.6,'#100e1e');bg.addColorStop(1,'#282035');c.fillStyle=bg;c.fillRect(0,0,w,h)
+  if(!rows.length)return
+  const x=w*.5,y=h*.52,r=Math.min(w*.38,h*.39),inner=r*.43
+  const light=c.createRadialGradient(x,y,inner,x,y,r*1.5);light.addColorStop(0,'#ad75ed14');light.addColorStop(.6,'#b47eea09');light.addColorStop(1,'#00000000');c.fillStyle=light;c.fillRect(0,0,w,h)
+  for(let j=0;j<7;j++){c.beginPath();c.arc(x,y,inner*(.35+j*.12),0,TAU);c.strokeStyle='#a291bd20';c.lineWidth=.7;c.stroke()}
+  rows.forEach((b,i)=>{
+    const a=i/rows.length*TAU-Math.PI/2,active=Math.floor(pos/beat)===i
+    for(let k=0;k<15;k++){
+      const angle=a+(k+.5)/15*TAU/rows.length,level=Math.sin(k/14*Math.PI)*(.2+.8*b.strength),radius=inner+(r-inner)*(.25+.75*level)
+      const g=c.createLinearGradient(x+Math.cos(angle)*inner,y+Math.sin(angle)*inner,x+Math.cos(angle)*r,y+Math.sin(angle)*r)
+      g.addColorStop(0,'#eacba1');g.addColorStop(.4,active?'#e4c4ff':'#baa0e8');g.addColorStop(1,'#7156a3')
+      c.strokeStyle=g;c.lineWidth=Math.max(1,r/180);c.globalAlpha=active?1:.7
+      c.beginPath();c.moveTo(x+Math.cos(angle)*inner,y+Math.sin(angle)*inner);c.lineTo(x+Math.cos(angle)*radius,y+Math.sin(angle)*radius);c.stroke()
+      // Hourly return changes the outer contour; volume changes the ray lengths.
+      const outer=r*(1.04+Math.min(Math.abs(b.change),6)*.014)
+      c.strokeStyle=active?'#f3d3a4':'#b296d46b';c.lineWidth=1;c.beginPath();c.arc(x,y,outer,angle,angle+TAU/rows.length/18);c.stroke()
+    }
+  })
+  c.globalAlpha=1;c.textAlign='center';c.fillStyle='#e9ddf4';c.font=Math.round(r*.23)+'px "Instrument Serif",Georgia';c.fillText('SOL',x,y+r*.025)
+  c.fillStyle='#a89ab9';c.font=Math.max(9,Math.round(r*.055))+'px "IBM Plex Mono",monospace';c.fillText(rows.length+' HOURS / ONE SCORE',x,y+r*.15);c.textAlign='left'
+}
+
+export function mountAtmosphere(root:HTMLElement, market:MarketData, _tr:boolean, mode:Mode):()=>void {
+  const tr=false
   const txt=(en:string,turkish:string)=>tr?turkish:en
   const lang=tr?'tr-TR':'en-US',weather=mode==='weather',rows=observations(market)
   const format=(value:number,n=2)=>value.toLocaleString(lang,{maximumFractionDigits:n})
@@ -127,7 +153,7 @@ export function mountAtmosphere(root:HTMLElement, market:MarketData, tr:boolean,
   const clock=(at:number,day=false)=>new Intl.DateTimeFormat(lang,{hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZone:'UTC',...(day?{day:'numeric',month:'short'}:{})}).format(new Date(ms(at)))
   const validDate=Number.isFinite(market.asOf)
   const poolCount=Number.isInteger(market.newPools24h)&&market.newPools24h!==null&&market.newPools24h>=0?market.newPools24h:null
-  const title=weather?txt('Market Weather','Piyasa Havası'):txt('Market Sound','Piyasa Sesi')
+  const title=weather?'The market, as a sky.':'The market has a pulse.'
   const volume=rows.reduce((sum,b)=>sum+b.volume,0)
   const vol=rows.length>1?Math.sqrt(rows.reduce((sum,r)=>sum+(r.change-rows.reduce((total,r)=>total+r.change,0)/rows.length)**2,0)/(rows.length-1)):null
   const move=rows.length?100*(rows.at(-1)!.close/rows[0].open-1):null
@@ -141,7 +167,7 @@ export function mountAtmosphere(root:HTMLElement, market:MarketData, tr:boolean,
     const node=document.createElement(tag);if(cls)node.className=cls;if(text)node.textContent=text;parent.append(node);return node
   }
   const head=make('div',wrap,'atmo-head')
-  make('p',head,'atmo-meta','SOLANA  /  USD')
+  make('p',head,'atmo-meta',weather?'WEATHER / SOLANA':'MUSIC / SOLANA')
   make('h1',head,'',title)
   make('p',head,'atmo-deck',summary)
   const canvasBox=make('div',wrap,'atmo-figure')
@@ -158,22 +184,32 @@ export function mountAtmosphere(root:HTMLElement, market:MarketData, tr:boolean,
   let ctx:AudioContext|undefined,voice:AudioBufferSourceNode|undefined,gain:GainNode|undefined,buffer:AudioBuffer|undefined,pcm:Float32Array|undefined
   let downloadUrl=''
   const duration=rows.length*beat
+  let disc=true
+  let inspected=rows.length-1,capturedSky=0,coverPos=0
   const selected=()=>rows[Math.min(rows.length-1,Math.floor(pos/beat))]
   const draw=()=>{
     const w=canvasBox.clientWidth,h=canvasBox.clientHeight;if(!w||!h)return
     const dpr=Math.min(2,window.devicePixelRatio||1)
     if(art.width!==Math.round(w*dpr)||art.height!==Math.round(h*dpr)){art.width=Math.round(w*dpr);art.height=Math.round(h*dpr)}
     const c=art.getContext('2d');if(!c)return;c.setTransform(dpr,0,0,dpr,0,0)
-    if(weather)sky(c,w,h,rows,poolCount,skyTime);else spectrum(c,w,h,rows,pos)
+    if(weather){
+      sky(c,w,h,rows,poolCount,skyTime)
+      if(rows.length>1){
+        const x=18+(w-36)*inspected/(rows.length-1)
+        c.strokeStyle='#dfefe260';c.setLineDash([3,5]);c.beginPath();c.moveTo(x,55);c.lineTo(x,h-40);c.stroke();c.setLineDash([])
+        c.fillStyle='#d3edcf';c.beginPath();c.arc(x,h-44,3,0,TAU);c.fill()
+      }
+    }else spectrum(c,w,h,rows,pos,disc)
   }
   const resize=new ResizeObserver(draw);resize.observe(canvasBox)
   const observerNotes=make('div',wrap,'atmo-footnote')
-  make('span',observerNotes,'',weather?
+  const interpretation=make('span',observerNotes,'',weather?
     txt('Wind density follows volume. The horizon bends with hourly returns.','Rüzgâr yoğunluğu hacmi, ufuk çizgisindeki kıvrımlar saatlik getiriyi izler.'):
-    txt('Each column is one hour. Height maps volume; oscillations map pitch.','Her sütun bir saattir. Yükseklik hacmi, dalga sıklığı perdeyi gösterir.'))
+    'Each sector is an hour. Ray length follows volume; the rim traces returns.')
   const link=make('a',observerNotes,'atmo-credit');link.href='https://www.coingecko.com/en/api';link.target='_blank';link.rel='noreferrer'
   const mark=make('img',link);mark.src='/brand/coingecko.svg';mark.alt='';link.append('Data by CoinGecko API')
   let refresh=()=>{draw()}
+  let shareStudio:ReturnType<typeof mountShareStudio>|undefined
   const stopVoice=()=>{if(voice){voice.onended=null;try{voice.stop()}catch{}voice.disconnect();voice=undefined}}
   const stop=()=>{if(playing&&ctx)pos=clamp(ctx.currentTime-epoch,0,duration);playing=false;stopVoice();cancelAnimationFrame(raf)}
   if(!weather){
@@ -183,6 +219,8 @@ export function mountAtmosphere(root:HTMLElement, market:MarketData, tr:boolean,
     const slider=make('input',seekWrap);slider.type='range';slider.min='0';slider.max=String(duration);slider.step='.01';slider.value='0';slider.setAttribute('aria-label',track.textContent??'')
     const timer=make('output',controls,'atmo-timer')
     const save=make('button',controls,'atmo-secondary',txt('Save WAV','WAV indir'));save.setAttribute('aria-label',txt('Download score as WAV','Besteyi WAV olarak indir'))
+    const shape=make('button',controls,'atmo-secondary','Waveform');shape.setAttribute('aria-label','Switch artwork between record and waveform')
+    shape.onclick=()=>{disc=!disc;shape.textContent=disc?'Waveform':'Record';interpretation.textContent=disc?'Each sector is an hour. Ray length follows volume; the rim traces returns.':'Each column is one hour. Height maps volume; oscillations map pitch.';refresh();shareStudio?.update()}
     const note=make('p',wrap,'atmo-note');const message=make('p',wrap,'atmo-status');message.setAttribute('role','status')
     let prevIndex=-1
     refresh=()=>{
@@ -219,6 +257,14 @@ export function mountAtmosphere(root:HTMLElement, market:MarketData, tr:boolean,
     save.onclick=()=>{pcm??=makeScore(rows);if(downloadUrl)URL.revokeObjectURL(downloadUrl);downloadUrl=URL.createObjectURL(wav(pcm));const a=document.createElement('a');a.href=downloadUrl;a.download='solana-market-sound-'+new Date(ms(market.asOf)).toISOString().slice(0,10)+'.wav';a.click()}
     for(const c of [play,mute,save,slider])c.disabled=!rows.length
   }
+  if(weather&&rows.length){
+    const probe=make('div',wrap,'weather-probe')
+    const label=make('label',probe,'','Explore the hours')
+    const slider=make('input',label);slider.type='range';slider.min='0';slider.max=String(rows.length-1);slider.value=String(rows.length-1);slider.setAttribute('aria-label','Inspect an observed hour')
+    const value=make('output',probe)
+    const updateHour=()=>{inspected=Number(slider.value);const row=rows[inspected];value.textContent=clock(row.at)+' UTC · '+pct(row.change,true)+' · '+usd(row.volume)+' volume';draw()}
+    slider.oninput=updateHour;updateHour()
+  }
   const metrics=make('dl',wrap,'atmo-metrics')
   const metric=(a:string,b:string)=>{const item=make('div',metrics);make('dt',item,'',a);make('dd',item,'',b)}
   metric(txt('Observed volume','Gözlenen hacim'),rows.length?usd(volume):'—');metric(txt('Hourly volatility','Saatlik volatilite'),pct(vol));metric(weather?txt('Observed new pools','Gözlenen yeni havuzlar'):txt('Notes','Nota sayısı'),weather?poolCount===null?'—':format(poolCount,0):String(rows.length))
@@ -226,12 +272,26 @@ export function mountAtmosphere(root:HTMLElement, market:MarketData, tr:boolean,
   make('p',info,'',txt('Each candle uses USD prices from the selected SOL pool. Hourly volatility is the sample standard deviation of open-to-close percentage returns. A single pool can behave differently from the wider Solana market.','Her mum seçilen SOL havuzunun USD fiyatlarına dayanır. Saatlik volatilite, açılıştan kapanışa yüzde getirilerin örnek standart sapmasıdır. Tek bir havuzun hareketi Solana genelinden farklı olabilir.'))
   if(weather)make('p',info,'',txt('One star represents one observed new pool. This is a single-page sample of up to 20 pools, not the network total. A missing observation remains blank.','Her yıldız gözlenen bir yeni havuzu temsil eder. Bu, en fazla 20 havuz içeren tek sayfalık örneklemdir; ağın toplamı değildir. Eksik gözlem boş bırakılır.'))
   else make('p',info,'',txt('Every hour lasts 0.68 seconds. Returns from −3% to +3% map to eleven notes around A3 (220 Hz). Loudness and overtone strength rise with the square root of relative volume. Missing hours are omitted.','Her saat 0,68 saniye sürer. −%3 ile +%3 arası getiriler La3 (220 Hz) çevresindeki on bir notaya eşlenir. Ses seviyesi ve üst tonlar göreli hacmin kareköküyle artar. Eksik saatler atlanır.'))
+  if(weather)make('p',info,'','Poster headlines describe hourly volatility: below 0.6% is quieter, 0.6% to 1.5% is moving currents, and 1.5% or more is turbulent. These are visual categories, not forecasts.')
   if(market.pool){const p=make('p',info);p.append(txt('Observed pool · ','İzlenen havuz · '));const a=make('a',p,'',market.pool);a.href='https://www.geckoterminal.com/solana/pools/'+encodeURIComponent(market.pool);a.rel='noreferrer';a.target='_blank'}
   if(rows.length){const box=make('div',info,'atmo-table');const table=make('table',box);const hr=make('tr',make('thead',table))
     for(const name of ['UTC',txt('Open · USD','Açılış · USD'),txt('Close · USD','Kapanış · USD'),txt('Return','Getiri'),txt('Volume · USD','Hacim · USD')]){const th=make('th',hr,'',name);th.scope='col'}
     const tbody=make('tbody',table)
     for(const b of rows){const row=make('tr',tbody);for(const v of [clock(b.at,true),format(b.open,4),format(b.close,4),pct(b.change,true),format(b.volume,2)])make('td',row,'',v)}
   }
+  const mood=vol===null?'An unfinished sky.':vol>=1.5?'Turbulent skies.':vol>=.6?'Moving currents.':'A quieter kind of day.'
+  const shareTop=make('button',head,'atmo-share-top',weather?'Capture this sky':'Create cover art')
+  shareTop.onclick=()=>{capturedSky=skyTime;coverPos=pos;shareStudio?.update();shareStudio?.open()}
+  shareStudio=mountShareStudio(wrap,{
+    name:weather?'Weather':'Music',filename:weather?'solana-weather':'solana-music',enabled:()=>rows.length>0,
+    get:()=>({
+      title:weather?mood:'The sound of Solana.',caption:summary,
+      context:'One SOL/USDC pool · '+rows.length+' observed hourly candles · '+(weather?'Weather is a visual metaphor.':'A score generated from returns and volume.'),
+      date:market.asOf,accent:weather?'#a9ded6':'#d6b5f3',
+      metrics:weather?[{label:'Price move',value:pct(move,true)},{label:'Volume',value:rows.length?usd(volume):'—'},{label:'Volatility',value:pct(vol)}]:[{label:'Notes',value:String(rows.length)},{label:'Duration',value:format(duration,1)+'s'},{label:'Volume',value:rows.length?usd(volume):'—'}],
+      draw:(c,w,h)=>{if(weather)sky(c,w,h,rows,poolCount,capturedSky);else spectrum(c,w,h,rows,coverPos,disc)},
+    }),
+  })
   refresh()
   const skyTick=(now:number)=>{
     if(disposed||!skyMoving||document.hidden)return
@@ -253,5 +313,5 @@ export function mountAtmosphere(root:HTMLElement, market:MarketData, tr:boolean,
   document.addEventListener('visibilitychange',visibility)
   const motion=()=>{if(reduced.matches){skyMoving=false;toggleSky();if(skyButton){skyButton.textContent=txt('Play motion','Hareketi başlat');skyButton.setAttribute('aria-pressed','false')}draw()}}
   reduced.addEventListener('change',motion)
-  return ()=>{disposed=true;stop();cancelAnimationFrame(skyFrame);resize.disconnect();reduced.removeEventListener('change',motion);document.removeEventListener('visibilitychange',visibility);gain?.disconnect();if(ctx)void ctx.close().catch(()=>{});if(downloadUrl)URL.revokeObjectURL(downloadUrl);wrap.remove()}
+  return ()=>{disposed=true;stop();shareStudio?.dispose();cancelAnimationFrame(skyFrame);resize.disconnect();reduced.removeEventListener('change',motion);document.removeEventListener('visibilitychange',visibility);gain?.disconnect();if(ctx)void ctx.close().catch(()=>{});if(downloadUrl)URL.revokeObjectURL(downloadUrl);wrap.remove()}
 }
