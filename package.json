@@ -21,6 +21,8 @@
     "vite": "^7.3.0"
   },
   "dependencies": {
+    "@wallet-standard/app": "^1.1.1",
+    "@wallet-standard/features": "^1.1.1",
     "three": "^0.187.0"
   }
 }

@@ -1,5 +1,6 @@
 import './style.css'
 import './site.css'
+import {mountWallet,onWalletChange} from './wallet-connect'
 type Route='film'|'forest'|'weather'|'music'
 const path=location.pathname.replace(/^\/|\/$/g,'')
 const route:Route=path==='sound'?'music':['forest','weather','music'].includes(path)?path as Route:'film'
@@ -16,10 +17,21 @@ for(const a of document.querySelectorAll<HTMLAnchorElement>('a[data-route]')){
 }
 document.querySelector('.skip-link')!.textContent='Skip to content'
 document.querySelector('nav')!.ariaLabel='Main navigation'
+const walletCleanup=mountWallet()
+window.addEventListener('pagehide',walletCleanup,{once:true})
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
 async function start(){
   if(route==='film'){
     const {startStudio}=await import('./main')
     await startStudio()
+    let previous:string|null=null
+    const unwatch=onWalletChange(value=>{
+      const input=document.getElementById('address') as HTMLInputElement
+      if(value){input.value=value.address;input.dispatchEvent(new Event('input'));previous=value.address
+        if(sessionStorage.getItem('portrait-use-wallet')==='film'){sessionStorage.removeItem('portrait-use-wallet');(document.getElementById('wallet-form') as HTMLFormElement).requestSubmit()}
+      }else if(input.value===previous){input.value='';previous=null}
+    })
+    window.addEventListener('pagehide',unwatch,{once:true})
     return
   }
   const root=document.querySelector('main')!
@@ -33,7 +45,7 @@ async function start(){
   try{
     const r=await fetch('/api/market',{signal:AbortSignal.timeout(35000)});if(!r.ok)throw Error(String(r.status))
     const data=await r.json()
-    const mount=route==='forest'?(await import('./forest')).mountForest:(await import('./atmosphere')).mountAtmosphere
+    const mount=route==='forest'?(await import('./forest')).mountForest:route==='music'?(await import('./music')).mountMusic:(await import('./atmosphere')).mountAtmosphere
     root.replaceChildren()
     const cleanup=mount(root,data,tr,route==='music'?'sound':'weather')
     window.addEventListener('pagehide',()=>cleanup(),{once:true})

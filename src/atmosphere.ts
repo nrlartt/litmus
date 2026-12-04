@@ -1,6 +1,7 @@
 import type { MarketData } from '../core/market'
 import './atmosphere.css'
 import {mountShareStudio} from './share-studio'
+import {mountArtDirection} from './art-direction'
 
 type Mode = 'weather' | 'sound'
 type Candle = MarketData['hourly'][number]
@@ -51,10 +52,11 @@ function wav(samples: Float32Array) {
   return new Blob([bytes],{type:'audio/wav'})
 }
 const hash = (seed: number) => { const v=Math.sin(seed*127.1+31.7)*43758.5453; return v-Math.floor(v) }
-function sky(c: CanvasRenderingContext2D, w: number, h: number, rows: Observation[], pools: number | null, drift: number) {
+function sky(c: CanvasRenderingContext2D, w: number, h: number, rows: Observation[], pools: number | null, drift: number,light=0) {
   const bg = c.createLinearGradient(0,0,w*.28,h)
-  bg.addColorStop(0,'#071626'); bg.addColorStop(.48,'#19354a'); bg.addColorStop(.77,'#365968'); bg.addColorStop(1,'#101c2b')
+  bg.addColorStop(0,light?'#302135':'#071626'); bg.addColorStop(.48,light?'#6b4351':'#19354a'); bg.addColorStop(.77,light?'#b77a6d':'#365968'); bg.addColorStop(1,'#101c2b')
   c.fillStyle=bg; c.fillRect(0,0,w,h)
+  const bloom=c.createRadialGradient(w*.68,h*.42,0,w*.68,h*.42,w*.6);bloom.addColorStop(0,light?'#f2b48526':'#9be6cc20');bloom.addColorStop(1,'#b8f2dc00');c.fillStyle=bloom;c.fillRect(0,0,w,h)
   const max = Math.max(1, ...rows.map(v=>Math.abs(v.change)))
   const value = (x: number, prop:'change'|'strength') => {
     if (!rows.length) return 0
@@ -63,7 +65,7 @@ function sky(c: CanvasRenderingContext2D, w: number, h: number, rows: Observatio
   }
   // Every contour shares the hourly return profile. Wind spacing follows traded volume.
   const aurora = c.createLinearGradient(0,0,w,h*.75)
-  aurora.addColorStop(0,'#59b59c'); aurora.addColorStop(.42,'#bef5bc'); aurora.addColorStop(.78,'#89bdba'); aurora.addColorStop(1,'#b8a3ba')
+  aurora.addColorStop(0,light?'#e9ae8d':'#59b59c'); aurora.addColorStop(.42,light?'#ffe6bc':'#bef5bc'); aurora.addColorStop(.78,light?'#d7a6be':'#89bdba'); aurora.addColorStop(1,'#b8a3ba')
   if(rows.length){
     c.strokeStyle=aurora
     for(let k=0;k<124;k++){
@@ -185,7 +187,7 @@ export function mountAtmosphere(root:HTMLElement, market:MarketData, _tr:boolean
   let downloadUrl=''
   const duration=rows.length*beat
   let disc=true
-  let inspected=rows.length-1,capturedSky=0,coverPos=0
+  let inspected=rows.length-1,capturedSky=0,coverPos=0,light=0
   const selected=()=>rows[Math.min(rows.length-1,Math.floor(pos/beat))]
   const draw=()=>{
     const w=canvasBox.clientWidth,h=canvasBox.clientHeight;if(!w||!h)return
@@ -193,7 +195,7 @@ export function mountAtmosphere(root:HTMLElement, market:MarketData, _tr:boolean
     if(art.width!==Math.round(w*dpr)||art.height!==Math.round(h*dpr)){art.width=Math.round(w*dpr);art.height=Math.round(h*dpr)}
     const c=art.getContext('2d');if(!c)return;c.setTransform(dpr,0,0,dpr,0,0)
     if(weather){
-      sky(c,w,h,rows,poolCount,skyTime)
+      sky(c,w,h,rows,poolCount,skyTime,light)
       if(rows.length>1){
         const x=18+(w-36)*inspected/(rows.length-1)
         c.strokeStyle='#dfefe260';c.setLineDash([3,5]);c.beginPath();c.moveTo(x,55);c.lineTo(x,h-40);c.stroke();c.setLineDash([])
@@ -280,6 +282,8 @@ export function mountAtmosphere(root:HTMLElement, market:MarketData, _tr:boolean
     for(const b of rows){const row=make('tr',tbody);for(const v of [clock(b.at,true),format(b.open,4),format(b.close,4),pct(b.change,true),format(b.volume,2)])make('td',row,'',v)}
   }
   const mood=vol===null?'An unfinished sky.':vol>=1.5?'Turbulent skies.':vol>=.6?'Moving currents.':'A quieter kind of day.'
+  if(weather){const condition=make('div',canvasBox,'weather-condition');make('strong',condition,'',mood);make('span',condition,'','A PORTRAIT OF THE LAST '+rows.length+' OBSERVED HOURS')}
+  const direction=weather?mountArtDirection(canvasBox,{palettes:['Aurora','Afterglow'],change:index=>{light=index;draw();shareStudio?.update()},capture:()=>{capturedSky=skyTime;shareStudio?.update();shareStudio?.open()}}):()=>{}
   const shareTop=make('button',head,'atmo-share-top',weather?'Capture this sky':'Create cover art')
   shareTop.onclick=()=>{capturedSky=skyTime;coverPos=pos;shareStudio?.update();shareStudio?.open()}
   shareStudio=mountShareStudio(wrap,{
@@ -289,7 +293,7 @@ export function mountAtmosphere(root:HTMLElement, market:MarketData, _tr:boolean
       context:'One SOL/USDC pool · '+rows.length+' observed hourly candles · '+(weather?'Weather is a visual metaphor.':'A score generated from returns and volume.'),
       date:market.asOf,accent:weather?'#a9ded6':'#d6b5f3',
       metrics:weather?[{label:'Price move',value:pct(move,true)},{label:'Volume',value:rows.length?usd(volume):'—'},{label:'Volatility',value:pct(vol)}]:[{label:'Notes',value:String(rows.length)},{label:'Duration',value:format(duration,1)+'s'},{label:'Volume',value:rows.length?usd(volume):'—'}],
-      draw:(c,w,h)=>{if(weather)sky(c,w,h,rows,poolCount,capturedSky);else spectrum(c,w,h,rows,coverPos,disc)},
+      draw:(c,w,h)=>{if(weather)sky(c,w,h,rows,poolCount,capturedSky,light);else spectrum(c,w,h,rows,coverPos,disc)},
     }),
   })
   refresh()
@@ -313,5 +317,5 @@ export function mountAtmosphere(root:HTMLElement, market:MarketData, _tr:boolean
   document.addEventListener('visibilitychange',visibility)
   const motion=()=>{if(reduced.matches){skyMoving=false;toggleSky();if(skyButton){skyButton.textContent=txt('Play motion','Hareketi başlat');skyButton.setAttribute('aria-pressed','false')}draw()}}
   reduced.addEventListener('change',motion)
-  return ()=>{disposed=true;stop();shareStudio?.dispose();cancelAnimationFrame(skyFrame);resize.disconnect();reduced.removeEventListener('change',motion);document.removeEventListener('visibilitychange',visibility);gain?.disconnect();if(ctx)void ctx.close().catch(()=>{});if(downloadUrl)URL.revokeObjectURL(downloadUrl);wrap.remove()}
+  return ()=>{direction();disposed=true;stop();shareStudio?.dispose();cancelAnimationFrame(skyFrame);resize.disconnect();reduced.removeEventListener('change',motion);document.removeEventListener('visibilitychange',visibility);gain?.disconnect();if(ctx)void ctx.close().catch(()=>{});if(downloadUrl)URL.revokeObjectURL(downloadUrl);wrap.remove()}
 }

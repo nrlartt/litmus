@@ -3,10 +3,11 @@ import { isAddress } from '../core/address'
 import { POLICY } from '../core/config'
 import './forest.css'
 import {mountShareStudio} from './share-studio'
+import {mountArtDirection} from './art-direction'
+import {getConnection,onWalletChange,openWallet} from './wallet-connect'
 
 type Tree = MarketData['trees'][number]
 type Hit = { mint:string; x:number; y:number; r:number }
-type Provider = {isPhantom?:boolean;connect:()=>Promise<{publicKey:{toString:()=>string}}>}
 const DAY=86400
 const normalize=(time:number)=>time>1e11?time/1000:time
 const measured=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value)&&value>=0
@@ -54,14 +55,18 @@ function treeInk(ctx:CanvasRenderingContext2D,tree:Tree,x:number,y:number,height
   ctx.restore()
 }
 
-function landscape(ctx:CanvasRenderingContext2D,w:number,h:number,trees:Tree[],asOf:number,selected:string):Hit[]{
-  const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#0b211c');sky.addColorStop(.55,'#284337');sky.addColorStop(1,'#101d18')
+function landscape(ctx:CanvasRenderingContext2D,w:number,h:number,trees:Tree[],asOf:number,selected:string,light=0):Hit[]{
+  const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,light?'#432c39':'#0a2029');sky.addColorStop(.55,light?'#c09a75':'#35574e');sky.addColorStop(1,light?'#384837':'#101d18')
   ctx.fillStyle=sky;ctx.fillRect(0,0,w,h)
+  const sunX=w*.74,sunY=h*.23,sunR=h*.055
+  const halo=ctx.createRadialGradient(sunX,sunY,sunR*.2,sunX,sunY,h*.40);halo.addColorStop(0,light?'#ffe2ae60':'#d6f6db38');halo.addColorStop(1,'#d6f6db00');ctx.fillStyle=halo;ctx.fillRect(0,0,w,h)
+  ctx.fillStyle=light?'#f9dca7':'#d9e9c9';ctx.beginPath();ctx.arc(sunX,sunY,sunR,0,Math.PI*2);ctx.fill()
+  for(let i=0;i<32&&!light;i++){const random=seed('sky'+i);ctx.globalAlpha=.18+random()*.4;ctx.fillStyle='#ddf1df';ctx.beginPath();ctx.arc(random()*w,random()*h*.36,.5+random()*.7,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1
   const ground=(x:number,depth:number)=>h*(.64+depth*.24+.026*Math.sin(x/w*6.5+depth*1.6)-.022*Math.sin(x/w*14+depth*2))
   for(let band=0;band<3;band++){
     ctx.beginPath();ctx.moveTo(0,h)
     for(let x=0;x<=w+4;x+=4){const y=h*(.45+band*.09+.055*Math.sin(x/w*5.7+.65*band)+.023*Math.sin(x/w*16+band));ctx.lineTo(x,y)}
-    ctx.lineTo(w,h);ctx.closePath();ctx.fillStyle=['#344c3e','#2a4034','#20382b'][band];ctx.fill()
+    ctx.lineTo(w,h);ctx.closePath();ctx.fillStyle=(light?['#6a7860','#50634a','#344b36']:['#34534a','#29473e','#20382b'])[band];ctx.fill()
   }
   for(let j=0;j<22;j++){
     ctx.beginPath()
@@ -82,6 +87,7 @@ function landscape(ctx:CanvasRenderingContext2D,w:number,h:number,trees:Tree[],a
     const fallen=state(m.tree.liquidity)==='fallen'
     hits.push({mint:m.tree.mint,x:m.x-(fallen?m.height*.35:0),y:m.y-m.height*(fallen?.15:.53),r:Math.max(10,m.height*.33)})
   }
+  const fog=ctx.createLinearGradient(0,h*.6,0,h);fog.addColorStop(0,'#d8ebd400');fog.addColorStop(.45,light?'#e4d4a71a':'#b2e4d218');fog.addColorStop(1,'#a2c9b200');ctx.fillStyle=fog;ctx.fillRect(0,h*.6,w,h*.4)
   const chosen=marks.find(m=>m.tree.mint===selected)
   if(chosen){
     const {x,y,tree}=chosen,ty=y+9
@@ -105,13 +111,16 @@ export function mountForest(root:HTMLElement,market:MarketData,_tr:boolean):()=>
   const tname=(t:Tree)=>t.symbol||t.mint.slice(0,6)+'…'
   const venueName=(v:string)=>v==='Unknown'?say('Unidentified launchpad','Platform bilinmiyor'):v
   const app=document.createElement('div');app.className='forest-lab';root.replaceChildren(app)
-  app.innerHTML=`<div class="fl-intro"><div><h1 class="fl-title">${say('Long Tail Forest','Uzun Kuyruk Ormanı')}</h1><p>${say('A living portrait of the long tail. Find your trees. Discover what survives. Take your forest with you.','Solana’da yeni gözlenen havuzların likiditesini, token token keşfet.')}</p></div><span class="fl-stamp"></span></div>
+  app.innerHTML=`<div class="fl-intro"><div><div class="fl-kicker">A SMALL WORLD. A THOUSAND STORIES.</div><h1 class="fl-title">${say('Long Tail Forest','Uzun Kuyruk Ormanı')}</h1><p>${say('A living portrait of the long tail. Find your trees. Discover what survives. Take your forest with you.','Solana’da yeni gözlenen havuzların likiditesini, token token keşfet.')}</p></div><span class="fl-stamp"></span></div>
   <div class="fl-tools"><div class="fl-switch" role="group" aria-label="${say('Forest view','Orman görünümü')}"><button data-view="all"></button><button data-view="garden"></button></div><div class="fl-controls"><label for="fl-venue">${say('Launchpad','Platform')}</label><select id="fl-venue"></select></div></div>
   <div class="fl-garden" hidden><form class="fl-garden-form"><input data-address aria-label="${say('Public Solana wallet address','Herkese açık Solana adresi')}" placeholder="${say('Public Solana wallet address','Herkese açık Solana adresi')}" spellcheck="false" autocomplete="off"><button class="fl-primary" type="submit">${say('Find my trees','Ağaçlarımı bul')}</button><button data-connect type="button">Phantom</button></form><p class="fl-note" data-garden-note role="status"></p></div>
   <figure class="fl-art"><canvas class="fl-scene" role="img"></canvas><figcaption class="fl-figfoot"><div class="fl-legend"><span><i></i>${say('Liquid','Likit')}</span><span><i class="fl-thin"></i>${say('Thin','Sığ')}</span><span><i class="fl-fallen"></i>${say('Below $1k','1.000 $ altı')}</span></div><a class="fl-credit" href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer"><img src="/brand/coingecko.svg" alt="">Data by CoinGecko API</a></figcaption></figure>
   <div class="fl-below"><div><p class="fl-insight" aria-live="polite"></p><p class="fl-note" data-day7></p><div class="fl-actions"><button data-png>${say('Save poster','Posteri kaydet')}</button><button data-share>${say('Share','Paylaş')}</button><a class="fl-link" data-x target="_blank" rel="noreferrer">${say('Post on X','X’te paylaş')}</a></div><p class="fl-note" role="status" data-share-note></p></div>
   <div class="fl-inspector"><label class="fl-field"><span>${say('Inspect a tree','Bir ağacı incele')}</span><select data-tree></select></label><dl></dl><div class="fl-rings"></div></div></div>
   <details><summary>${say('How to read the forest','Orman nasıl okunur?')}</summary><p>${say('The horizontal axis follows indexed pool creation over the past 30 days, from oldest to newest. One tree represents one observed base-token mint. Height scales logarithmically with its current token-wide USD reserve. A fallen trunk marks reserve below $1,000; a sparse crown marks reserve below $25,000. A dashed stem means reserve is unavailable.','Yatay eksen son 30 günün gözlenen havuz açılışlarını eskiden yeniye sıralar. Her ağaç bir baz tokenı gösterir. Boy, tokenın güncel toplam dolar rezervinin logaritmasına göre değişir. Devrik gövde 1.000 doların, seyrek dallar 25.000 doların altındaki rezervi gösterir. Kesikli gövdede rezerv verisi eksiktir.')}</p><p>${say('The cohort samples newly indexed pools and pools near weekly age milestones. An index timestamp measures pool age; a token may predate that pool. Launchpads appear only where identified. Day-seven coverage requires a measured reserve within the first hour after day seven. Rings show observed reserves around days 7, 14, 21 and 28. The garden intersects this cohort with positive balances returned for the public wallet.','Kohort yeni indekslenen havuzlardan ve haftalık yaş eşiklerine yakın havuzlardan örnekler içerir. Açılış zamanı havuzun yaşını ölçer; token daha eski olabilir. Platform adı yalnızca tespit edildiğinde gösterilir. Yedinci gün hesabı, yedinci günü izleyen ilk saatte ölçülmüş rezerv gerektirir. Halkalar 7, 14, 21 ve 28. günlerde gözlenen rezervi gösterir. Bahçe, bu kohortu cüzdanın getirilen pozitif bakiyeleriyle kesiştirir.')}</p><a class="fl-credit" href="https://www.geckoterminal.com/solana" target="_blank" rel="noreferrer"><img src="/brand/geckoterminal.svg" alt="">GeckoTerminal · Solana</a></details>`
+  const unknown=document.createElement('span');unknown.innerHTML='<i class="fl-unknown"></i>Unobserved';app.querySelector('.fl-legend')!.append(unknown)
+  const intro=app.querySelector('.fl-intro')!,aside=document.createElement('div');aside.className='fl-intro-aside';aside.append(intro.querySelector('p')!,intro.querySelector('.fl-stamp')!);intro.append(aside)
+  app.querySelector('.fl-title')!.innerHTML='Long Tail<br><em>Forest.</em>'
   const get=<T extends HTMLElement=HTMLElement>(q:string)=>app.querySelector<T>(q)!
   const all=get<HTMLButtonElement>('[data-view=all]'),garden=get<HTMLButtonElement>('[data-view=garden]')
   all.textContent=say('Entire forest','Tüm orman');garden.textContent=say('My garden','Bahçem')
@@ -125,22 +134,23 @@ export function mountForest(root:HTMLElement,market:MarketData,_tr:boolean):()=>
   for(const venue of [...new Set(eligible.map(t=>t.venue))].sort())select.add(new Option(venueName(venue),venue))
   get('.fl-stamp').textContent=date(asOf-30*DAY)+' — '+date(asOf)+' UTC'
   let inGarden=false,owned:Set<string>|null=null,selected='',subset:Tree[]=[],hits:Hit[]=[]
-  let disposed=false,controller:AbortController|undefined
+  let disposed=false,controller:AbortController|undefined,light=0,ambient=0,ambientFrame=0,lastAmbient=0,moving=!matchMedia('(prefers-reduced-motion: reduce)').matches
   let shareStudio:ReturnType<typeof mountShareStudio>|undefined
   const draw=(ctx:CanvasRenderingContext2D,w:number,h:number)=>{
-    const marks=landscape(ctx,w,h,subset,asOf,selected)
+    const marks=landscape(ctx,w,h,subset,asOf,selected,light)
     ctx.fillStyle='#d6e3c4';ctx.font='12px "IBM Plex Mono", monospace'
     ctx.fillText(say('SOLANA / ','SOLANA / ')+(inGarden?say('MY GARDEN','BAHÇEM'):say('POOL COHORT','HAVUZ KOHORTU')),18,25)
     ctx.font='12px "IBM Plex Mono", monospace';ctx.fillStyle='#b3c3af'
     ctx.fillText(say('OLDER POOLS','DAHA ESKİ HAVUZLAR'),18,h-11);ctx.textAlign='right';ctx.fillText(say('NEWER POOLS','DAHA YENİ HAVUZLAR'),w-18,h-11);ctx.textAlign='left'
     if(!subset.length){ctx.font='21px "Instrument Serif",Georgia';ctx.fillStyle='#ecebd7';ctx.textAlign='center';ctx.fillText(inGarden&&!owned?say('Enter a wallet to see its garden.','Bahçeyi görmek için bir adres gir.'):say('No matching trees in this cohort.','Bu kohortta eşleşen ağaç yok.'),w/2,h*.38);ctx.textAlign='left'}
+    if(subset.length){for(let i=0;i<14;i++){const r=seed('firefly'+i),x=(r()+Math.sin(ambient*.12+i)*.008)*w,y=(.42+r()*.42+Math.sin(ambient*.22+i)*.009)*h;ctx.globalAlpha=.15+.18*(1+Math.sin(ambient*.7+i));ctx.fillStyle='#d7e5b8';ctx.beginPath();ctx.arc(x,y,1,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1}
     return marks
   }
   const repaint=()=>{
     if(disposed||!canvas.clientWidth)return
     const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(window.devicePixelRatio||1,2)
-    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
-    const ctx=canvas.getContext('2d')!;ctx.scale(dpr,dpr);hits=draw(ctx,w,h)
+    if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)}
+    const ctx=canvas.getContext('2d')!;ctx.setTransform(dpr,0,0,dpr,0,0);hits=draw(ctx,w,h)
   }
   function inspector(){
     const t=subset.find(row=>row.mint===selected)
@@ -191,7 +201,7 @@ export function mountForest(root:HTMLElement,market:MarketData,_tr:boolean):()=>
     if(nearest)choose(nearest.mint)
   }
   const view=(gardenView:boolean)=>{inGarden=gardenView;shareNote.textContent='';refresh();if(inGarden&&!owned)input.focus()}
-  all.onclick=()=>view(false);garden.onclick=()=>view(true);select.onchange=refresh
+  all.onclick=()=>view(false);garden.onclick=()=>{view(true);const account=getConnection();if(account){input.value=account.address;void loadGarden(account.address)}};select.onchange=refresh
   async function loadGarden(address:string){
     controller?.abort()
     const request=new AbortController();controller=request;owned=null;refresh()
@@ -211,14 +221,8 @@ export function mountForest(root:HTMLElement,market:MarketData,_tr:boolean):()=>
   }
   get<HTMLFormElement>('.fl-garden-form').onsubmit=e=>{e.preventDefault();void loadGarden(input.value.trim())}
   const connect=get<HTMLButtonElement>('[data-connect]')
-  connect.onclick=async()=>{
-    const wallets=window as Window&{phantom?:{solana?:Provider};solana?:Provider}
-    const provider=wallets.phantom?.solana??wallets.solana
-    if(!provider?.isPhantom){gardenNote.textContent=say('Phantom is unavailable in this browser. Enter a public address above.','Bu tarayıcıda Phantom bulunamadı. Yukarıya bir adres girebilirsin.');input.focus();return}
-    try{connect.disabled=true;const account=await provider.connect();if(disposed)return;input.value=account.publicKey.toString();await loadGarden(input.value)}
-    catch{if(!disposed)gardenNote.textContent=say('Wallet connection closed. You can enter an address manually.','Cüzdan bağlantısı kapandı. Adresi elle girebilirsin.')}
-    finally{connect.disabled=false}
-  }
+  connect.textContent='Connect wallet'
+  connect.onclick=()=>openWallet()
   shareStudio=mountShareStudio(app,{
     name:'Long Tail Forest',filename:'solana-forest',enabled:()=>subset.length>0,
     get:()=>({
@@ -227,14 +231,24 @@ export function mountForest(root:HTMLElement,market:MarketData,_tr:boolean):()=>
       context:(inGarden?'Wallet holdings within the observed cohort. ': 'Observed launch-pool sample. ')+(select.value||'All launchpads')+' · '+subset.filter(t=>state(t.liquidity)==='unknown').length+' reserves unavailable.',
       date:asOf,accent:'#c2dfa5',
       metrics:[{label:'Observed tokens',value:String(subset.length)},{label:'Liquid ≥ $25k',value:String(subset.filter(t=>state(t.liquidity)==='healthy').length)},{label:'Below $1k',value:String(subset.filter(t=>state(t.liquidity)==='fallen').length)}],
-      draw:(ctx,w,h)=>{landscape(ctx,w,h,subset,asOf,selected)},
+      draw:(ctx,w,h)=>{landscape(ctx,w,h,subset,asOf,selected,light)},
     }),
   })
   get<HTMLButtonElement>('[data-png]').textContent='Create your poster'
   get<HTMLButtonElement>('[data-png]').onclick=()=>shareStudio?.open()
   get<HTMLButtonElement>('[data-share]').hidden=true
   get('[data-x]').hidden=true
+  const direction=mountArtDirection(get('.fl-art'),{palettes:['Moonlight','Daybreak'],change:index=>{light=index;repaint();shareStudio?.update()},capture:()=>shareStudio?.open()})
+  const motion=document.createElement('button');motion.className='fl-motion';motion.textContent=moving?'Pause motion':'Play motion';motion.setAttribute('aria-pressed',String(moving));get('.fl-figfoot').append(motion)
+  motion.onclick=()=>{moving=!moving;motion.textContent=moving?'Pause motion':'Play motion';motion.setAttribute('aria-pressed',String(moving))}
+  const tick=(now:number)=>{if(disposed)return;if(moving&&!document.hidden&&now-lastAmbient>70){ambient+=Math.min(.1,(now-lastAmbient)/1000);lastAmbient=now;repaint()}ambientFrame=requestAnimationFrame(tick)}
+  ambientFrame=requestAnimationFrame(tick)
   const observer=new ResizeObserver(repaint);observer.observe(canvas)
+  const unwatch=onWalletChange(account=>{
+    if(account){input.value=account.address;if(inGarden)void loadGarden(account.address)}
+    else if(inGarden){controller?.abort();owned=null;input.value='';gardenNote.textContent='Connect a wallet or enter a public address to find your trees.';refresh()}
+  })
   refresh()
-  return ()=>{disposed=true;controller?.abort();observer.disconnect();shareStudio?.dispose();app.remove()}
+  if(location.hash==='#garden'){view(true);const account=getConnection();if(account)void loadGarden(account.address);else openWallet()}
+  return ()=>{direction();unwatch();disposed=true;cancelAnimationFrame(ambientFrame);controller?.abort();observer.disconnect();shareStudio?.dispose();app.remove()}
 }

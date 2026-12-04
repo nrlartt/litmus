@@ -4,7 +4,7 @@
 
 Enter a public Solana address to create a 100-second, ten-scene film about its observed history, holdings, verifiable exits, distressed positions, SOL comparison and rule-based identity. Download the complete film with its generated score. The entire site, film captions and exports use English.
 
-Navigate between **Film**, **Long Tail Forest**, **Weather** and **Music**. Explore three additional perspectives on Solana. **Long Tail Forest** shows an observed cohort of newly indexed launch pools, with filters, measured weekly reserves, a read-only personal garden and a downloadable poster. **Weather** turns one SOL/USDC pool's hourly volume and returns into an animated atmosphere. **Music** turns those same observed candles into a playable score and a WAV file. Each exploration page has a share studio with custom headlines, square (1080×1080), portrait (1080×1350) and story (1080×1920) images, source attribution, native sharing and an X compose link.
+Navigate between **Film**, **Long Tail Forest**, **Weather** and **Music**. Explore three additional perspectives on Solana. **Long Tail Forest** shows an observed cohort of newly indexed launch pools, with filters, measured weekly reserves, a read-only personal garden and a downloadable poster. **Weather** turns one SOL/USDC pool's hourly volume and returns into an animated atmosphere. **Music** is a continuous listening room: Drift (64 BPM), Orbit (88 BPM) and Pulse (112 BPM) arrange those candles into stereo pads, bells, bass and percussion. Playback starts automatically where permitted, with a one-tap fallback when browser autoplay is blocked. Download one complete arrangement as WAV; choose Iris, Ember or Tide for the record artwork. Forest and Weather have alternate lighting and immersive views. Each exploration page has a share studio with custom headlines, square (1080×1080), portrait (1080×1350) and story (1080×1920) images, source attribution, native sharing and an X compose link.
 
 ![Centered wallet entry](docs/screens/home.png)
 ![Long Tail Forest](docs/screens/forest.png)
@@ -37,7 +37,7 @@ The production adapter listens on localhost port 4000 by default. For a local pr
 1. Paste an address and choose **Create film**. **Try an active wallet** discovers a recent trader in a Solana pool. One independently checked address is `2fcY9Umy6JmjHfv38Yjxocew1BAJEZpp5z98KcBkw1yB`.
 2. Play, pause, scrub or select a chapter. With reduced motion enabled, chapters open as stills. Expand **Sources and coverage** for transaction limits and data gaps.
 3. Select **Hide wallet address** if desired. Choose 9:16, 1:1 or 16:9. **Export full film** saves all 100 seconds as MP4 when supported, otherwise WebM or a clearly indicated PNG fallback. The export includes sound when the player is unmuted. A progress bar and cancel button remain available. Keep the tab visible during recording; hiding it stops capture to avoid an incomplete film. **Save PNG** produces the final identity card. Use the mobile system share sheet where available, or download and attach the file to the prepared X post.
-4. Use the navigation to explore the forest, weather and sound. In **My garden**, enter a public address or connect Phantom to read its public key. No message, transaction, approval or transfer is requested. The garden only matches holdings within the observed forest cohort.
+4. Use the navigation to explore the forest, weather and sound. Use **Connect wallet** anywhere on the site. Installed Solana Wallet Standard wallets are discovered, with injected Phantom, Solflare and Backpack fallbacks. Approve the public-address connection in your wallet; no message or transaction signature is requested. The connected address fills the film form and the personal garden. Account changes and disconnects update both flows. Mobile visitors can open the site in their wallet browser, or enter an address manually. The garden only matches holdings within the observed forest cohort.
 
 ## How CoinGecko API is used
 
@@ -59,7 +59,7 @@ The production adapter listens on localhost port 4000 by default. For a local pr
 
 ## How Solana is used
 
-The server validates that each input decodes to a 32-byte Solana address, queries finalized signatures and combines the evidence with Solana-native CoinGecko wallet data. For a verifiable native-only capital timeline it reads finalized transactions and checks balances, fees, transfer instructions and chronology. Addresses are read-only. Connecting a wallet or signing a transaction is unnecessary.
+The server validates that each input decodes to a 32-byte Solana address, queries finalized signatures and combines the evidence with Solana-native CoinGecko wallet data. For a verifiable native-only capital timeline it reads finalized transactions and checks balances, fees, transfer instructions and chronology. Addresses are read-only. Wallet connection is optional; no transaction or message signing is used.
 
 ## Known limitations
 
@@ -67,6 +67,6 @@ The oldest visible signature can be later than the wallet's actual birth. Portfo
 
 The forest is a bounded sample, not a census of every token launched in 30 days. Weekly rings contain only genuine observations made within one hour after a weekly anniversary and retained by the current server instance. Missing history stays empty. A reserve below $1,000 is a threshold classification, not proof of fraud or a token's permanent death. Weather and sound describe one observed SOL/USDC pool, not the entire market.
 
-Limits and the 15-minute cache live within each server instance. First-request latency also depends on upstream RPC and host startup. Export formats and cadence depend on the local browser. Chrome desktop produced a verified 1080×1920 H.264 film with AAC audio lasting 100.01 seconds; the source timeline is 100 seconds. All four pages passed 390px responsive-browser checks. Physical iOS Safari and Android device export testing remain open.
+Limits and the 15-minute cache live within each server instance. First-request latency also depends on upstream RPC and host startup. Export formats and cadence depend on the local browser. Chrome desktop produced a verified 1080×1920 H.264 film with AAC audio lasting 100.01 seconds; the source timeline is 100 seconds. All four pages passed 390px responsive-browser checks. The listening room passed loop-boundary, pause, mood, volume, fullscreen, PNG and WAV export checks. Wallet Standard and Phantom detection, account changes, trusted reconnection and disconnect were tested with injected provider mocks; physical wallet approval remains a manual check. Autoplay fallback was tested with a suspended AudioContext, and allowed autoplay was checked in Chrome. Physical iOS Safari and Android device export testing remain open.
 
 Built from an empty workspace during the December 2026 Long Tail hackathon. [Decisions](CHANGELOG.md) · [Milestones](PLAN.md)
