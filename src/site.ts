@@ -45,9 +45,9 @@ async function start(){
   try{
     const r=await fetch('/api/market',{signal:AbortSignal.timeout(35000)});if(!r.ok)throw Error(String(r.status))
     const data=await r.json()
-    const mount=route==='forest'?(await import('./forest')).mountForest:route==='music'?(await import('./music')).mountMusic:(await import('./atmosphere')).mountAtmosphere
+    const mount=route==='forest'?(await import('./forest')).mountForest:route==='music'?(await import('./music')).mountMusic:(await import('./weather')).mountWeather
     root.replaceChildren()
-    const cleanup=mount(root,data,tr,route==='music'?'sound':'weather')
+    const cleanup=mount(root,data,tr)
     window.addEventListener('pagehide',()=>cleanup(),{once:true})
   }catch(e){
     skeleton.remove()
