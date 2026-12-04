@@ -1,5 +1,12 @@
 # Decisions
 
+## 5 December 2026 ? Film
+
+- Reworked the homepage film into twelve chapters with continuously overlapping cameras, restrained optical transitions, English editorial captions and original ocean/coastal matte paintings.
+- Replaced synthetic calendar activity and signature counters with observed wallet data; clarified missing values and the illustrative role of the environments.
+- Corrected full-screen shader cropping, sRGB transition darkening, portrait framing, scene-count disagreement and the export timeline.
+- Added explicit offscreen frame capture after a complete recording test exposed missing final video frames. See [film verification and asset notes](docs/film-cinema.md).
+
 ## 4 December 2026
 
 - Created a project-local Git repository. The workspace started empty inside an unrelated parent Git working tree.

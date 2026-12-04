@@ -1,49 +1,71 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
-import { insights, status, usd } from '../core/insights'
+import { insights, status } from '../core/insights'
 import type { Language, WalletProfile } from '../core/types'
 import { renderArt, type ArtModel } from './art'
 import {
-  CinematicLensShader,
+  drawAct0ExtrudedOverlay,
+  drawAct8SelectAllOverlay,
+  drawAct9NoUndoOverlay,
+  drawAct10SplitEdge,
+  drawSceneEditorialText,
+  renderAct0Opening,
+  renderAct6WarpingCalendar,
+  renderAct11ClosingSlide,
+} from './film-editorial'
+import {
   createCandleMaterial,
-  createCloudSeaMaterial,
+  createCoronaRaysMaterial,
+  createDaylightCityBuildingMaterial,
+  createDaylightSkyMaterial,
+  createDofBokehMaterial,
   createEnergyBeamMaterial,
+  createLushCanopyMaterial,
   createNebulaDomeMaterial,
-  createOceanWaveMaterial,
-  createPlasmaCoreMaterial,
+  createOasisSkyMaterial,
+  createOrbitalEarthBackdropMaterial,
+  createOrigamiPaperMaterial,
+  createRidgedMountainMaterial,
   createSculptureMaterial,
+  createSolarStarMaterial,
+  createSplitWaterlineMaterial,
+  createSunlitMeadowMaterial,
+  createValidatorTowerMaterial,
   createWaveformMaterial,
+  createWetStreetMaterial,
 } from './shaders'
+import { DURATION_SEC, SCENE_COUNT, HALF_OVERLAP_SEC, continuousActTime } from './timeline'
+import { TransitionCompositor, TransitionKind } from './transitions'
+import {plateMaterial} from './film-plates'
 
 export const chapters = {
   en: [
-    'Breakout',
-    'Genesis City',
-    'Candlestick Canyon',
-    'Select All',
-    'Thirty Steps',
-    'After You Sold',
+    'The Opening',
+    'Into Orbit',
+    'Candlesticks',
     'The Anchor',
+    'The High Point',
+    'Signatures',
+    'Your Rhythm',
     'The Loop',
-    'One Degree',
-    'You Are Here',
+    'Gravity',
+    'After the Exit',
+    'Another Path',
+    'Your Signature',
   ],
   tr: [
-    'Kırılma',
-    'Genesis Şehri',
-    'Mum Kanyonu',
-    'Tümünü Seç',
-    'Otuz Basamak',
-    'Sattıktan Sonra',
+    'Slayt',
+    'Yörünge',
+    'Mum Şehri',
     'Çıpa',
+    'Otuz Basamak',
+    'İmzalar',
+    'Zaman Bükümü',
     'Döngü',
-    'Bir Derece',
-    'Buradasın',
+    'Tümünü Seç',
+    'Geri Al Yok',
+    'İki Gelecek',
+    'Sonraki Blok',
   ],
 }
 
@@ -70,10 +92,6 @@ export interface Parallax {
 }
 
 const TAU = Math.PI * 2
-const SCENE_COUNT = 10
-const TOTAL_DURATION = 100
-const ZONE_Z = [0, -140, -280, -420, -560, -700, -840, -980, -1120, -1260] as const
-
 const clamp = (n: number, min = 0, max = 1) => Math.max(min, Math.min(max, n))
 const smoothstep = (edge0: number, edge1: number, x: number) => {
   const t = clamp((x - edge0) / (edge1 - edge0))
@@ -92,45 +110,36 @@ function fraction(seed: number, index: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
-function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
-  const lines: string[] = []
-  let line = ''
-  for (const word of text.split(/\s+/)) {
-    const next = line ? line + ' ' + word : word
-    if (line && ctx.measureText(next).width > max) {
-      lines.push(line)
-      line = word
-    } else {
-      line = next
-    }
-  }
-  if (line) lines.push(line)
-  return lines
-}
-
 // ============================================================================
-// Single Shared Studio-Lit Selective-Bloom Pipeline
+// Single Shared Native-MSAA Shadow-Mapped WebGL2 Pipeline
 // ============================================================================
-interface SharedPipeline {
+interface SharedRenderer {
   renderer: THREE.WebGLRenderer
-  composer: EffectComposer
-  renderPass: RenderPass
-  bloomPass: UnrealBloomPass
-  lensPass: ShaderPass
+  transitions: TransitionCompositor
   envTexture: THREE.Texture | null
   width: number
   height: number
 }
 
-let sharedPipeline: SharedPipeline | null | undefined
+const ACT_TRANSITIONS: TransitionKind[] = [
+  TransitionKind.PORTAL_ZOOM,    // 0 -> 1: Orange 3D Studio -> Earth Orbit
+  TransitionKind.PORTAL_ZOOM,   // 1 -> 2: Earth Orbit -> Candlestick Metropolis
+  TransitionKind.ORIGAMI_FOLD,   // 2 -> 3: Chart folds into the paper boat
+  TransitionKind.DAYBREAK_BOKEH, // 3 -> 4: Freed Boat -> Golden-Hour Daylight 30-Step City
+  TransitionKind.SOLARI_FLAPS,   // 4 -> 5: Daylight City -> 14x8 Mechanical Flip into Signatures
+  TransitionKind.PAPER_SLAM,     // 5 -> 6: Signatures -> Letterpress Slam into Warping Calendar
+  TransitionKind.PLASMA_THREAD,  // 6 -> 7: Warping Calendar -> Oscilloscope Laser Thread into Loop
+  TransitionKind.PORTAL_ZOOM,    // 7 -> 8: Recursive Loop -> Hyper-Zoom into Solana Star & Dyson Swarm
+  TransitionKind.SLIDE_SNAP,     // 8 -> 9: Selected Sun -> PowerPoint Snap into One-Degree No Undo
+  TransitionKind.PAPER_TEAR,     // 9 -> 10: No Undo -> 3D Fibrous Paper Tear into Two Futures Oasis!
+  TransitionKind.DAYBREAK_BOKEH, // 10 -> 11: Sunlit Oasis -> Celestial Bokeh into Archetype Monument
+]
 
-function getSharedPipeline(
-  initialScene: THREE.Scene,
-  initialCamera: THREE.Camera,
-): SharedPipeline | null {
-  if (sharedPipeline === null) return null
-  if (sharedPipeline) return sharedPipeline
+let sharedRenderer: SharedRenderer | null | undefined
 
+function getSharedRenderer(): SharedRenderer | null {
+  if (sharedRenderer === null) return null
+  if (sharedRenderer) return sharedRenderer
   try {
     const canvas = document.createElement('canvas')
     const renderer = new THREE.WebGLRenderer({
@@ -142,8 +151,10 @@ function getSharedPipeline(
     })
     renderer.setPixelRatio(1)
     renderer.setSize(1280, 720, false)
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.0
+    renderer.toneMappingExposure = 1.05
 
     let envTexture: THREE.Texture | null = null
     try {
@@ -156,196 +167,262 @@ function getSharedPipeline(
       envTexture = null
     }
 
-    const renderTarget = new THREE.WebGLRenderTarget(1280, 720, {
-      type: THREE.HalfFloatType,
-      samples: 4,
-    })
-    const composer = new EffectComposer(renderer, renderTarget)
-    const renderPass = new RenderPass(initialScene, initialCamera)
-    // Surgical selective bloom: threshold 1.0 so only true HDR flares bloom
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(1280, 720), 0.28, 0.35, 1.0)
-    const lensPass = new ShaderPass(CinematicLensShader)
-    const outputPass = new OutputPass()
-
-    composer.addPass(renderPass)
-    composer.addPass(bloomPass)
-    composer.addPass(lensPass)
-    composer.addPass(outputPass)
-
-    sharedPipeline = {
+    sharedRenderer = {
       renderer,
-      composer,
-      renderPass,
-      bloomPass,
-      lensPass,
+      transitions: new TransitionCompositor(),
       envTexture,
       width: 1280,
       height: 720,
     }
-    return sharedPipeline
+    return sharedRenderer
   } catch {
-    sharedPipeline = null
+    sharedRenderer = null
     return null
   }
 }
 
-function createGlowSpriteTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas')
-  c.width = 64
-  c.height = 64
-  const ctx = c.getContext('2d')!
-  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
-  g.addColorStop(0, 'rgba(255,255,255,1)')
-  g.addColorStop(0.28, 'rgba(200,255,235,0.65)')
-  g.addColorStop(0.68, 'rgba(124,92,255,0.16)')
-  g.addColorStop(1, 'rgba(0,0,0,0)')
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, 64, 64)
-  const tex = new THREE.CanvasTexture(c)
-  tex.needsUpdate = true
-  return tex
+// ============================================================================
+// Crisp Procedural Textures (Paper Chart Strip, Apartment Facades, Monolith #30, Word Extrusion)
+// ============================================================================
+
+/**
+ * Creates a 3D multi-layered extruded word mesh by stacking tightly spaced crisp alpha-tested planes
+ * (warm cream front face + deep burnt-sienna extruded depth layers that cast real directional shadows!).
+ */
+function createExtrudedStudioWordGroup(
+  word: string,
+  trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
+  trackMat: <T extends THREE.Material>(m: T) => T,
+  trackTex: <T extends THREE.Texture>(t: T) => T,
+): THREE.Group {
+  const cw = 1536
+  const ch = 512
+  const makeCanvas = (fill: string) => {
+    const c = document.createElement('canvas')
+    c.width = cw
+    c.height = ch
+    const ctx = c.getContext('2d')!
+    ctx.clearRect(0, 0, cw, ch)
+    ctx.fillStyle = fill
+    ctx.font = '900 250px "Segoe UI", "Inter", "Arial Black", Arial, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(word, cw * 0.46, ch * 0.54)
+    const tex = new THREE.CanvasTexture(c)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = 4
+    tex.needsUpdate = true
+    return trackTex(tex)
+  }
+
+  const frontTex = makeCanvas('#fff9ef')
+  const sideTex = makeCanvas('#78290f')
+
+  const grp = new THREE.Group()
+  const planeGeo = trackGeo(new THREE.PlaneGeometry(13.8, 4.6))
+  const sideMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: sideTex,
+      alphaTest: 0.42,
+      roughness: 0.55,
+      metalness: 0.05,
+      side: THREE.DoubleSide,
+    }),
+  )
+  const frontMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: frontTex,
+      alphaTest: 0.42,
+      roughness: 0.32,
+      metalness: 0.04,
+      emissive: 0x2b1406,
+      emissiveIntensity: 0.15,
+    }),
+  )
+
+  const slices = 22
+  const totalDepth = 0.95
+  for (let i = 0; i < slices; i++) {
+    const isFront = i === slices - 1
+    const m = new THREE.Mesh(planeGeo, isFront ? frontMat : sideMat)
+    m.position.z = (i / (slices - 1)) * totalDepth
+    m.castShadow = i % 3 === 0 || isFront
+    m.receiveShadow = isFront
+    grp.add(m)
+  }
+  return grp
 }
 
-function createCorporateSlideTexture(
-  p: WalletProfile,
+/**
+ * ACT 1: High-res white paper chart strip texture printed with horizontal scale lines & multipliers
+ * (matching 03-orbit-200h.jpg).
+ */
+function createOrbitalPaperStripTexture(
   ins: ReturnType<typeof insights>,
   lang: Language,
-  hide: boolean,
-  logo: HTMLImageElement,
+  trackTex: <T extends THREE.Texture>(t: T) => T,
 ): THREE.CanvasTexture {
-  const w = 1600
-  const h = 900
+  const w = 1024
+  const h = 2048
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
   const ctx = c.getContext('2d')!
-  const tr = lang === 'tr'
-  const pad = 80
 
-  ctx.fillStyle = '#edf0f4'
+  // Crisp sunlit paper gradient with subtle fiber shading
+  const grad = ctx.createLinearGradient(0, 0, w, h)
+  grad.addColorStop(0, '#f8fafc')
+  grad.addColorStop(0.5, '#eef2f6')
+  grad.addColorStop(1, '#dde4ec')
+  ctx.fillStyle = grad
   ctx.fillRect(0, 0, w, h)
 
-  const barH = 78
-  ctx.fillStyle = '#182234'
-  ctx.fillRect(0, 0, w, barH)
+  const peak = ins.bestMultiple ?? 0
+  const steps = 16
+  for (let i = 1; i <= steps; i++) {
+    const frac = i / (steps + 0.6)
+    const y = h - frac * (h - 90)
+    const val = ((peak * i) / steps).toFixed(peak >= 10 ? 0 : 1)
 
-  ctx.fillStyle = '#f8fafc'
-  ctx.font = '600 20px system-ui, sans-serif'
-  ctx.textBaseline = 'middle'
-  ctx.textAlign = 'center'
-  ctx.fillText(tr ? 'Q4 PORTFÖY ÖZET RAPORU · SOLANA' : 'Q4 PORTFOLIO SUMMARY · SOLANA', w * 0.5, barH * 0.5)
-
-  ctx.fillStyle = '#cbd5e1'
-  ctx.font = '16px "IBM Plex Mono", monospace'
-  ctx.textAlign = 'right'
-  const tag = p.sample ? (tr ? 'ÖRNEK' : 'SAMPLE') : hide ? 'SOLANA' : short(p.address)
-  ctx.fillText(tag, w - pad, barH * 0.5)
-  ctx.textAlign = 'left'
-
-  const topY = barH + 72
-  ctx.fillStyle = '#0f172a'
-  ctx.font = '700 48px system-ui, sans-serif'
-  ctx.fillText(tr ? 'Beklenen Doğrusal Portföy Performansı' : 'Expected Linear Portfolio Trajectory', pad, topY)
-
-  ctx.fillStyle = '#475569'
-  ctx.font = '21px system-ui, sans-serif'
-  ctx.fillText(
-    tr
-      ? 'Standart çeyreklik değerlendirme — geçmiş veriler gelecek performansı garanti etmez.'
-      : 'Standard quarterly assessment — assuming normal market volatility and steady rebalancing.',
-    pad,
-    topY + 46,
-  )
-
-  // Left bullet points (classic boring slide)
-  const boxY = topY + 104
-  const leftW = 620
-  const boxH = h - boxY - 120
-  ctx.fillStyle = '#ffffff'
-  ctx.strokeStyle = '#cbd5e1'
-  ctx.lineWidth = 2
-  ctx.fillRect(pad, boxY, leftW, boxH)
-  ctx.strokeRect(pad, boxY, leftW, boxH)
-
-  ctx.fillStyle = '#1e293b'
-  ctx.font = '600 17px "IBM Plex Mono", monospace'
-  ctx.fillText(tr ? 'GÖZLENEN HESAP VERİLERİ' : 'OBSERVED ACCOUNT SUMMARY', pad + 32, boxY + 44)
-
-  const bullets: [string, string][] = [
-    [tr ? 'Blokzincir Ağı' : 'Network', 'Solana Mainnet'],
-    [tr ? 'İlk İşlemden Bu Yana' : 'Observed Age', ins.ageDays !== null ? `${ins.ageDays}d` : '—'],
-    [tr ? 'Toplam İmzalar' : 'Signatures', p.txCount !== null ? `${p.txCount}` : '—'],
-    [tr ? 'Portföy Varlıkları' : 'Active Positions', `${ins.holdings.length}`],
-    [tr ? 'Eşleşen İşlemler' : 'Matched Exits', `${p.trades.length}`],
-  ]
-  bullets.forEach(([k, v], idx) => {
-    const ry = boxY + 114 + idx * 74
-    if (ry > boxY + boxH - 26) return
-    ctx.strokeStyle = '#e2e8f0'
+    ctx.strokeStyle = i % 2 === 0 ? '#94a3b8' : '#cbd5e1'
+    ctx.lineWidth = i === steps ? 3.5 : 2
     ctx.beginPath()
-    ctx.moveTo(pad + 32, ry - 34)
-    ctx.lineTo(pad + leftW - 32, ry - 34)
+    ctx.moveTo(64, y)
+    ctx.lineTo(w - 64, y)
     ctx.stroke()
-    ctx.fillStyle = '#334155'
-    ctx.font = '20px system-ui, sans-serif'
-    ctx.fillText(`•  ${k}`, pad + 32, ry)
-    ctx.fillStyle = '#0f172a'
-    ctx.textAlign = 'right'
-    ctx.font = '600 20px "IBM Plex Mono", monospace'
-    ctx.fillText(v, pad + leftW - 32, ry)
-    ctx.textAlign = 'left'
-  })
 
-  // Right small flat chart box ("Expected linear growth")
-  const chartX = pad + leftW + 44
-  const chartY = boxY
-  const chartW = w - pad - chartX
-  const chartH = boxH
-  ctx.fillStyle = '#ffffff'
-  ctx.strokeStyle = '#cbd5e1'
-  ctx.fillRect(chartX, chartY, chartW, chartH)
-  ctx.strokeRect(chartX, chartY, chartW, chartH)
-
-  ctx.fillStyle = '#1e293b'
-  ctx.font = '600 17px "IBM Plex Mono", monospace'
-  ctx.fillText(tr ? 'BEKLENEN BÜYÜME' : 'EXPECTED LINEAR GROWTH', chartX + 32, chartY + 44)
-
-  ctx.strokeStyle = '#e2e8f0'
-  ctx.lineWidth = 2
-  for (let g = 1; g <= 4; g++) {
-    const gy = chartY + 86 + ((chartH - 135) * g) / 4
-    ctx.beginPath()
-    ctx.moveTo(chartX + 32, gy)
-    ctx.lineTo(chartX + chartW - 32, gy)
-    ctx.stroke()
+    if (i % 2 === 0 || i === steps) {
+      ctx.fillStyle = '#64748b'
+      ctx.font = `400 ${i === steps ? 46 : 32}px "Segoe UI", Inter, Arial, sans-serif`
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'bottom'
+      const unit = lang === 'tr' ? 'kat' : '×'
+      if(peak>0)ctx.fillText(`${val} ${unit}`, 72, y - 10)
+    }
   }
-
-  // Boring gray bars
-  const barCount = 7
-  const barGap = (chartW - 96) / barCount
-  ctx.fillStyle = '#94a3b8'
-  for (let b = 0; b < barCount; b++) {
-    const bh = 42 + b * 14
-    const bx = chartX + 48 + b * barGap
-    ctx.fillRect(bx, chartY + chartH - 48 - bh, barGap * 0.56, bh)
-  }
-
-  const fy = h - 50
-  if (logo.complete && logo.naturalWidth) {
-    ctx.drawImage(logo, pad, fy - 13, 26, 26)
-  }
-  ctx.fillStyle = '#475569'
-  ctx.font = '16px "IBM Plex Mono", monospace'
-  ctx.fillText('Data by CoinGecko API', pad + 38, fy)
-
-  ctx.fillStyle = '#94a3b8'
-  ctx.fillRect(0, h - 8, w, 8)
 
   const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 8
+  tex.needsUpdate = true
+  return trackTex(tex)
+}
+
+/**
+ * ACT 4: Crisp architectural apartment window grid texture for the 650 daylight city blocks.
+ */
+function createApartmentFacadeTexture(trackTex: <T extends THREE.Texture>(t: T) => T): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 256
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = '#f2ede4'
+  ctx.fillRect(0, 0, 256, 256)
+
+  ctx.fillStyle = '#9aa0a6'
+  for (let r = 0; r < 7; r++) {
+    for (let col = 0; col < 6; col++) {
+      ctx.fillRect(18 + col * 38, 18 + r * 34, 18, 16)
+    }
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
   tex.anisotropy = 4
   tex.needsUpdate = true
-  return tex
+  return trackTex(tex)
+}
+
+/**
+ * ACT 4: Sunlit monolith front face texture with giant crisp printed number (matching '30' in 05-domino-30.jpg).
+ */
+function createMonolithFaceTexture(
+  label: string,
+  trackTex: <T extends THREE.Texture>(t: T) => T,
+): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 1024
+  const ctx = c.getContext('2d')!
+
+  const g = ctx.createLinearGradient(0, 0, 512, 1024)
+  g.addColorStop(0, '#f5f2ed')
+  g.addColorStop(1, '#ded8cf')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 512, 1024)
+
+  // Subtle architectural concrete panel gridlines
+  ctx.strokeStyle = 'rgba(120, 113, 108, 0.14)'
+  ctx.lineWidth = 1.5
+  for (let x = 64; x < 512; x += 64) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 1024); ctx.stroke()
+  }
+  for (let y = 64; y < 1024; y += 64) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke()
+  }
+
+  ctx.fillStyle = '#272422'
+  ctx.font = '400 170px "Segoe UI", Inter, Arial, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(label, 256, 170)
+
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 8
+  tex.needsUpdate = true
+  return trackTex(tex)
+}
+
+/**
+ * ACT 3: Folded 3D White Origami Paper Boat Geometry (matching 04-cognitive-anchor.jpg!).
+ */
+function createOrigamiPaperBoatGeometry(): THREE.BufferGeometry {
+  const geom = new THREE.BufferGeometry()
+  // Classic origami paper boat vertices: bow, stern, port/starboard gunwales, keel, and tall central peak sail!
+  const bow = [2.65, 0.92, 0.0]
+  const stern = [-2.55, 0.78, 0.0]
+  const keelF = [1.45, -0.18, 0.0]
+  const keelB = [-1.45, -0.18, 0.0]
+  const gunFL = [0.95, 0.42, 0.78]
+  const gunFR = [0.95, 0.42, -0.78]
+  const gunBL = [-0.95, 0.38, 0.78]
+  const gunBR = [-0.95, 0.38, -0.78]
+  const sailPeak = [-0.15, 1.85, 0.0]
+  const sailBaseF = [0.78, 0.25, 0.0]
+  const sailBaseB = [-0.92, 0.25, 0.0]
+  const sailMidL = [-0.08, 0.35, 0.42]
+  const sailMidR = [-0.08, 0.35, -0.42]
+
+  const tris: number[][] = [
+    // Starboard outer hull
+    bow, keelF, gunFR,
+    keelF, keelB, gunFR,
+    keelB, gunBR, gunFR,
+    stern, gunBR, keelB,
+    // Port outer hull
+    bow, gunFL, keelF,
+    keelF, gunFL, keelB,
+    keelB, gunFL, gunBL,
+    stern, keelB, gunBL,
+    // Inner folded deck flaps
+    bow, gunFR, sailBaseF,
+    bow, sailBaseF, gunFL,
+    stern, sailBaseB, gunBR,
+    stern, gunBL, sailBaseB,
+    // Tall central origami triangle peak!
+    sailPeak, sailBaseF, sailMidR,
+    sailPeak, sailMidR, sailBaseB,
+    sailPeak, sailMidL, sailBaseF,
+    sailPeak, sailBaseB, sailMidL,
+  ]
+
+  const pos: number[] = []
+  for (const v of tris) pos.push(v[0], v[1], v[2])
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  geom.computeVertexNormals()
+  return geom
 }
 
 function createRibbonKnotGeometry(address: string, archetype: string, blueShare: number): THREE.BufferGeometry {
@@ -362,11 +439,7 @@ function createRibbonKnotGeometry(address: string, archetype: string, blueShare:
 
   const center = (u: number): THREE.Vector3 => {
     const r = 2.95 + (1.04 + 0.28 * fraction(seed, 22)) * Math.cos(lobes * u + phase)
-    return new THREE.Vector3(
-      r * Math.cos(2 * u),
-      r * Math.sin(2 * u),
-      1.52 * Math.sin(lobes * u + phase),
-    )
+    return new THREE.Vector3(r * Math.cos(2 * u), r * Math.sin(2 * u), 1.52 * Math.sin(lobes * u + phase))
   }
 
   const ribs = 220
@@ -374,7 +447,6 @@ function createRibbonKnotGeometry(address: string, archetype: string, blueShare:
   const positions: number[] = []
   const uvs: number[] = []
   const indices: number[] = []
-
   const up = new THREE.Vector3(0, 0, 1)
   const tangent = new THREE.Vector3()
   const normal = new THREE.Vector3()
@@ -383,9 +455,7 @@ function createRibbonKnotGeometry(address: string, archetype: string, blueShare:
   for (let i = 0; i <= ribs; i++) {
     const u = ((i % ribs) * TAU) / ribs
     const c = center(u)
-    const before = center(u - 0.002)
-    const after = center(u + 0.002)
-    tangent.subVectors(after, before).normalize()
+    tangent.subVectors(center(u + 0.002), center(u - 0.002)).normalize()
     normal.crossVectors(tangent, up)
     if (normal.lengthSq() < 1e-5) normal.set(1, 0, 0)
     normal.normalize()
@@ -406,7 +476,6 @@ function createRibbonKnotGeometry(address: string, archetype: string, blueShare:
       const pz = -sy * x + cy * z
       const py = y * cx - pz * sx
       const pz2 = y * sx + pz * cx
-
       positions.push(px, py, pz2)
       uvs.push(i / ribs, j / sides)
     }
@@ -419,8 +488,7 @@ function createRibbonKnotGeometry(address: string, archetype: string, blueShare:
       const b = (i + 1) * stride + j
       const c = (i + 1) * stride + (j + 1)
       const d = i * stride + (j + 1)
-      indices.push(a, b, d)
-      indices.push(b, c, d)
+      indices.push(a, b, d, b, c, d)
     }
   }
 
@@ -432,47 +500,9 @@ function createRibbonKnotGeometry(address: string, archetype: string, blueShare:
   return geom
 }
 
-interface CalloutTarget {
-  world: THREE.Vector3
-  label: string
-  color: string
-  scene: number
-  minT?: number
-}
-
-interface MarqueeTarget {
-  world: THREE.Vector3
-  color: string
-  size: number
-}
-
-interface CandleRecord {
-  group: THREE.Group
-  delay: number
-}
-
-interface MonolithRecord {
-  pillar: THREE.Mesh
-  trim?: THREE.Mesh
-  cap?: THREE.Mesh
-  targetY: number
-  trimY: number
-  capBaseY: number
-}
-
-const NEBULA_PALETTES: [number, number][] = [
-  [0x080a16, 0x051a14], // 0. Breakout
-  [0x120928, 0x051d20], // 1. Genesis City
-  [0x051b14, 0x1e0710], // 2. Candlestick Canyon
-  [0x081628, 0x180a2b], // 3. Select All
-  [0x051f18, 0x261806], // 4. Thirty Steps
-  [0x081624, 0x160a2a], // 5. After You Sold
-  [0x1f060a, 0x2e0810], // 6. The Anchor
-  [0x120826, 0x061f18], // 7. The Loop
-  [0x110828, 0x051e18], // 8. One Degree
-  [0x100824, 0x061c16], // 9. You Are Here
-]
-
+// ============================================================================
+// 12-Act Multi-Biome CinemaEngine
+// ============================================================================
 export class CinemaEngine {
   private readonly profile: WalletProfile
   private readonly lang: Language
@@ -482,57 +512,54 @@ export class CinemaEngine {
   private readonly logo: HTMLImageElement
   public readonly ready: Promise<void>
 
-  private scene: THREE.Scene
-  private camera: THREE.PerspectiveCamera
-  private zoneGroups: THREE.Group[] = []
-  private bestPeakY: number
-
+  private camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 600)
   private geometries: THREE.BufferGeometry[] = []
   private materials: THREE.Material[] = []
   private textures: THREE.Texture[] = []
   private timeUniforms: { value: number }[] = []
+  private aspectUniforms: { value: number }[] = []
 
-  private nebulaMat?: THREE.ShaderMaterial
-  private nebulaDome?: THREE.Mesh
-  private slideTex?: THREE.CanvasTexture
-  private slideCardGroup = new THREE.Group()
-  private breakoutBeamMat?: THREE.ShaderMaterial
-  private breakoutBeam?: THREE.Mesh
+  // Isolated per-biome scenes (zero fog/light/shadow cross-contamination!)
+  private s0Studio = new THREE.Scene()
+  private s1Orbit = new THREE.Scene()
+  private s2Canyon = new THREE.Scene()
+  private s3Anchor = new THREE.Scene()
+  private s4Daylight = new THREE.Scene()
+  private s5Swarm = new THREE.Scene()
+  private s7Loop = new THREE.Scene()
+  private s8Solar = new THREE.Scene()
+  private s9NoUndo = new THREE.Scene()
+  private s10Ruins = new THREE.Scene()
+  private s10Oasis = new THREE.Scene()
+  private s11Monument = new THREE.Scene()
 
-  private genesisCoreGroup = new THREE.Group()
+  // Animated handles
+  private extrudedWordGrp?: THREE.Group
+  private studioOrb?: THREE.Mesh
+  private orbitalBackdropMat?: THREE.ShaderMaterial
+  private canyonCandles: { grp: THREE.Group; delay: number }[] = []
+  private waterlineMat?: THREE.ShaderMaterial
+  private boatGroup = new THREE.Group()
+  private upperChainGroup = new THREE.Group()
+  private lowerAnchorGroup = new THREE.Group()
+  private brokenLinks: THREE.Mesh[] = []
+  private dominoSteps: THREE.Mesh[] = []
   private genesisCrystal?: THREE.Mesh
-  private cityGridMesh?: THREE.InstancedMesh
-  private heroCandles: CandleRecord[] = []
-  private marqueeTargets: MarqueeTarget[] = []
-
-  private thirtyStepsMesh?: THREE.InstancedMesh
-  private thirtyStepCount = 28
-  private godCandleBody?: THREE.Mesh
-  private godCandleWick?: THREE.Mesh
-  private apexBurstGroup = new THREE.Group()
-  private apexHaloRings: THREE.Mesh[] = []
-  private apexLight?: THREE.PointLight
-
-  private ghostCandles: CandleRecord[] = []
-  private monoliths: MonolithRecord[] = []
-  private redCascadeCandles: CandleRecord[] = []
-  private ashPoints?: THREE.Points
-
   private loopRings: THREE.Mesh[] = []
   private loopOrbitMesh?: THREE.InstancedMesh
-
-  private actualBeamMat?: THREE.ShaderMaterial
-  private benchBeamMat?: THREE.ShaderMaterial
-  private deltaBridge?: THREE.Line
-  private actualBeacon?: THREE.Mesh
-  private benchBeacon?: THREE.Mesh
-
-  private sculptureGroup = new THREE.Group()
+  private solarSwarmGroup = new THREE.Group()
+  private solarStar?: THREE.Mesh
+  private aimBeamA?: THREE.ShaderMaterial
+  private aimBeamB?: THREE.ShaderMaterial
+  private oasisSailboats: { grp: THREE.Group; baseX: number; baseZ: number; speed: number }[] = []
+  private monumentGroup = new THREE.Group()
   private astroOuter?: THREE.Mesh
   private astroInner?: THREE.Mesh
 
-  private callouts: CalloutTarget[] = []
   private disposed = false
+  private signatureExtent=10
+  private splitOverride: number | null = null
+  public setSplitOverride(value:number|null){this.splitOverride=value===null?null:clamp(value,.02,.98)}
 
   constructor(p: WalletProfile, lang: Language, hide: boolean, logo: HTMLImageElement) {
     this.profile = p
@@ -542,44 +569,39 @@ export class CinemaEngine {
     this.model = modelFor(p)
     this.logo = logo
 
+    this.buildAllWorlds()
     this.ready = Promise.all([
       document.fonts.load('24px "Instrument Serif"', 'İlk ışık'),
       document.fonts.load('20px "IBM Plex Mono"', 'Örnek'),
       logo.complete ? Promise.resolve() : logo.decode().catch(() => {}),
-    ]).then(() => {
-      if (!this.disposed && this.slideTex) {
-        const fresh = createCorporateSlideTexture(this.profile, this.ins, this.lang, this.hide, this.logo)
-        const old = this.slideTex
-        this.slideTex = fresh
-        this.textures.push(fresh)
-        this.slideCardGroup.traverse(obj => {
-          if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshBasicMaterial && obj.material.map) {
-            obj.material.map = fresh
-            obj.material.needsUpdate = true
-          }
-        })
-        old.dispose()
+      this.loadPlates(),
+    ]).then(async () => {
+      // Compile and upload every chapter before playback to avoid first-transition stalls.
+      const scratch=document.createElement('canvas');scratch.width=480;scratch.height=270
+      const context=scratch.getContext('2d')!
+      for(let scene=0;scene<SCENE_COUNT;scene++){
+        if(this.disposed)return
+        this.renderSingleAct(context,480,270,scene,.5,false,{x:0,y:0})
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
       }
     })
+  }
 
-    this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color(0x050608)
-    this.scene.fog = new THREE.FogExp2(0x050608, 0.0068)
-    this.camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 720)
-
-    this.bestPeakY =
-      this.ins.bestMultiple && this.ins.bestMultiple > 0
-        ? 8.5 + Math.min(11, Math.log2(1 + this.ins.bestMultiple) * 2.2)
-        : 7.0
-
-    for (let i = 0; i < SCENE_COUNT; i++) {
-      const grp = new THREE.Group()
-      grp.position.set(0, 0, ZONE_Z[i])
-      this.scene.add(grp)
-      this.zoneGroups.push(grp)
-    }
-
-    this.buildWorld()
+  private async loadPlates(){
+    const loader=new THREE.TextureLoader()
+    await Promise.all([
+      loader.loadAsync('/film/ocean-dawn.webp').then(texture=>{
+        if(this.disposed){texture.dispose();return}texture.colorSpace=THREE.SRGBColorSpace;this.trackTex(texture)
+        this.s3Anchor.children.filter(x=>x instanceof THREE.Mesh&&x.material===this.waterlineMat).forEach(x=>this.s3Anchor.remove(x))
+        this.s3Anchor.add(this.makeFullScreenQuad(this.trackMat(plateMaterial(texture,'ocean'))))
+      }).catch(()=>{}),
+      loader.loadAsync('/film/coastal-futures.webp').then(texture=>{
+        if(this.disposed){texture.dispose();return}texture.colorSpace=THREE.SRGBColorSpace;this.trackTex(texture)
+        this.s10Oasis.clear();this.s10Ruins.clear()
+        this.s10Oasis.add(this.makeFullScreenQuad(this.trackMat(plateMaterial(texture,'bay'))))
+        this.s10Ruins.add(this.makeFullScreenQuad(this.trackMat(plateMaterial(texture,'bay',true))))
+      }).catch(()=>{}),
+    ])
   }
 
   private trackGeo<T extends THREE.BufferGeometry>(g: T): T {
@@ -588,8 +610,9 @@ export class CinemaEngine {
   }
   private trackMat<T extends THREE.Material>(m: T): T {
     this.materials.push(m)
-    if (m instanceof THREE.ShaderMaterial && m.uniforms?.uTime) {
-      this.timeUniforms.push(m.uniforms.uTime)
+    if (m instanceof THREE.ShaderMaterial) {
+      if (m.uniforms?.uTime) this.timeUniforms.push(m.uniforms.uTime)
+      if (m.uniforms?.uAspect) this.aspectUniforms.push(m.uniforms.uAspect)
     }
     return m
   }
@@ -598,1266 +621,1232 @@ export class CinemaEngine {
     return t
   }
 
-  private buildWorld(): void {
+  private makeFullScreenQuad(mat: THREE.ShaderMaterial): THREE.Mesh {
+    const q = new THREE.Mesh(this.trackGeo(new THREE.PlaneGeometry(2, 2)), mat)
+    q.frustumCulled = false
+    q.renderOrder = -100
+    return q
+  }
+
+  private buildStarfield(count: number, radiusSpread: number): THREE.Points {
     const seed = hash(this.profile.address)
-    const glowTex = this.trackTex(createGlowSpriteTexture())
-
-    this.scene.add(new THREE.AmbientLight(0xd0dcf0, 0.42))
-    const keyLight = new THREE.DirectionalLight(0xe8fff6, 1.9)
-    keyLight.position.set(18, 32, 26)
-    this.scene.add(keyLight)
-
-    const rimLight = new THREE.DirectionalLight(0x7c5cff, 1.4)
-    rimLight.position.set(-24, 14, -28)
-    this.scene.add(rimLight)
-
-    // Atmospheric Nebula Dome (exempt from world fog)
-    this.nebulaMat = this.trackMat(createNebulaDomeMaterial())
-    this.nebulaDome = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(560, 32, 24)), this.nebulaMat)
-    this.scene.add(this.nebulaDome)
-
-    // Subtle deep-space stardust across all 10 zones
-    const starCount = 2800
-    const starPos = new Float32Array(starCount * 3)
-    const starCol = new Float32Array(starCount * 3)
-    const cEmerald = new THREE.Color(0x00e599)
-    const cIndigo = new THREE.Color(0x7c5cff)
-    const cCyan = new THREE.Color(0x38bdf8)
-    const cIvory = new THREE.Color(0xe6e4de)
-
-    for (let i = 0; i < starCount; i++) {
-      const r1 = fraction(seed, i * 3 + 1)
-      const r2 = fraction(seed, i * 3 + 2)
-      const r3 = fraction(seed, i * 3 + 3)
-      starPos[i * 3] = (r1 - 0.5) * 165
-      starPos[i * 3 + 1] = (r2 - 0.45) * 86
-      starPos[i * 3 + 2] = -30 - r3 * 1290
-      const pick = r1 < 0.2 ? cEmerald : r1 < 0.4 ? cIndigo : r1 < 0.58 ? cCyan : cIvory
-      starCol[i * 3] = pick.r
-      starCol[i * 3 + 1] = pick.g
-      starCol[i * 3 + 2] = pick.b
+    const pos = new Float32Array(count * 3)
+    const col = new Float32Array(count * 3)
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (fraction(seed, i * 3 + 11) - 0.5) * radiusSpread
+      pos[i * 3 + 1] = (fraction(seed, i * 3 + 12) - 0.5) * (radiusSpread * 0.65)
+      pos[i * 3 + 2] = -12 - fraction(seed, i * 3 + 13) * 140
+      const warm = fraction(seed, i + 99) > 0.5
+      col[i * 3] = warm ? 1.0 : 0.75
+      col[i * 3 + 1] = warm ? 0.93 : 0.88
+      col[i * 3 + 2] = warm ? 0.82 : 1.0
     }
-    const starGeo = this.trackGeo(new THREE.BufferGeometry())
-    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3))
-    starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3))
-    this.scene.add(
-      new THREE.Points(
-        starGeo,
-        this.trackMat(
-          new THREE.PointsMaterial({
-            size: 0.68,
-            map: glowTex,
-            vertexColors: true,
-            transparent: true,
-            opacity: 0.62,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-          }),
-        ),
-      ),
-    )
-
-    const titaniumMat = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x161924, metalness: 0.88, roughness: 0.24 }),
-    )
-    const darkGlassFloorMat = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: 0x06070c, metalness: 0.72, roughness: 0.38, envMapIntensity: 0.25 }),
-    )
-
-    // =========================================================================
-    // ACT 0 (z = 0): THE LAST BORING SLIDE -> EXPONENTIAL CHART BREAKOUT & 100x PULLBACK
-    // =========================================================================
-    const z0 = this.zoneGroups[0]
-    this.slideTex = this.trackTex(
-      createCorporateSlideTexture(this.profile, this.ins, this.lang, this.hide, this.logo),
-    )
-    this.slideCardGroup.position.set(0, 1.5, 0)
-    const slidePlane = new THREE.Mesh(
-      this.trackGeo(new THREE.PlaneGeometry(16, 9)),
+    const geo = this.trackGeo(new THREE.BufferGeometry())
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    return new THREE.Points(
+      geo,
       this.trackMat(
-        new THREE.MeshBasicMaterial({
-          map: this.slideTex,
-          color: 0x828894,
-          side: THREE.DoubleSide,
+        new THREE.PointsMaterial({
+          size: 0.28,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.82,
         }),
       ),
     )
-    this.slideCardGroup.add(slidePlane)
-    const slideBorder = new THREE.Mesh(
-      this.trackGeo(new THREE.BoxGeometry(16.25, 9.25, 0.12)),
-      titaniumMat,
-    )
-    slideBorder.position.z = -0.09
-    this.slideCardGroup.add(slideBorder)
-    z0.add(this.slideCardGroup)
+  }
 
-    // Blazing 3D Emerald Breakout Trajectory: starts inside chart box -> leaves slide -> towers skyward!
-    const breakoutCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(1.1, -1.6, 0.14),
-      new THREE.Vector3(2.8, -1.3, 0.16),
-      new THREE.Vector3(4.6, -0.4, 0.2),
-      new THREE.Vector3(6.2, 2.2, 0.45),
-      new THREE.Vector3(8.5, 8.5, 0.8),
-      new THREE.Vector3(13.5, 22.0, 1.2),
-    ])
-    this.breakoutBeamMat = this.trackMat(createEnergyBeamMaterial(0x00e599, 0x38bdf8))
-    this.breakoutBeam = new THREE.Mesh(
-      this.trackGeo(new THREE.TubeGeometry(breakoutCurve, 96, 0.12, 10, false)),
-      this.breakoutBeamMat,
-    )
-    z0.add(this.breakoutBeam)
-
-    // Architectural height markers floating in pitch-black space above the slide
-    ;[
-      [7.5, '2×'],
-      [14.0, '4×'],
-      [21.0, '8×'],
-    ].forEach(([hy, lbl]) => {
-      const ruleGeo = this.trackGeo(
-        new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(-12, Number(hy), 0),
-          new THREE.Vector3(16, Number(hy), 0),
-        ]),
-      )
-      z0.add(
-        new THREE.Line(
-          ruleGeo,
-          this.trackMat(new THREE.LineBasicMaterial({ color: 0x00e599, transparent: true, opacity: 0.24 })),
-        ),
-      )
-      this.callouts.push({
-        world: new THREE.Vector3(13.5, Number(hy), ZONE_Z[0]),
-        label: String(lbl),
-        color: '#00e599',
-        scene: 0,
-        minT: 0.52,
-      })
-    })
+  private buildAllWorlds(): void {
+    const seed = hash(this.profile.address)
+    const dummy = new THREE.Object3D()
 
     // =========================================================================
-    // ACT 1 (z = -140): GENESIS CITY ("A COUNTRY OF THEM" — 1 BLOCK -> 2,500 BLOCKS)
+    // ACT 0 (0.82..1.00): WARM ORANGE STUDIO 3D EXTRUDED WORD (02-better-3d.jpg)
     // =========================================================================
-    const z1 = this.zoneGroups[1]
-    this.genesisCoreGroup.position.set(0, 1.5, 0)
-    const goldMat = this.trackMat(
-      new THREE.MeshStandardMaterial({ color: 0xf5c76b, metalness: 0.9, roughness: 0.2 }),
+    this.s0Studio.background = new THREE.Color(0xf39237)
+    this.s0Studio.add(new THREE.AmbientLight(0xffe2c4, 1.35))
+    const studioSun = new THREE.DirectionalLight(0xfff7ed, 2.5)
+    studioSun.position.set(-7, 9, 11)
+    studioSun.castShadow = true
+    studioSun.shadow.mapSize.set(2048, 2048)
+    studioSun.shadow.camera.left = -12
+    studioSun.shadow.camera.right = 12
+    studioSun.shadow.camera.top = 8
+    studioSun.shadow.camera.bottom = -8
+    studioSun.shadow.bias = -0.0005
+    this.s0Studio.add(studioSun)
+
+    const studioBackdrop = new THREE.Mesh(
+      this.trackGeo(new THREE.PlaneGeometry(44, 28)),
+      this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf39237, roughness: 0.88, metalness: 0.0 })),
     )
-    ;[2.4, 1.8].forEach((gr, idx) => {
-      const r = new THREE.Mesh(this.trackGeo(new THREE.TorusGeometry(gr, 0.05, 10, 64)), idx === 0 ? titaniumMat : goldMat)
-      r.rotation.set(idx * 0.9, idx * 1.1, 0)
-      this.genesisCoreGroup.add(r)
-    })
+    studioBackdrop.position.z = -0.15
+    studioBackdrop.receiveShadow = true
+    this.s0Studio.add(studioBackdrop)
+
+    this.extrudedWordGrp = createExtrudedStudioWordGroup(
+      this.lang === 'tr' ? 'DAHA İYİ.' : 'BETTER.',
+      g => this.trackGeo(g),
+      m => this.trackMat(m),
+      t => this.trackTex(t),
+    )
+    this.extrudedWordGrp.rotation.z = -0.045
+    this.s0Studio.add(this.extrudedWordGrp)
+
+    // Floating cerulean gradient circle in top-right of selection box (matching 02-better-3d.jpg!)
+    const orbCanvas = document.createElement('canvas')
+    orbCanvas.width = 128
+    orbCanvas.height = 128
+    const octx = orbCanvas.getContext('2d')!
+    const og = octx.createLinearGradient(0, 0, 100, 128)
+    og.addColorStop(0, '#5a9be8')
+    og.addColorStop(1, '#98bcf2')
+    octx.fillStyle = og
+    octx.fillRect(0, 0, 128, 128)
+    const orbTex = this.trackTex(new THREE.CanvasTexture(orbCanvas))
+    orbTex.colorSpace = THREE.SRGBColorSpace
+    this.studioOrb = new THREE.Mesh(
+      this.trackGeo(new THREE.CircleGeometry(1.18, 64)),
+      this.trackMat(new THREE.MeshBasicMaterial({ map: orbTex, transparent: true, opacity: 0.94 })),
+    )
+    this.studioOrb.position.set(3.85, 1.05, 1.05)
+    this.s0Studio.add(this.studioOrb)
+
+    // =========================================================================
+    // ACT 1: ORBITAL CANDLESTICK PAPER TOWER ABOVE EARTH (03-orbit-200h.jpg)
+    // =========================================================================
+    this.orbitalBackdropMat = this.trackMat(createOrbitalEarthBackdropMaterial())
+    this.s1Orbit.add(this.makeFullScreenQuad(this.orbitalBackdropMat))
+    this.s1Orbit.add(new THREE.AmbientLight(0xdbeafe, 1.15))
+    const orbitSun = new THREE.DirectionalLight(0xfffbeb, 2.4)
+    orbitSun.position.set(-10, 18, 14)
+    orbitSun.castShadow = true
+    orbitSun.shadow.mapSize.set(2048, 2048)
+    orbitSun.shadow.camera.left = -15
+    orbitSun.shadow.camera.right = 15
+    orbitSun.shadow.camera.top = 35
+    orbitSun.shadow.camera.bottom = -35
+    this.s1Orbit.add(orbitSun)
+
+    // Colossal foreshortened white paper chart strip rising from Earth into orbit!
+    // Camera sits right near its upper edge looking down so perspective flares the top wide & tapers the base to a point!
+    const paperTex = createOrbitalPaperStripTexture(this.ins, this.lang, t => this.trackTex(t))
+    const paperGroup = new THREE.Group()
+    paperGroup.position.set(5.5, 0.0, 0.0)
+    paperGroup.rotation.x = -0.92
+    paperGroup.rotation.z = -0.14
+
+    const paperStrip = new THREE.Mesh(
+      this.trackGeo(new THREE.BoxGeometry(10.6, 56, 0.08)),
+      this.trackMat(
+        new THREE.MeshStandardMaterial({
+          map: paperTex,
+          roughness: 0.62,
+          metalness: 0.02,
+        }),
+      ),
+    )
+    paperStrip.receiveShadow = true
+    paperGroup.add(paperStrip)
+
+    // Crisp 3D scarlet/emerald candlestick segments climbing the right edge of the paper monolith!
+    const barRedMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3, emissive: 0x450a0a, emissiveIntensity: 0.25 }))
+    const barGreenMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.3, emissive: 0x064e3b, emissiveIntensity: 0.25 }))
+    for (let b = 0; b < Math.min(18,this.profile.trades.length); b++) {
+      const bf = b / 17
+      const by = -26 + Math.pow(bf, 1.25) * 51.0
+      const bh = 0.45 + Math.min(2.35,Math.abs(Math.log2(Math.max(.01,this.profile.trades[b].exitPrice/Math.max(1e-12,this.profile.trades[b].entryPrice)))))
+      const bx = 4.45 - (1 - bf) * 0.45
+      const isUp = this.profile.trades[b].exitPrice >= this.profile.trades[b].entryPrice
+      const seg = new THREE.Mesh(
+        this.trackGeo(new THREE.CylinderGeometry(0.12, 0.12, bh, 12)),
+        isUp ? barGreenMat : barRedMat,
+      )
+      seg.position.set(bx, by, 0.14)
+      seg.rotation.z = -0.14
+      seg.castShadow = true
+      paperGroup.add(seg)
+
+      if (b === 17) {
+        const tip = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.26, 16, 14)), barRedMat)
+        tip.position.set(bx + 0.15, by + bh * 0.5, 0.16)
+        tip.castShadow = true
+        paperGroup.add(tip)
+      }
+    }
+    this.s1Orbit.add(paperGroup)
+
+    // =========================================================================
+    // ACT 2: CANDLESTICK METROPOLIS (SOLANA GREEN & RED SKYSCRAPER CANYON)
+    // =========================================================================
+    this.s2Canyon.background = new THREE.Color(0x060913)
+    this.s2Canyon.fog = new THREE.FogExp2(0x060913, 0.014)
+    this.s2Canyon.add(this.buildStarfield(900, 120))
+    this.s2Canyon.add(new THREE.AmbientLight(0x94a3b8, 0.7))
+    const canyonKey = new THREE.DirectionalLight(0xe2e8f0, 1.8)
+    canyonKey.position.set(14, 28, 18)
+    this.s2Canyon.add(canyonKey)
+
+    const canyonFloor = new THREE.Mesh(
+      this.trackGeo(new THREE.PlaneGeometry(110, 130)),
+      this.trackMat(createWetStreetMaterial()),
+    )
+    canyonFloor.rotation.x = -Math.PI / 2
+    canyonFloor.position.y = -7.5
+    this.s2Canyon.add(canyonFloor)
+
+    // Floating optical DoF bokeh embers drifting up between the candlestick skyscrapers!
+    const emberPos = new Float32Array(280 * 3)
+    for (let e = 0; e < 280; e++) {
+      emberPos[e * 3] = (fraction(seed, e * 3 + 910) - 0.5) * 34
+      emberPos[e * 3 + 1] = -6.5 + fraction(seed, e * 3 + 911) * 20
+      emberPos[e * 3 + 2] = 24 - fraction(seed, e * 3 + 912) * 58
+    }
+    const emberGeo = this.trackGeo(new THREE.BufferGeometry())
+    emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3))
+    this.s2Canyon.add(new THREE.Points(emberGeo, this.trackMat(createDofBokehMaterial(0x34d399, 26.0))))
+
+    const greenMat = this.trackMat(new THREE.MeshPhysicalMaterial({color:0x4d9d89,roughness:.24,metalness:.45,clearcoat:.8}))
+    const redMat = this.trackMat(new THREE.MeshPhysicalMaterial({color:0xc47763,roughness:.24,metalness:.45,clearcoat:.8}))
+    const unitBox = this.trackGeo(new THREE.BoxGeometry(1, 1, 1))
+    const unitWick = this.trackGeo(new THREE.CylinderGeometry(0.05, 0.05, 1, 6))
+    const greenWick = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x34d399 }))
+    const redWick = this.trackMat(new THREE.MeshBasicMaterial({ color: 0xf87171 }))
+
+    const backdropMat=this.trackMat(new THREE.MeshStandardMaterial({color:0x263e43,roughness:.42,metalness:.38}))
+    const instGreen = new THREE.InstancedMesh(unitBox, backdropMat, 96)
+    const instRed = new THREE.InstancedMesh(unitBox, backdropMat, 96)
+    let ig = 0, ir = 0
+    for (let k = 0; k < 192; k++) {
+      const side = k % 2 === 0 ? -1 : 1
+      const lane = Math.floor(k / 2)
+      const x = side * (6.8 + (lane % 4) * 3.5 + fraction(seed, k + 7000) * 1.2)
+      const pz = 24 - Math.floor(lane / 4) * 3.0
+      const h = 3.2 + fraction(seed, k + 7200) * 15.5
+      dummy.position.set(x, -7.5 + h * 0.5, pz)
+      dummy.scale.set(1.15, h, 1.15)
+      dummy.updateMatrix()
+      if (fraction(seed, k + 7400) > 0.44 && ig < 96) instGreen.setMatrixAt(ig++, dummy.matrix)
+      else if (ir < 96) instRed.setMatrixAt(ir++, dummy.matrix)
+      else instGreen.setMatrixAt(ig++, dummy.matrix)
+    }
+    instGreen.count = ig; instRed.count = ir
+    instGreen.instanceMatrix.needsUpdate = true
+    instRed.instanceMatrix.needsUpdate = true
+    this.s2Canyon.add(instGreen, instRed)
+
+    const realTrades = this.profile.trades.filter(t => t.entryPrice > 0 && t.amount > 0).slice(0, 14)
+    const heroTotal = realTrades.length
+    for (let idx = 0; idx < heroTotal; idx++) {
+      const trd = realTrades[idx]
+      const isG = trd ? trd.exitPrice >= trd.entryPrice : idx % 3 !== 2
+      const mult = trd
+        ? isG ? trd.exitPrice / trd.entryPrice : trd.entryPrice / Math.max(1e-9, trd.exitPrice)
+        : 2.0 + fraction(seed, idx + 7600) * 3.4
+      const height = 3.8 + Math.min(13.5, Math.log2(1 + mult) * 3.2)
+      const wickH = height * 1.26
+      const x = (idx % 2 === 0 ? -1 : 1) * (2.6 + (idx % 3) * 1.3)
+      const pz = 16 - idx * 3.4
+
+      const grp = new THREE.Group()
+      grp.position.set(x, -7.5, pz)
+      const body = new THREE.Mesh(unitBox, isG ? greenMat : redMat)
+      body.scale.set(1.3, height, 1.3)
+      body.position.y = height * 0.5
+      grp.add(body)
+      const wick = new THREE.Mesh(unitWick, isG ? greenWick : redWick)
+      wick.scale.set(1, wickH, 1)
+      wick.position.y = wickH * 0.5
+      grp.add(wick)
+      this.s2Canyon.add(grp)
+      this.canyonCandles.push({ grp, delay: idx * 0.025 })
+    }
+
+    // =========================================================================
+    // ACT 3: SPLIT-WATERLINE ORIGAMI PAPER BOAT & IRON ANCHOR (04-cognitive-anchor.jpg)
+    // =========================================================================
+    this.waterlineMat = this.trackMat(createSplitWaterlineMaterial())
+    this.s3Anchor.add(this.makeFullScreenQuad(this.waterlineMat))
+    this.s3Anchor.add(new THREE.AmbientLight(0x88c9bf, 1.15))
+    const boatSun = new THREE.DirectionalLight(0xfff1d0, 2.2)
+    boatSun.position.set(-6, 8, 6)
+    this.s3Anchor.add(boatSun)
+    const underwaterFill = new THREE.PointLight(0x2dd4bf, 12, 28, 1.2)
+    underwaterFill.position.set(1.5, 0.5, 4)
+    this.s3Anchor.add(underwaterFill)
+
+    const boatGeo = this.trackGeo(createOrigamiPaperBoatGeometry())
+    const paperBoatMat = this.trackMat(createOrigamiPaperMaterial())
+    const paperBoatMesh = new THREE.Mesh(boatGeo, paperBoatMat)
+    paperBoatMesh.scale.setScalar(0.92)
+    this.boatGroup.add(paperBoatMesh)
+    // Positioned naturally IN the 0.615 waterline swell with generous sunset sky headroom above its peak!
+    this.boatGroup.position.set(2.45, 1.18, 0)
+    this.boatGroup.rotation.y = 0.24
+    this.s3Anchor.add(this.boatGroup)
+
+    // Mathematically Interlocked Catenary 3D Iron Chain + Admiralty Ship's Anchor!
+    const ironMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x163836,
+        roughness: 0.42,
+        metalness: 0.82,
+      }),
+    )
+    const linkGeo = this.trackGeo(new THREE.TorusGeometry(0.195, 0.052, 14, 28))
+    const chainCount = 17
+    const catenaryPoint = (u: number): THREE.Vector3 => {
+      // Smooth hanging catenary from boat submerged keel (1.92, 1.05) to anchor shackle (0.52, -2.75)
+      // Keeps the entire Admiralty anchor fluke & crown 100% visible above the bottom frame!
+      const x = 1.92 + (0.52 - 1.92) * Math.pow(u, 0.85)
+      const y = 1.05 - 3.80 * u - 0.28 * Math.sin(u * Math.PI)
+      return new THREE.Vector3(x, y, 0)
+    }
+
+    const upVec = new THREE.Vector3(0, 1, 0)
+    for (let lk = 0; lk < chainCount; lk++) {
+      const u = lk / (chainCount - 1)
+      const p0 = catenaryPoint(u)
+      const pPrev = catenaryPoint(Math.max(0, u - 0.02))
+      const pNext = catenaryPoint(Math.min(1, u + 0.02))
+      const tangent = pNext.clone().sub(pPrev).normalize()
+
+      const link = new THREE.Mesh(linkGeo, ironMat)
+      link.scale.set(0.90, 1.42, 0.90)
+      link.position.copy(p0)
+
+      // Align torus major axis with local chain tangent and alternate 90° twist so every link interlocks!
+      const qAlign = new THREE.Quaternion().setFromUnitVectors(upVec, tangent)
+      const qTwist = new THREE.Quaternion().setFromAxisAngle(tangent, lk % 2 === 0 ? 0.25 : Math.PI * 0.5 + 0.25)
+      link.quaternion.multiplyQuaternions(qTwist, qAlign)
+
+      if (lk < 6) {
+        link.position.sub(new THREE.Vector3(1.92, 1.05, 0))
+        this.upperChainGroup.add(link)
+      } else if (lk === 6) {
+        link.userData.restPos = p0.clone()
+        link.userData.restQuat = link.quaternion.clone()
+        this.s3Anchor.add(link)
+        this.brokenLinks.push(link)
+      } else {
+        this.lowerAnchorGroup.add(link)
+      }
+    }
+    this.upperChainGroup.position.set(1.92, 1.05, 0)
+
+    // Sculpted 3D Admiralty Anchor interlocked cleanly onto link #16 and 100% visible in frame!
+    const anchorRig = new THREE.Group()
+    anchorRig.position.set(0.38, -3.55, 0)
+    anchorRig.rotation.z = -0.26
+    // Shank
+    const shank = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.10, 0.13, 2.5, 12)), ironMat)
+    anchorRig.add(shank)
+    // Cross stock bar near top
+    const stock = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.07, 0.07, 1.85, 10)), ironMat)
+    stock.rotation.z = Math.PI * 0.5
+    stock.position.y = 0.78
+    anchorRig.add(stock)
+    for (const sx of [-0.95, 0.95]) {
+      const ball = new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(0.13, 12, 10)), ironMat)
+      ball.position.set(sx, 0.78, 0)
+      anchorRig.add(ball)
+    }
+    // Curved bottom fluke arm (half torus)
+    const armArc = new THREE.Mesh(this.trackGeo(new THREE.TorusGeometry(0.95, 0.11, 10, 28, Math.PI)), ironMat)
+    armArc.rotation.z = Math.PI
+    armArc.position.y = -0.45
+    anchorRig.add(armArc)
+    // Pointed fluke blades
+    for (const fx of [-0.95, 0.95]) {
+      const blade = new THREE.Mesh(this.trackGeo(new THREE.ConeGeometry(0.28, 0.58, 4)), ironMat)
+      blade.position.set(fx, -0.32, 0)
+      blade.rotation.z = fx < 0 ? 0.35 : -0.35
+      anchorRig.add(blade)
+    }
+    this.lowerAnchorGroup.add(anchorRig)
+    this.s3Anchor.add(this.upperChainGroup, this.lowerAnchorGroup)
+
+    // Underwater drifting turquoise bioluminescent / plankton bokeh motes
+    const plankPos = new Float32Array(220 * 3)
+    for (let k = 0; k < 220; k++) {
+      plankPos[k * 3] = (fraction(seed, k * 3 + 1700) - 0.5) * 18
+      plankPos[k * 3 + 1] = -5.5 + fraction(seed, k * 3 + 1701) * 6.8
+      plankPos[k * 3 + 2] = (fraction(seed, k * 3 + 1702) - 0.5) * 8
+    }
+    const plankGeo = this.trackGeo(new THREE.BufferGeometry())
+    plankGeo.setAttribute('position', new THREE.BufferAttribute(plankPos, 3))
+    this.s3Anchor.add(new THREE.Points(plankGeo, this.trackMat(createDofBokehMaterial(0x5eead4, 20.0))))
+
+    // =========================================================================
+    // ACT 4: THIRTY STEPS — GOLDEN-HOUR DAYLIGHT CITY & MONOLITH (05-domino-30.jpg)
+    // =========================================================================
+    this.s4Daylight.add(this.makeFullScreenQuad(this.trackMat(createDaylightSkyMaterial())))
+    this.s4Daylight.fog = new THREE.Fog(0xe4d7c4, 48, 175)
+    this.s4Daylight.add(new THREE.HemisphereLight(0xdce8f5, 0xc7b299, 1.05))
+
+    const daySun = new THREE.DirectionalLight(0xfff3dc, 2.35)
+    daySun.position.set(-28, 36, 24)
+    daySun.castShadow = true
+    daySun.shadow.mapSize.set(2048, 2048)
+    daySun.shadow.camera.near = 5
+    daySun.shadow.camera.far = 150
+    daySun.shadow.camera.left = -45
+    daySun.shadow.camera.right = 45
+    daySun.shadow.camera.top = 45
+    daySun.shadow.camera.bottom = -25
+    daySun.shadow.bias = -0.0004
+    this.s4Daylight.add(daySun)
+
+    // Sunlit ground plane
+    const cityGround = new THREE.Mesh(
+      this.trackGeo(new THREE.PlaneGeometry(280, 240)),
+      this.trackMat(new THREE.MeshStandardMaterial({ color: 0xcfc7bc, roughness: 0.92 })),
+    )
+    cityGround.rotation.x = -Math.PI / 2
+    cityGround.position.y = 0
+    cityGround.receiveShadow = true
+    this.s4Daylight.add(cityGround)
+
+    // 8-Octave Ridged FBM Displaced Mountain Range along the horizon (NO low-poly pyramid cones!)
+    const mtnGeo = this.trackGeo(new THREE.PlaneGeometry(240, 56, 192, 64))
+    mtnGeo.rotateX(-Math.PI / 2)
+    const mtnMesh = new THREE.Mesh(mtnGeo, this.trackMat(createRidgedMountainMaterial()))
+    mtnMesh.position.set(0, -0.2, -70)
+    this.s4Daylight.add(mtnMesh)
+
+    // 620 Instanced sunlit white & terracotta buildings with world-space fwidth() windows (ZERO UV stretch, ZERO roof windows!)
+    const aptGeo = this.trackGeo(new THREE.BoxGeometry(1, 1, 1))
+    const aptMat = this.trackMat(createDaylightCityBuildingMaterial())
+    const aptMesh = new THREE.InstancedMesh(aptGeo, aptMat, 620)
+    const cCol = new THREE.Color()
+    let ai = 0
+    for (let gx = 0; gx < 28; gx++) {
+      for (let gz = 0; gz < 22; gz++) {
+        if (ai >= 620) break
+        const px = -36 + gx * 2.7 + (fraction(seed, ai + 4100) - 0.5) * 0.6
+        const pz = 22 - gz * 2.8
+        // Leave clear central avenue & foreground for the domino cascade & Monolith #30!
+        if (px > -12 && px < 11 && pz > -24 && pz < 6) continue
+        if (pz > 13.5 && px < 8) continue
+        const isSkyscraperCluster = px > 13.5 && pz < -5 && pz > -32
+        const bh = isSkyscraperCluster
+          ? 4.2 + fraction(seed, ai + 4300) * 14.5
+          : 0.9 + fraction(seed, ai + 4300) * 2.1
+        const bw = 1.3 + fraction(seed, ai + 4500) * 0.85
+        const bd = 1.3 + fraction(seed, ai + 4600) * 0.85
+        dummy.position.set(px, bh * 0.5, pz)
+        dummy.scale.set(bw, bh, bd)
+        dummy.updateMatrix()
+        aptMesh.setMatrixAt(ai, dummy.matrix)
+
+        // Occasional warm terracotta accent apartment blocks (matching 05-domino-30.jpg!)
+        const pick = fraction(seed, ai + 4800)
+        if (!isSkyscraperCluster && pick > 0.95) cCol.setHex(0xd9481c)
+        else if (isSkyscraperCluster) cCol.setHex(0xe4e2dc)
+        else cCol.setHex(0xf4f0e8)
+        aptMesh.setColorAt(ai, cCol)
+        ai++
+      }
+    }
+    aptMesh.count = ai
+    aptMesh.instanceMatrix.needsUpdate = true
+    if (aptMesh.instanceColor) aptMesh.instanceColor.needsUpdate = true
+    this.s4Daylight.add(aptMesh)
+
+    // Tall Burj-like tiered spire on the right skyline for scale contrast
+    const spireMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xd8dde4, roughness: 0.6 }))
+    for (let tier = 0; tier < 5; tier++) {
+      const th = 20.5 - tier * 3.3
+      const tw = 0.35 + tier * 0.42
+      const sPart = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(tw, th, tw)), spireMat)
+      sPart.position.set(22.5, th * 0.5, -18)
+      this.s4Daylight.add(sPart)
+    }
+
+    // 18 Distinct Non-Overlapping Exponential Domino Slabs leaning cleanly toward Monolith #30!
+    const slabMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xebe5dc, roughness: 0.65 }))
+    let curDomX = -13.5
+    let curDomZ = 1.8
+    for (let d = 0; d < 18; d++) {
+      const f = d / 17
+      const sh = 0.42 * Math.pow(1.23, d)
+      const sw = 0.38 + Math.pow(f, 1.65) * 4.4
+      const st = 0.08 + Math.pow(f, 1.7) * 0.55
+      const stepDist = 0.36 + sh * 0.115
+      curDomX += stepDist * 0.78
+      curDomZ -= stepDist * 0.84
+
+      const slab = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(st, sh, sw).translate(0,sh/2,0)), slabMat)
+      slab.position.set(curDomX, st*.16, curDomZ)
+      slab.rotation.z = -0.32 * (1 - f * 0.12)
+      slab.rotation.y = 0.38
+      slab.castShadow = true
+      this.s4Daylight.add(slab)
+      this.dominoSteps.push(slab)
+    }
+
+    // Colossal Upright Hero Monolith #30 (receiveShadow = false prevents sawtooth shadow pixels across '8.0×'!)
+    const monoText = this.ins.bestMultiple !== null ? `${this.ins.bestMultiple.toFixed(1)}×` : '—'
+    const monoFrontTex = createMonolithFaceTexture(monoText, t => this.trackTex(t))
+    const monoSideMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xfbf9f5, roughness: 0.58 }))
+    const monoFaceMat = this.trackMat(new THREE.MeshStandardMaterial({ map: monoFrontTex, roughness: 0.58 }))
+    const heroMonolith = new THREE.Mesh(
+      this.trackGeo(new THREE.BoxGeometry(6.8, 17.8, 2.2)),
+      [monoSideMat, monoSideMat, monoSideMat, monoSideMat, monoFaceMat, monoSideMat],
+    )
+    heroMonolith.position.set(4.5, 8.9, -12.8)
+    heroMonolith.rotation.y = -0.34
+    heroMonolith.castShadow = true
+    heroMonolith.receiveShadow = false
+    this.s4Daylight.add(heroMonolith)
+
+    // =========================================================================
+    // ACT 5: A COUNTRY OF SIGNATURES (1 GENESIS BLOCK -> 2,500 VALIDATOR CITY)
+    // =========================================================================
+    this.s5Swarm.background = new THREE.Color(0x060812)
+    this.s5Swarm.fog = new THREE.FogExp2(0x060812, 0.011)
+    this.s5Swarm.add(this.buildStarfield(900, 140))
+    this.s5Swarm.add(new THREE.AmbientLight(0x94a3b8, 0.7))
+    const swarmSun = new THREE.DirectionalLight(0xe2e8f0, 2.1)
+    swarmSun.position.set(16, 30, 20)
+    this.s5Swarm.add(swarmSun)
+
     this.genesisCrystal = new THREE.Mesh(
-      this.trackGeo(new THREE.BoxGeometry(1.4, 1.4, 1.4)),
+      this.trackGeo(new THREE.BoxGeometry(1.5, 1.5, 1.5)),
       this.trackMat(
         new THREE.MeshPhysicalMaterial({
-          color: 0x00e599,
-          emissive: 0x054a34,
-          emissiveIntensity: 0.85,
-          metalness: 0.2,
-          roughness: 0.12,
+          color: 0x10b981,
+          emissive: 0x065f46,
+          emissiveIntensity: 0.9,
+          roughness: 0.14,
+          metalness: 0.25,
           clearcoat: 1.0,
         }),
       ),
     )
-    this.genesisCoreGroup.add(this.genesisCrystal)
-    z1.add(this.genesisCoreGroup)
+    this.genesisCrystal.position.set(0, -.5, 0)
+    this.s5Swarm.add(this.genesisCrystal)
 
-    // 2,500 InstancedMesh Solana Validator Block Pillars (50 x 50 grid!)
-    const gridN = 50
-    const totalBlocks = gridN * gridN
+    const signatureCount=Math.min(2500,Math.max(0,this.profile.txCount??0))
+    const gridN = Math.max(1,Math.ceil(Math.sqrt(signatureCount)))
+    this.signatureExtent=Math.max(8,gridN*1.45)
     const blockGeo = this.trackGeo(new THREE.BoxGeometry(0.95, 1, 0.95))
-    const blockMat = this.trackMat(
-      new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        metalness: 0.72,
-        roughness: 0.28,
-      }),
-    )
-    this.cityGridMesh = new THREE.InstancedMesh(blockGeo, blockMat, totalBlocks)
-    const dummy = new THREE.Object3D()
-    const colObj = new THREE.Color()
-    let bIdx = 0
+    const blockMat = this.trackMat(new THREE.MeshStandardMaterial({color:0xd8e8db,roughness:.28,metalness:.25,emissive:0x234e45,emissiveIntensity:.28}))
+    const cityBlocks = new THREE.InstancedMesh(blockGeo, blockMat, gridN * gridN)
+    let bi = 0
     for (let gx = 0; gx < gridN; gx++) {
       for (let gz = 0; gz < gridN; gz++) {
-        const px = (gx - gridN * 0.5) * 2.4
-        const pz = (gz - gridN * 0.5) * 2.4
+        if(bi>=signatureCount)continue
+        const px = (gx - gridN * 0.5) * 2.35
+        const pz = (gz - gridN * 0.5) * 2.35
         const dist = Math.hypot(px, pz)
-        const h = dist < 3.5 ? 0.2 : 0.6 + fraction(seed, bIdx + 1000) * (3.5 + Math.min(8, dist * 0.12))
-        dummy.position.set(px, -3 + h * 0.5, pz)
-        dummy.scale.set(1, h, 1)
+        const bh = dist < 3.2 ? 1.2 : 1.6
+        dummy.position.set(px, -3 + bh * 0.5, pz)
+        dummy.scale.set(1, bh, 1)
         dummy.updateMatrix()
-        this.cityGridMesh.setMatrixAt(bIdx, dummy.matrix)
-
-        const pick = fraction(seed, bIdx + 4000)
-        if (pick < 0.18) colObj.setHex(0x00e599)
-        else if (pick < 0.34) colObj.setHex(0x7c5cff)
-        else if (pick < 0.42) colObj.setHex(0x38bdf8)
-        else colObj.setHex(0x161c2c)
-        this.cityGridMesh.setColorAt(bIdx, colObj)
-        bIdx++
+        cityBlocks.setMatrixAt(bi, dummy.matrix)
+        const pk = fraction(seed, bi + 4000)
+        if (pk < 0.2) cCol.setHex(0x6c9f8e)
+        else if (pk < 0.36) cCol.setHex(0xb8a58d)
+        else if (pk < 0.46) cCol.setHex(0x8aacc3)
+        else cCol.setHex(0xbdcfc4)
+        cityBlocks.setColorAt(bi, cCol)
+        bi++
       }
     }
-    this.cityGridMesh.instanceMatrix.needsUpdate = true
-    if (this.cityGridMesh.instanceColor) this.cityGridMesh.instanceColor.needsUpdate = true
-    z1.add(this.cityGridMesh)
-
-    const genLight = new THREE.PointLight(0x00e599, 20, 60, 1.4)
-    genLight.position.set(0, 6, 0)
-    z1.add(genLight)
-
-    if (this.profile.firstActivityAt !== null) {
-      const date = new Date(this.profile.firstActivityAt * 1000).toISOString().slice(0, 10)
-      this.callouts.push({
-        world: new THREE.Vector3(0, 4.2, ZONE_Z[1]),
-        label: `GENESIS · ${date}`,
-        color: '#00e599',
-        scene: 1,
-        minT: 0.15,
-      })
-    }
-    if (this.profile.txCount !== null) {
-      this.callouts.push({
-        world: new THREE.Vector3(-8, 3.0, ZONE_Z[1] - 6),
-        label: `${this.profile.txCount}${this.profile.txCapped ? '+' : ''} TXS`,
-        color: '#a78bfa',
-        scene: 1,
-        minT: 0.35,
-      })
-    }
+    cityBlocks.instanceMatrix.needsUpdate = true
+    cityBlocks.count=Math.max(0,signatureCount-1)
+    this.genesisCrystal.visible=signatureCount>0
+    if (cityBlocks.instanceColor) cityBlocks.instanceColor.needsUpdate = true
+    this.s5Swarm.add(cityBlocks)
+    const signatureFloor=new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(this.signatureExtent*1.15,this.signatureExtent*1.15,.3,96)),this.trackMat(new THREE.MeshStandardMaterial({color:0x102c2d,roughness:.25,metalness:.5})))
+    signatureFloor.position.set(-1,-3.2,-1);this.s5Swarm.add(signatureFloor)
 
     // =========================================================================
-    // ACT 2 (z = -280): CANDLESTICK CANYON (180+ INSTANCED GREEN/RED SKYSCRAPER CANDLES)
+    // ACT 7: THE RECURSIVE LOOP (FLYWHEEL RINGS + ON-CHAIN WAVEFORM)
     // =========================================================================
-    const z2 = this.zoneGroups[2]
-    const canyonFloor = new THREE.Mesh(this.trackGeo(new THREE.PlaneGeometry(90, 96)), darkGlassFloorMat)
-    canyonFloor.rotation.x = -Math.PI / 2
-    canyonFloor.position.y = -8
-    z2.add(canyonFloor)
+    this.s7Loop.background = new THREE.Color(0x06080f)
+    this.s7Loop.add(this.buildStarfield(800, 120))
+    this.s7Loop.add(new THREE.AmbientLight(0xcbd5e1, 0.8))
 
-    const greenCandleMat = this.trackMat(createCandleMaterial(0x00e599, false))
-    const redCandleMat = this.trackMat(createCandleMaterial(0xff3b30, false))
-    const greenWickMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x00e599, transparent: true, opacity: 0.85 }))
-    const redWickMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.85 }))
-
-    const unitBox = this.trackGeo(new THREE.BoxGeometry(1, 1, 1))
-    const unitWick = this.trackGeo(new THREE.CylinderGeometry(0.05, 0.05, 1, 6))
-
-    // 90 Instanced Green Candles + 90 Instanced Red Candles framing the canyon
-    const bgGreen = new THREE.InstancedMesh(unitBox, greenCandleMat, 90)
-    const bgRed = new THREE.InstancedMesh(unitBox, redCandleMat, 90)
-    let ig = 0
-    let ir = 0
-    for (let k = 0; k < 180; k++) {
-      const side = k % 2 === 0 ? -1 : 1
-      const lane = Math.floor(k / 2)
-      const x = side * (7.5 + (lane % 4) * 3.6 + fraction(seed, k + 7000) * 1.4)
-      const pz = 22 - Math.floor(lane / 4) * 3.1
-      const h = 3.0 + fraction(seed, k + 7200) * 15.0
-      dummy.position.set(x, -8 + h * 0.5, pz)
-      dummy.scale.set(1.05, h, 1.05)
-      dummy.updateMatrix()
-      if (fraction(seed, k + 7400) > 0.45 && ig < 90) {
-        bgGreen.setMatrixAt(ig++, dummy.matrix)
-      } else if (ir < 90) {
-        bgRed.setMatrixAt(ir++, dummy.matrix)
-      } else {
-        bgGreen.setMatrixAt(ig++, dummy.matrix)
-      }
-    }
-    bgGreen.count = ig
-    bgRed.count = ir
-    bgGreen.instanceMatrix.needsUpdate = true
-    bgRed.instanceMatrix.needsUpdate = true
-    z2.add(bgGreen, bgRed)
-
-    // Hero boulevard candles driven by actual wallet trades
-    const realTrades = this.profile.trades.filter(t => t.entryPrice > 0 && t.amount > 0).slice(0, 16)
-    const heroCount = Math.max(8, realTrades.length)
-    const scoredTrades: { label: string; color: string; pos: THREE.Vector3; score: number }[] = []
-
-    for (let idx = 0; idx < heroCount; idx++) {
-      const trade = realTrades[idx]
-      const isGreen = trade ? trade.exitPrice >= trade.entryPrice : idx % 3 !== 2
-      const mult = trade
-        ? isGreen
-          ? trade.exitPrice / trade.entryPrice
-          : trade.entryPrice / Math.max(1e-9, trade.exitPrice)
-        : 1.8 + fraction(seed, idx + 7600) * 3.2
-      const height = 3.2 + Math.min(13.5, Math.log2(1 + mult) * 3.1)
-      const wickH = height * 1.25
-      const x = (idx % 2 === 0 ? -1 : 1) * (2.6 + (idx % 3) * 1.4)
-      const pz = 14 - idx * 3.2
-
-      const grp = new THREE.Group()
-      grp.position.set(x, -8, pz)
-
-      const body = new THREE.Mesh(unitBox, isGreen ? greenCandleMat : redCandleMat)
-      body.scale.set(1.2, height, 1.2)
-      body.position.y = height * 0.5
-      grp.add(body)
-
-      const wick = new THREE.Mesh(unitWick, isGreen ? greenWickMat : redWickMat)
-      wick.scale.set(1, wickH, 1)
-      wick.position.y = wickH * 0.5
-      grp.add(wick)
-
-      z2.add(grp)
-      this.heroCandles.push({ group: grp, delay: idx * 0.025 })
-
-      if (trade) {
-        const pct = ((trade.exitPrice - trade.entryPrice) / trade.entryPrice) * 100
-        const sign = pct >= 0 ? '+' : ''
-        const score = Math.abs(pct) + Math.abs((trade.exitPrice - trade.entryPrice) * trade.amount) * 0.1
-        scoredTrades.push({
-          label: `${trade.symbol} ${sign}${Math.round(pct)}%`,
-          color: isGreen ? '#00e599' : '#ff4d42',
-          pos: new THREE.Vector3(x, -8 + wickH + 0.9, ZONE_Z[2] + pz),
-          score,
-        })
-      }
-    }
-    scoredTrades
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 5)
-      .forEach(st => this.callouts.push({ world: st.pos, label: st.label, color: st.color, scene: 2, minT: 0.14 }))
-
-    const cLight1 = new THREE.PointLight(0x00e599, 18, 52, 1.4)
-    cLight1.position.set(-6, 5, 4)
-    z2.add(cLight1)
-    const cLight2 = new THREE.PointLight(0xff3b30, 16, 52, 1.4)
-    cLight2.position.set(6, 4, -8)
-    z2.add(cLight2)
-
-    // =========================================================================
-    // ACT 3 (z = -420): "SELECT ALL" CAPITAL VAULT MATRIX
-    // =========================================================================
-    const z3 = this.zoneGroups[3]
-    const vaultFloor = new THREE.Mesh(this.trackGeo(new THREE.PlaneGeometry(80, 80)), darkGlassFloorMat)
-    vaultFloor.rotation.x = -Math.PI / 2
-    vaultFloor.position.y = -4.5
-    z3.add(vaultFloor)
-
-    // 400 Instanced micro-liquidity plinth cubes
-    const microGeo = this.trackGeo(new THREE.BoxGeometry(0.65, 0.35, 0.65))
-    const microMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x161b2a, metalness: 0.8, roughness: 0.3 }))
-    const microMesh = new THREE.InstancedMesh(microGeo, microMat, 400)
-    for (let i = 0; i < 400; i++) {
-      const mx = (i % 20 - 9.5) * 2.2
-      const mz = (Math.floor(i / 20) - 9.5) * 2.2
-      dummy.position.set(mx, -4.3, mz)
-      dummy.scale.set(1, 0.5 + fraction(seed, i + 8000) * 1.4, 1)
-      dummy.updateMatrix()
-      microMesh.setMatrixAt(i, dummy.matrix)
-    }
-    microMesh.instanceMatrix.needsUpdate = true
-    z3.add(microMesh)
-
-    const pricedHoldings = this.ins.holdings
-      .filter(h => h.value !== null && h.value > 0)
-      .sort((a, b) => b.value! - a.value!)
-      .slice(0, 25)
-    const totalVal = pricedHoldings.reduce((s, h) => s + h.value!, 0)
-    const blueShare = totalVal > 0 ? pricedHoldings.reduce((s, h) => s + (h.blue ? h.value! : 0), 0) / totalVal : 0
-
-    const vaultCyanMat = this.trackMat(
-      new THREE.MeshPhysicalMaterial({ color: 0x10283d, emissive: 0x0a385c, emissiveIntensity: 0.75, metalness: 0.3, roughness: 0.14, clearcoat: 1.0 }),
-    )
-    const vaultEmeraldMat = this.trackMat(
-      new THREE.MeshPhysicalMaterial({ color: 0x0b2b22, emissive: 0x064f38, emissiveIntensity: 0.8, metalness: 0.3, roughness: 0.14, clearcoat: 1.0 }),
-    )
-    const capCyanMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }))
-    const capEmeraldMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x00e599 }))
-
-    const vCols = Math.max(1, Math.ceil(Math.sqrt(pricedHoldings.length)))
-    const vRows = Math.max(1, Math.ceil(pricedHoldings.length / vCols))
-
-    pricedHoldings.forEach((h, idx) => {
-      const share = totalVal > 0 ? h.value! / totalVal : 0.05
-      const vh = 1.6 + Math.sqrt(share) * 11.5
-      const vw = 1.4 + Math.sqrt(share) * 1.8
-      const vc = idx % vCols
-      const vr = Math.floor(idx / vCols)
-      const vx = (vc - (vCols - 1) * 0.5) * 4.4
-      const vz = (vr - (vRows - 1) * 0.5) * 4.4
-
-      const vMesh = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(vw, vh, vw)), h.blue ? vaultCyanMat : vaultEmeraldMat)
-      vMesh.position.set(vx, -4.5 + vh * 0.5, vz)
-      z3.add(vMesh)
-
-      const cap = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(vw + 0.08, 0.12, vw + 0.08)), h.blue ? capCyanMat : capEmeraldMat)
-      cap.position.set(vx, -4.5 + vh + 0.06, vz)
-      z3.add(cap)
-
-      if (idx < 6) {
-        this.marqueeTargets.push({
-          world: new THREE.Vector3(vx, -4.5 + vh * 0.65, ZONE_Z[3] + vz),
-          color: h.blue ? '#38bdf8' : '#00e599',
-          size: vw,
-        })
-      }
-      if (idx < 5) {
-        const pct = totalVal > 0 ? Math.round((h.value! / totalVal) * 100) : 0
-        this.callouts.push({
-          world: new THREE.Vector3(vx, -4.5 + vh + 0.8, ZONE_Z[3] + vz),
-          label: `${h.symbol} · ${usd(h.value!)} · ${pct}%`,
-          color: h.blue ? '#38bdf8' : '#00e599',
-          scene: 3,
-          minT: 0.25,
-        })
-      }
-    })
-
-    // =========================================================================
-    // ACT 4 (z = -560): "THIRTY STEPS" — EXPONENTIAL GOD CANDLE ABOVE THE CLOUDS
-    // =========================================================================
-    const z4 = this.zoneGroups[4]
-    ;[-4.5, -2.5, -0.5, 1.4, 3.2].forEach((cy, idx) => {
-      const cloudGeo = this.trackGeo(new THREE.PlaneGeometry(92, 74))
-      cloudGeo.rotateX(-Math.PI / 2)
-      const cloudMat = this.trackMat(createCloudSeaMaterial())
-      cloudMat.uniforms.uOpacity.value = 0.86 - idx * 0.08
-      cloudMat.uniforms.uMid.value.setHex(0x1a4d5c)
-      cloudMat.uniforms.uHighlight.value.setHex(idx >= 3 ? 0xf5c76b : 0x00e599)
-      const cloud = new THREE.Mesh(cloudGeo, cloudMat)
-      cloud.position.set(0, cy, -2)
-      z4.add(cloud)
-    })
-
-    // 28 exponentially scaling cascading steps along an ascending arc
-    const stepGeo = this.trackGeo(new THREE.BoxGeometry(0.95, 1, 0.95))
-    const stepMat = this.trackMat(createCandleMaterial(0x00e599, false))
-    this.thirtyStepsMesh = new THREE.InstancedMesh(stepGeo, stepMat, this.thirtyStepCount)
-    for (let k = 0; k < this.thirtyStepCount; k++) {
-      const f = k / (this.thirtyStepCount - 1)
-      const sx = -11 + f * 17
-      const sz = 7 - f * 13
-      const sh = 0.6 + Math.pow(f, 1.75) * (this.bestPeakY + 6.0)
-      dummy.position.set(sx, -6.5 + sh * 0.5, sz)
-      dummy.scale.set(1.05 + f * 0.65, sh, 1.05 + f * 0.65)
-      dummy.updateMatrix()
-      this.thirtyStepsMesh.setMatrixAt(k, dummy.matrix)
-    }
-    this.thirtyStepsMesh.instanceMatrix.needsUpdate = true
-    z4.add(this.thirtyStepsMesh)
-
-    const best = this.ins.best
-    if (best) {
-      const entryPos = new THREE.Vector3(-10, -6.0, 6)
-      const exitPos = new THREE.Vector3(5, this.bestPeakY, -6)
-
-      const dir = new THREE.Vector3().subVectors(exitPos, entryPos)
-      const len = dir.length()
-      const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize())
-
-      const godPivot = new THREE.Group()
-      godPivot.position.copy(entryPos)
-      godPivot.quaternion.copy(quat)
-
-      const bodyGeo = this.trackGeo(new THREE.BoxGeometry(1.1, len * 0.9, 1.1))
-      bodyGeo.translate(0, len * 0.5, 0)
-      this.godCandleBody = new THREE.Mesh(bodyGeo, this.trackMat(createCandleMaterial(0x00e599, false)))
-      godPivot.add(this.godCandleBody)
-
-      const wickGeo = this.trackGeo(new THREE.CylinderGeometry(0.06, 0.06, len * 1.04, 8))
-      wickGeo.translate(0, len * 0.5, 0)
-      this.godCandleWick = new THREE.Mesh(wickGeo, this.trackMat(new THREE.MeshBasicMaterial({ color: 0xa7f3d0 })))
-      godPivot.add(this.godCandleWick)
-      z4.add(godPivot)
-
-      this.apexBurstGroup.position.copy(exitPos)
-      ;[2.2, 3.4].forEach((hr, idx) => {
-        const halo = new THREE.Mesh(
-          this.trackGeo(new THREE.TorusGeometry(hr, 0.045, 10, 64)),
-          this.trackMat(new THREE.MeshBasicMaterial({ color: idx === 0 ? 0x00e599 : 0xf5c76b, transparent: true, opacity: 0.75 })),
-        )
-        halo.rotation.set(idx === 0 ? 0.5 : -0.6, idx * 0.7, 0)
-        this.apexBurstGroup.add(halo)
-        this.apexHaloRings.push(halo)
-      })
-      z4.add(this.apexBurstGroup)
-
-      this.apexLight = new THREE.PointLight(0x00e599, 20, 54, 1.4)
-      this.apexLight.position.copy(exitPos)
-      z4.add(this.apexLight)
-
-      const fmtPrice = (v: number) => '$' + v.toLocaleString('en-US', { maximumSignificantDigits: 4 })
-      this.callouts.push(
-        { world: new THREE.Vector3(entryPos.x, entryPos.y + 1.5, ZONE_Z[4] + entryPos.z), label: `${this.lang === 'tr' ? 'GİRİŞ' : 'ENTRY'} · ${fmtPrice(best.entryPrice)}`, color: '#38bdf8', scene: 4, minT: 0.08 },
-        { world: new THREE.Vector3(exitPos.x, exitPos.y + 2.0, ZONE_Z[4] + exitPos.z), label: `${best.symbol} ${this.lang === 'tr' ? 'ÇIKIŞ' : 'EXIT'} · ${fmtPrice(best.exitPrice)}`, color: '#00e599', scene: 4, minT: 0.45 },
-      )
-    }
-
-    // =========================================================================
-    // ACT 5 (z = -700): AFTER YOU SOLD — GHOST CANDLES ABOVE "YOU SOLD HERE"
-    // =========================================================================
-    const z5 = this.zoneGroups[5]
-    const stage5 = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(36, 0.25, 18)), darkGlassFloorMat)
-    stage5.position.set(0, -4.3, -2)
-    z5.add(stage5)
-
-    const ghostMat = this.trackMat(createCandleMaterial(0x00e599, true))
-    const solidSoldMat = this.trackMat(createCandleMaterial(0xf5c76b, false))
-    const soldLineMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0xf5c76b, side: THREE.DoubleSide, transparent: true, opacity: 0.34 }))
-
-    const postTrades = this.profile.trades
-      .filter(t => t.exitPrice > 0 && t.laterHigh !== null && t.laterHigh > t.exitPrice)
-      .sort((a, b) => b.laterHigh! / b.exitPrice - a.laterHigh! / a.exitPrice)
-      .slice(0, 8)
-
-    const ghostCount = Math.max(5, postTrades.length)
-    for (let idx = 0; idx < ghostCount; idx++) {
-      const tr = postTrades[idx]
-      const x = (idx - (ghostCount - 1) * 0.5) * 3.8
-      const pz = -2 + Math.sin(idx * 0.8) * 2.5
-      const baseH = 2.6
-      const pumpRatio = tr ? Math.min(12, tr.laterHigh! / tr.exitPrice) : 2.0 + fraction(seed, idx + 4100) * 3.5
-      const ghostH = 2.2 + Math.log2(1 + pumpRatio) * 3.1
-
-      const soldMesh = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.25, baseH, 1.25)), solidSoldMat)
-      soldMesh.position.set(x, -4.2 + baseH * 0.5, pz)
-      z5.add(soldMesh)
-
-      const cutPlane = new THREE.Mesh(this.trackGeo(new THREE.PlaneGeometry(2.4, 2.4)), soldLineMat)
-      cutPlane.rotation.x = -Math.PI / 2
-      cutPlane.position.set(x, -4.2 + baseH, pz)
-      z5.add(cutPlane)
-
-      const ghostGrp = new THREE.Group()
-      ghostGrp.position.set(x, -4.2 + baseH, pz)
-      const gBody = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.3, ghostH, 1.3)), ghostMat)
-      gBody.position.y = ghostH * 0.5
-      ghostGrp.add(gBody)
-
-      const echoRing = new THREE.Mesh(
-        this.trackGeo(new THREE.TorusGeometry(1.05, 0.035, 8, 40)),
-        this.trackMat(new THREE.MeshBasicMaterial({ color: 0x00e599, transparent: true, opacity: 0.62 })),
-      )
-      echoRing.rotation.x = Math.PI / 2
-      echoRing.position.y = ghostH
-      ghostGrp.add(echoRing)
-
-      z5.add(ghostGrp)
-      this.ghostCandles.push({ group: ghostGrp, delay: idx * 0.04 })
-
-      if (tr && idx < 4) {
-        const mult = (tr.laterHigh! / tr.exitPrice).toFixed(1)
-        const fmtP = (v: number) => '$' + v.toLocaleString('en-US', { maximumSignificantDigits: 3 })
-        this.callouts.push({
-          world: new THREE.Vector3(x, -4.2 + baseH + ghostH + 1.0, ZONE_Z[5] + pz),
-          label: `${tr.symbol} ${fmtP(tr.exitPrice)} → ${fmtP(tr.laterHigh!)} (${mult}×)`,
-          color: '#00e599',
-          scene: 5,
-          minT: 0.16,
-        })
-      }
-    }
-
-    // =========================================================================
-    // ACT 6 (z = -840): "THE ANCHOR" — 3D WAVE OCEAN + SUBMERGING INTO RUGPULL ABYSS
-    // =========================================================================
-    const z6 = this.zoneGroups[6]
-    const oceanGeo = this.trackGeo(new THREE.PlaneGeometry(110, 110, 54, 54))
-    oceanGeo.rotateX(-Math.PI / 2)
-    const oceanMesh = new THREE.Mesh(oceanGeo, this.trackMat(createOceanWaveMaterial(0x3a0b18, 0xff453a)))
-    oceanMesh.position.set(0, 2.2, 0)
-    z6.add(oceanMesh)
-
-    const distressed = this.profile.losses.length
-      ? this.profile.losses.map(l => ({ symbol: l.symbol, pnl: l.pnl, status: status(l.liquidity, l.price, l.peak) }))
-      : this.ins.holdings
-          .filter(h => h.status === 'dead' || h.status === 'thin')
-          .map(h => ({ symbol: h.symbol, pnl: h.value ? -h.value : null, status: h.status }))
-
-    const items = distressed.slice(0, 20)
-    const abyssBoxGeo = this.trackGeo(new THREE.BoxGeometry(1.5, 1, 1.5))
-    const trimGeo = this.trackGeo(new THREE.BoxGeometry(1.56, 0.09, 1.56))
-    const capGeo = this.trackGeo(new THREE.BoxGeometry(1.6, 0.26, 1.6))
-
-    for (let k = 0; k < 12; k++) {
-      const side = k % 2 === 0 ? -1 : 1
-      const x = side * (9.5 + (k % 3) * 3.0)
-      const pz = 8 - k * 2.4
-      const h = 6.0 + fraction(seed, k + 5100) * 7.5
-      const rcGrp = new THREE.Group()
-      rcGrp.position.set(x, 1.8, pz)
-      const rcBody = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(1.3, h, 1.3)), redCandleMat)
-      rcBody.position.y = -h * 0.5
-      rcGrp.add(rcBody)
-      z6.add(rcGrp)
-      this.redCascadeCandles.push({ group: rcGrp, delay: k * 0.03 })
-    }
-
-    if (items.length > 0) {
-      const cols6 = Math.ceil(Math.sqrt(items.length * 1.6))
-      const rows6 = Math.ceil(items.length / cols6)
-      items.forEach((item, idx) => {
-        const c = idx % cols6
-        const r = Math.floor(idx / cols6)
-        const x = (c - (cols6 - 1) / 2) * 3.8
-        const pz = (r - (rows6 - 1) / 2) * 3.8
-        const mag = item.pnl !== null ? Math.abs(item.pnl) : 200
-        const height = 3.2 + Math.min(8.2, Math.log1p(mag) * 0.95)
-        const dead = item.status === 'dead'
-
-        const pillar = new THREE.Mesh(
-          abyssBoxGeo,
-          this.trackMat(
-            new THREE.MeshStandardMaterial({
-              color: dead ? 0x1a0a0e : 0x1a1920,
-              emissive: dead ? 0x520c1a : 0x1f1c24,
-              emissiveIntensity: 0.65,
-              roughness: 0.28,
-              metalness: 0.72,
-            }),
-          ),
-        )
-        pillar.scale.set(1, height, 1)
-        const targetY = -12 + height * 0.5
-        pillar.position.set(x, targetY, pz)
-        z6.add(pillar)
-
-        const trimY = -12 + height
-        const trim = new THREE.Mesh(
-          trimGeo,
-          this.trackMat(new THREE.MeshBasicMaterial({ color: dead ? 0xff3b30 : 0xb8aba0, transparent: true, opacity: 0.9 })),
-        )
-        trim.position.set(x, trimY, pz)
-        z6.add(trim)
-
-        // Vertical anchor chain rising from submerged monolith to the wave surface above!
-        z6.add(
-          new THREE.Line(
-            this.trackGeo(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 2.2, pz), new THREE.Vector3(x, trimY, pz)])),
-            this.trackMat(new THREE.LineBasicMaterial({ color: dead ? 0xff3b30 : 0xa89b90, transparent: true, opacity: 0.72 })),
-          ),
-        )
-
-        let cap: THREE.Mesh | undefined
-        const capBaseY = -11.0 + height
-        if (dead) {
-          cap = new THREE.Mesh(
-            capGeo,
-            this.trackMat(new THREE.MeshStandardMaterial({ color: 0xff3b30, emissive: 0xa8132d, emissiveIntensity: 1.1 })),
-          )
-          cap.position.set(x, capBaseY, pz)
-          cap.rotation.set(0.2, idx * 0.6, -0.15)
-          z6.add(cap)
-        }
-        this.monoliths.push({ pillar, trim, cap, targetY, trimY, capBaseY })
-
-        if (idx < 5) {
-          this.callouts.push({
-            world: new THREE.Vector3(x, trimY + 1.2, ZONE_Z[6] + pz),
-            label: item.pnl !== null ? `${item.symbol} · ${usd(item.pnl)}` : item.symbol,
-            color: dead ? '#ff554d' : '#d5cfc6',
-            scene: 6,
-            minT: 0.35,
-          })
-        }
-      })
-
-      const ashCount = 420
-      const ashPos = new Float32Array(ashCount * 3)
-      for (let i = 0; i < ashCount; i++) {
-        ashPos[i * 3] = (fraction(seed, i + 2100) - 0.5) * 28
-        ashPos[i * 3 + 1] = -13 + fraction(seed, i + 2200) * 16
-        ashPos[i * 3 + 2] = (fraction(seed, i + 2300) - 0.5) * 26
-      }
-      const ashGeo = this.trackGeo(new THREE.BufferGeometry())
-      ashGeo.setAttribute('position', new THREE.BufferAttribute(ashPos, 3))
-      this.ashPoints = new THREE.Points(
-        ashGeo,
-        this.trackMat(new THREE.PointsMaterial({ size: 0.5, map: glowTex, color: 0xff3b30, transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending })),
-      )
-      z6.add(this.ashPoints)
-    }
-
-    const graveLight = new THREE.PointLight(0xff3b30, 28, 58, 1.4)
-    graveLight.position.set(0, -3, 0)
-    z6.add(graveLight)
-    const abyssRimLight = new THREE.PointLight(0xff3b30, 14, 42, 1.4)
-    abyssRimLight.position.set(0, -9, 6)
-    z6.add(abyssRimLight)
-
-    // =========================================================================
-    // ACT 7 (z = -980): "THE LOOP" — RECURSIVE FLYWHEEL & ON-CHAIN ECG
-    // =========================================================================
-    const z7 = this.zoneGroups[7]
     const pulsePts: THREE.Vector3[] = []
-    const samples = 112
-    const tradeCountForPulse = Math.max(5, this.profile.trades.length)
-    for (let k = 0; k <= samples; k++) {
-      const u = k / samples
-      const x = (u - 0.5) * 24
-      const phase = u * tradeCountForPulse * Math.PI
-      const ecg =
-        Math.exp(-Math.pow(Math.sin(phase), 2) * 14) *
-        Math.sin(phase * 2.2) *
-        (2.4 + 2.8 * fraction(seed, k + 6000))
-      pulsePts.push(new THREE.Vector3(x, ecg, Math.sin(u * Math.PI) * 2.2))
-    }
-    z7.add(
-      new THREE.Mesh(
-        this.trackGeo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pulsePts), 128, 0.16, 10, false)),
-        this.trackMat(createWaveformMaterial(0x7c5cff, 0x00e599)),
-      ),
-    )
-
-    ;[4.2, 6.8, 9.6, 12.2].forEach((pr, idx) => {
+    const durations=this.profile.trades.map(t=>Math.max(0,(t.exitAt-t.entryAt)/86400))
+    const maxHold=Math.max(1,...durations)
+    durations.forEach((hold,index)=>pulsePts.push(new THREE.Vector3((index/Math.max(1,durations.length-1)-.5)*22,hold/maxHold*5-2,0)))
+    if(pulsePts.length>1)this.s7Loop.add(new THREE.Mesh(
+      this.trackGeo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pulsePts),128,.07,10,false)),
+      this.trackMat(new THREE.MeshStandardMaterial({color:0xdfd2b3,emissive:0x9e7c40,emissiveIntensity:.25,metalness:.65,roughness:.25}))))
+    const loopKey=new THREE.DirectionalLight(0xf5e3b9,3);loopKey.position.set(8,12,18);this.s7Loop.add(loopKey)
+    const titaniumMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xc5b894, metalness: 0.72, roughness: 0.26 }))
+    ;[4.2, 6.8, 9.5, 12.0].forEach((pr, idx) => {
       const ring = new THREE.Mesh(
-        this.trackGeo(new THREE.TorusGeometry(pr, idx % 2 === 0 ? 0.06 : 0.04, 10, 72)),
-        idx === 1 ? titaniumMat : this.trackMat(new THREE.MeshBasicMaterial({ color: idx % 2 === 0 ? 0x00e599 : 0x7c5cff, transparent: true, opacity: 0.6 })),
+        this.trackGeo(new THREE.TorusGeometry(pr, idx % 2 === 0 ? 0.11 : 0.085, 12, 80)),
+        titaniumMat,
       )
       ring.rotation.set(idx * 0.45, idx * 0.65, 0)
-      z7.add(ring)
+      this.s7Loop.add(ring)
       this.loopRings.push(ring)
     })
 
-    // 600 Instanced orbiting light packets
-    const packetGeo = this.trackGeo(new THREE.BoxGeometry(0.14, 0.14, 0.42))
-    const packetMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x00e599 }))
-    this.loopOrbitMesh = new THREE.InstancedMesh(packetGeo, packetMat, 600)
+    const pktGeo = this.trackGeo(new THREE.BoxGeometry(0.15, 0.15, 0.44))
+    const pktMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x34d399 }))
+    this.loopOrbitMesh = new THREE.InstancedMesh(pktGeo, pktMat, 600)
     for (let i = 0; i < 600; i++) {
       const a = (i / 600) * TAU
       const rad = 4.2 + (i % 4) * 2.6 + (fraction(seed, i + 9000) - 0.5) * 0.4
-      dummy.position.set(Math.cos(a) * rad, Math.sin(a) * rad, (fraction(seed, i + 9600) - 0.5) * 3.0)
+      dummy.position.set(Math.cos(a) * rad, Math.sin(a) * rad, (fraction(seed, i + 9600) - 0.5) * 2.8)
       dummy.rotation.set(0, 0, a)
       dummy.scale.setScalar(1)
       dummy.updateMatrix()
       this.loopOrbitMesh.setMatrixAt(i, dummy.matrix)
     }
     this.loopOrbitMesh.instanceMatrix.needsUpdate = true
-    z7.add(this.loopOrbitMesh)
+    this.loopOrbitMesh.visible=false
+    this.s7Loop.add(this.loopOrbitMesh)
 
     // =========================================================================
-    // ACT 8 (z = -1120): "ONE DEGREE" — DIVERGING SOL vs WALLET TRAJECTORIES
+    // ACT 8: SELECT ALL — BLAZING SOLAR STAR & DYSON SWARM (06-select-all-sun.jpg)
     // =========================================================================
-    const z8 = this.zoneGroups[8]
-    const forkGate = new THREE.Mesh(this.trackGeo(new THREE.TorusGeometry(2.8, 0.12, 12, 72)), titaniumMat)
-    forkGate.position.set(0, 0, 14)
-    z8.add(forkGate)
-    const forkGateLight = new THREE.PointLight(0x7c5cff, 12, 36, 1.4)
-    forkGateLight.position.set(0, 3, 12)
-    z8.add(forkGateLight)
-    ;[8, 0, -8, -16].forEach(mz => {
-      z8.add(
-        new THREE.Line(
-          this.trackGeo(
-            new THREE.BufferGeometry().setFromPoints([
-              new THREE.Vector3(-12, -3.2, mz),
-              new THREE.Vector3(12, -3.2, mz),
-            ]),
-          ),
-          this.trackMat(new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16 })),
-        ),
-      )
+    this.s8Solar.background = new THREE.Color(0x060504)
+    this.s8Solar.add(this.buildStarfield(950, 140))
+    this.s8Solar.add(new THREE.AmbientLight(0xffedd5, 0.45))
+
+    const starPos = new THREE.Vector3(3.9, -0.1, 0)
+    const starLight = new THREE.PointLight(0xffb74d, 48, 80, 1.1)
+    starLight.position.copy(starPos)
+    this.s8Solar.add(starLight)
+
+    // Volumetric radial corona god-rays quad behind star
+    const coronaQuad = new THREE.Mesh(
+      this.trackGeo(new THREE.PlaneGeometry(24, 24)),
+      this.trackMat(createCoronaRaysMaterial()),
+    )
+    coronaQuad.position.set(starPos.x, starPos.y, -2.5)
+    this.s8Solar.add(coronaQuad)
+
+    this.solarStar = new THREE.Mesh(
+      this.trackGeo(new THREE.SphereGeometry(3.25, 64, 48)),
+      this.trackMat(createSolarStarMaterial()),
+    )
+    this.solarStar.position.copy(starPos)
+    this.s8Solar.add(this.solarStar)
+
+    // 3,200 Instanced Dyson-Swarm Collector Tiles spiraling in sweeping ribbons around the star!
+    const tileGeo = this.trackGeo(new THREE.BoxGeometry(0.16, 0.12, 0.03))
+    const tileMat = this.trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.25,
+        metalness: 0.85,
+      }),
+    )
+    const swarmMesh = new THREE.InstancedMesh(tileGeo, tileMat, 3200)
+    for (let i = 0; i < 3200; i++) {
+      const band = i % 5
+      const u = (i / 3200) * TAU * 1.35 - 1.1
+      const rad = 4.2 + band * 0.55 + (fraction(seed, i + 12000) - 0.5) * 0.42
+      const tiltA = 0.26 + band * 0.11
+      const lx = Math.cos(u) * rad * 1.18
+      const lz = Math.sin(u) * rad
+      const ly = Math.sin(u * 1.05 + band * 0.45) * (1.05 + band * 0.30) + lx * Math.sin(tiltA) * 0.52
+
+      dummy.position.set(starPos.x + lx, starPos.y + ly, starPos.z + lz)
+      dummy.lookAt(starPos)
+      const sc = 0.65 + fraction(seed, i + 15000) * 0.85
+      dummy.scale.set(sc, sc, 1)
+      dummy.updateMatrix()
+      swarmMesh.setMatrixAt(i, dummy.matrix)
+
+      const cp = fraction(seed, i + 18000)
+      if (cp < 0.35) cCol.setHex(0xfef3c7)
+      else if (cp < 0.72) cCol.setHex(0xb45309)
+      else cCol.setHex(0xd6d3d1)
+      swarmMesh.setColorAt(i, cCol)
+    }
+    swarmMesh.instanceMatrix.needsUpdate = true
+    if (swarmMesh.instanceColor) swarmMesh.instanceColor.needsUpdate = true
+    this.solarSwarmGroup.add(swarmMesh)
+    this.s8Solar.add(this.solarSwarmGroup)
+
+    // =========================================================================
+    // ACT 9: ONE DEGREE & NO UNDO — DIVERGING SPACE BEAMS (07-no-undo-menu.jpg)
+    // =========================================================================
+    this.s9NoUndo.background = new THREE.Color(0x050507)
+    this.s9NoUndo.add(this.buildStarfield(1400, 150))
+
+    this.s9NoUndo.add(new THREE.HemisphereLight(0xd8e5dd,0x122329,2))
+    const exitKey=new THREE.DirectionalLight(0xffe6b6,3);exitKey.position.set(-5,12,14);this.s9NoUndo.add(exitKey)
+    const exits=this.profile.trades.filter(t=>t.laterHigh!==null&&t.exitPrice>0).slice(0,12)
+    const pathBase=new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(15,.3,16)),this.trackMat(new THREE.MeshStandardMaterial({color:0x14282e,metalness:.6,roughness:.25})))
+    pathBase.position.set(7,-3.25,-3);this.s9NoUndo.add(pathBase)
+    exits.forEach((trade,index)=>{
+      const x=1+index*1.05,ratio=Math.max(.01,trade.laterHigh!/trade.exitPrice),rise=Math.min(10,Math.max(-1,Math.log2(ratio)*2.2)),color=ratio>=2?0x83c6ad:0xcdb794
+      const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(x,-2.5,3),new THREE.Vector3(x,-2.5+rise*.3,-1),new THREE.Vector3(x,-2.5+rise,-9)])
+      const material=this.trackMat(new THREE.MeshStandardMaterial({color,roughness:.27,metalness:.65,emissive:color,emissiveIntensity:.13}))
+      this.s9NoUndo.add(new THREE.Mesh(this.trackGeo(new THREE.TubeGeometry(curve,64,.075,10,false)),material))
+      const tip=new THREE.Mesh(this.trackGeo(new THREE.SphereGeometry(.17,18,12)),material);tip.position.copy(curve.getPoint(1));this.s9NoUndo.add(tip)
     })
 
-    const bench = this.ins.benchmark
-    const actual = this.ins.total
-    const maxVal = Math.max(1, actual, bench ?? 0)
-    const actualY = bench === null ? 2.5 : -1.5 + 8.5 * (actual / maxVal)
-    const benchY = bench === null ? 2.5 : -1.5 + 8.5 * (bench / maxVal)
-    const beatingSol = bench !== null && actual >= bench
+    // =========================================================================
+    // ACT 10A: REKT CONCRETE WASTELAND (BEFORE SPLIT WIPE)
+    // =========================================================================
+    this.s10Ruins.background = new THREE.Color(0x3f4650)
+    this.s10Ruins.fog = new THREE.Fog(0x3f4650, 14, 68)
+    this.s10Ruins.add(new THREE.AmbientLight(0x94a3b8, 0.9))
+    const ruinDir = new THREE.DirectionalLight(0xcbd5e1, 1.3)
+    ruinDir.position.set(-10, 18, 10)
+    this.s10Ruins.add(ruinDir)
 
-    const actualCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, 14),
-      new THREE.Vector3(4.2, actualY * 0.45, 0),
-      new THREE.Vector3(8.2, actualY, -16),
-    ])
-    this.actualBeamMat = this.trackMat(
-      createEnergyBeamMaterial(beatingSol ? 0x00e599 : 0xff3b30, beatingSol ? 0x38bdf8 : 0xf5c76b),
+    const ruinGround = new THREE.Mesh(
+      this.trackGeo(new THREE.PlaneGeometry(120, 120)),
+      this.trackMat(new THREE.MeshStandardMaterial({ color: 0x2d3238, roughness: 0.95 })),
     )
-    z8.add(new THREE.Mesh(this.trackGeo(new THREE.TubeGeometry(actualCurve, 56, 0.26, 12, false)), this.actualBeamMat))
+    ruinGround.rotation.x = -Math.PI / 2
+    ruinGround.position.y = -3.5
+    this.s10Ruins.add(ruinGround)
 
-    this.actualBeacon = new THREE.Mesh(
-      this.trackGeo(new THREE.SphereGeometry(0.92, 24, 18)),
-      this.trackMat(createPlasmaCoreMaterial(beatingSol ? 0x00e599 : 0xff3b30, 0xf5c76b, 1.05)),
-    )
-    this.actualBeacon.position.set(8.2, actualY, -16)
-    z8.add(this.actualBeacon)
-
-    if (bench !== null) {
-      const benchCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0, 14),
-        new THREE.Vector3(-4.2, benchY * 0.45, 0),
-        new THREE.Vector3(-8.2, benchY, -16),
-      ])
-      this.benchBeamMat = this.trackMat(createEnergyBeamMaterial(0x7c5cff, 0x38bdf8))
-      z8.add(new THREE.Mesh(this.trackGeo(new THREE.TubeGeometry(benchCurve, 56, 0.22, 12, false)), this.benchBeamMat))
-
-      this.benchBeacon = new THREE.Mesh(
-        this.trackGeo(new THREE.SphereGeometry(0.86, 24, 18)),
-        this.trackMat(createPlasmaCoreMaterial(0x38bdf8, 0x7c5cff, 1.0)),
+    const concreteMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x525860, roughness: 0.88 }))
+    const brokenRedMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x991b1b, emissive: 0x450a0a, roughness: 0.5 }))
+    for (let r = 0; r < 42; r++) {
+      const rx = (fraction(seed, r + 21000) - 0.5) * 44
+      const rz = -4 - fraction(seed, r + 21200) * 46
+      const rh = 1.8 + fraction(seed, r + 21400) * 9.5
+      const slab = new THREE.Mesh(
+        this.trackGeo(new THREE.BoxGeometry(1.6, rh, 1.6)),
+        r % 5 === 0 ? brokenRedMat : concreteMat,
       )
-      this.benchBeacon.position.set(-8.2, benchY, -16)
-      z8.add(this.benchBeacon)
-
-      const bridgeGeo = this.trackGeo(
-        new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(-8.2, benchY, -16),
-          new THREE.Vector3(8.2, actualY, -16),
-        ]),
-      )
-      this.deltaBridge = new THREE.Line(
-        bridgeGeo,
-        this.trackMat(new THREE.LineBasicMaterial({ color: beatingSol ? 0x00e599 : 0xff4d42, transparent: true, opacity: 0.92 })),
-      )
-      z8.add(this.deltaBridge)
-
-      this.callouts.push(
-        { world: new THREE.Vector3(-8.2, benchY + 1.6, ZONE_Z[8] - 16), label: `SOL · ${usd(bench)}`, color: '#38bdf8', scene: 8, minT: 0.22 },
-        { world: new THREE.Vector3(8.2, actualY + 1.6, ZONE_Z[8] - 16), label: `${this.lang === 'tr' ? 'CÜZDAN' : 'WALLET'} · ${usd(actual)}`, color: beatingSol ? '#00e599' : '#ff4d42', scene: 8, minT: 0.22 },
-      )
-    } else {
-      const rail = new THREE.Line(
-        this.trackGeo(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 14), new THREE.Vector3(-8.2, 0, -16)])),
-        this.trackMat(new THREE.LineDashedMaterial({ color: 0x6b7280, dashSize: 0.8, gapSize: 0.6, transparent: true, opacity: 0.48 })),
-      )
-      rail.computeLineDistances()
-      z8.add(rail)
+      slab.position.set(rx, -3.5 + rh * 0.42, rz)
+      slab.rotation.z = (fraction(seed, r + 21600) - 0.5) * 0.45
+      slab.rotation.x = (fraction(seed, r + 21800) - 0.5) * 0.25
+      this.s10Ruins.add(slab)
     }
 
     // =========================================================================
-    // ACT 9 (z = -1260): "YOU ARE HERE" — PURE STARFIELD + SOLANA TOTEM
+    // ACT 10B: SUNLIT SOLANA RING-WORLD OASIS (08-not-decided-yet.jpg!)
+    // Panoramic FBM Valley/Village/Bay/Bridge Shader + Crisp Foreground 3D Meadow, Oak Tree & Sailboats!
     // =========================================================================
-    const z9 = this.zoneGroups[9]
-    this.sculptureGroup.position.set(0, 3.2, 0)
-    z9.add(this.sculptureGroup)
+    this.s10Oasis.add(this.makeFullScreenQuad(this.trackMat(createOasisSkyMaterial())))
+    this.s10Oasis.add(new THREE.HemisphereLight(0xbae6fd, 0x4d7c0f, 1.18))
+    const oasisSun = new THREE.DirectionalLight(0xfffbeb, 2.45)
+    oasisSun.position.set(-2, 18, -12)
+    oasisSun.castShadow = true
+    oasisSun.shadow.mapSize.set(2048, 2048)
+    oasisSun.shadow.camera.left = -22
+    oasisSun.shadow.camera.right = 22
+    oasisSun.shadow.camera.top = 22
+    oasisSun.shadow.camera.bottom = -22
+    oasisSun.shadow.bias = -0.0004
+    this.s10Oasis.add(oasisSun)
 
-    const knotGeo = this.trackGeo(createRibbonKnotGeometry(this.profile.address, this.ins.type, blueShare))
-    this.sculptureGroup.add(new THREE.Mesh(knotGeo, this.trackMat(createSculptureMaterial())))
+    // Foreground sunlit green meadow sloping down to the bay shoreline (leaves 100% of bay unobstructed!)
+    const hillGeo = this.trackGeo(new THREE.PlaneGeometry(38, 16, 48, 28))
+    hillGeo.rotateX(-Math.PI / 2)
+    const hPos = hillGeo.attributes.position
+    for (let k = 0; k < hPos.count; k++) {
+      const hx = hPos.getX(k)
+      const hz = hPos.getZ(k)
+      const slope = -hx * 0.085 + hz * 0.14 + Math.sin(hx * 0.25) * 0.25
+      hPos.setY(k, slope)
+    }
+    hillGeo.computeVertexNormals()
+    const hillMesh = new THREE.Mesh(
+      hillGeo,
+      this.trackMat(createSunlitMeadowMaterial()),
+    )
+    hillMesh.position.set(-3.5, -2.55, 5.2)
+    hillMesh.receiveShadow = true
+    this.s10Oasis.add(hillMesh)
+
+    // Winding white garden footpath curving down the meadow!
+    const pathPts = [
+      new THREE.Vector3(-1.4, -2.25, 3.0),
+      new THREE.Vector3(0.4, -2.05, 5.2),
+      new THREE.Vector3(-0.3, -1.75, 7.6),
+      new THREE.Vector3(2.2, -1.45, 10.6),
+    ]
+    const pathTube = new THREE.Mesh(
+      this.trackGeo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pathPts), 36, 0.24, 8, false)),
+      this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf5f2eb, roughness: 0.82 })),
+    )
+    pathTube.visible=false
+    pathTube.receiveShadow = true
+    this.s10Oasis.add(pathTube)
+
+    // Tiny colorful strolling figures on the meadow & footpath (matching 08-not-decided-yet.jpg!)
+    const personColors = [0x38bdf8, 0xfbbf24, 0xf472b6, 0xffffff, 0x34d399]
+    for (let pf = 0; pf < 12; pf++) {
+      const px = -4.5 + pf * 0.85 + (fraction(seed, pf + 35000) - 0.5) * 0.6
+      const pz = 4.2 + (pf % 4) * 1.4
+      const py = -2.55 - (px + 3.5) * 0.085 + (pz - 5.2) * 0.14 + 0.16
+      const fig = new THREE.Mesh(
+        this.trackGeo(new THREE.CapsuleGeometry(0.06, 0.18, 4, 8)),
+        this.trackMat(new THREE.MeshStandardMaterial({ color: personColors[pf % personColors.length], roughness: 0.6 })),
+      )
+      fig.position.set(px, py, pz)
+      fig.castShadow = true
+      this.s10Oasis.add(fig)
+    }
+
+    // Finely Sculpted 160-Leaf-Cluster Mediterranean Tree casting dappled shadow across the meadow!
+    const treeGroup = new THREE.Group()
+    treeGroup.position.set(-2.35, -2.80, 4.2)
+    const barkMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x3f2e21, roughness: 0.92 }))
+    const trunk = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.18, 0.38, 1.85, 10)), barkMat)
+    trunk.position.y = 0.85
+    trunk.castShadow = true
+    treeGroup.add(trunk)
+
+    ;[[-0.5, 0.3], [0.55, 0.25], [-0.25, -0.45], [0.4, -0.35], [0.0, 0.45]].forEach(([bx, bz]) => {
+      const br = new THREE.Mesh(this.trackGeo(new THREE.CylinderGeometry(0.06, 0.13, 1.55, 8)), barkMat)
+      br.position.set(bx * 0.6, 1.85, bz * 0.6)
+      br.rotation.set(bz * 0.72, 0, -bx * 0.72)
+      br.castShadow = true
+      treeGroup.add(br)
+    })
+
+    // 180 smooth subsurface-scattered translucent foliage clusters (zero blocky low-poly facets!)
+    const fineLeafGeo = this.trackGeo(new THREE.SphereGeometry(0.36, 12, 10))
+    const fineLeafMat = this.trackMat(createLushCanopyMaterial())
+    const canopyInst = new THREE.InstancedMesh(fineLeafGeo, fineLeafMat, 180)
+    for (let lf = 0; lf < 180; lf++) {
+      const a = fraction(seed, lf + 30000) * TAU
+      const r = Math.pow(fraction(seed, lf + 30100), 0.62) * 2.25
+      const archDome = Math.cos((r / 2.4) * Math.PI * 0.5) * 1.52
+      const ly = 2.02 + archDome * (0.55 + fraction(seed, lf + 30200) * 0.65)
+      dummy.position.set(Math.cos(a) * r * 1.18, ly, Math.sin(a) * r * 0.90)
+      dummy.rotation.set(lf * 0.4, lf * 0.7, lf * 0.3)
+      const ls = 0.72 + fraction(seed, lf + 30300) * 0.85
+      dummy.scale.set(ls * 1.25, ls * 0.88, ls)
+      dummy.updateMatrix()
+      canopyInst.setMatrixAt(lf, dummy.matrix)
+    }
+    canopyInst.instanceMatrix.needsUpdate = true
+    treeGroup.add(canopyInst)
+    this.s10Oasis.add(treeGroup)
+
+    // 8 Crisp 3D Sailboats positioned across the sparkling bay!
+    const sailWhite = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, side: THREE.DoubleSide }))
+    const sailGold = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.35, side: THREE.DoubleSide }))
+    const hullMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45 }))
+    for (let sb = 0; sb < 8; sb++) {
+      const sbGrp = new THREE.Group()
+      const hull = new THREE.Mesh(this.trackGeo(new THREE.BoxGeometry(0.65, 0.12, 0.22)), hullMat)
+      sbGrp.add(hull)
+      const sail = new THREE.Mesh(
+        this.trackGeo(new THREE.ConeGeometry(0.28, 0.92, 3)),
+        sb % 3 === 0 ? sailGold : sailWhite,
+      )
+      sail.scale.set(1.0, 1.0, 0.08)
+      sail.position.y = 0.50
+      sbGrp.add(sail)
+      const bx = -3.8 + sb * 1.65
+      const bz = -3.5 - (sb % 3) * 3.2
+      sbGrp.position.set(bx, -2.55 - sb * 0.12, bz)
+      this.s10Oasis.add(sbGrp)
+      this.oasisSailboats.push({ grp: sbGrp, baseX: bx, baseZ: bz, speed: 0.25 + (sb % 3) * 0.12 })
+    }
+
+    // =========================================================================
+    // ACT 11 (0.00..0.48): YOU ARE HERE — SOLANA RIBBON MONUMENT
+    // =========================================================================
+    this.s11Monument.background = new THREE.Color(0x05060b)
+    this.s11Monument.add(this.makeFullScreenQuad(this.trackMat(createNebulaDomeMaterial())))
+    this.s11Monument.add(this.buildStarfield(1100, 140))
+
+    const priced = this.ins.holdings.filter(h => h.value !== null && h.value > 0)
+    const totVal = priced.reduce((s, h) => s + h.value!, 0)
+    const blueShare = totVal > 0 ? priced.reduce((s, h) => s + (h.blue ? h.value! : 0), 0) / totVal : 0.35
+
+    this.monumentGroup.position.set(3.2, 0.2, 0)
+    this.monumentGroup.add(
+      new THREE.Mesh(
+        this.trackGeo(createRibbonKnotGeometry(this.profile.address, this.ins.type, blueShare)),
+        this.trackMat(createSculptureMaterial()),
+      ),
+    )
 
     this.astroOuter = new THREE.Mesh(
-      this.trackGeo(new THREE.TorusGeometry(6.8, 0.05, 10, 96)),
-      this.trackMat(new THREE.MeshBasicMaterial({ color: 0x00e599, transparent: true, opacity: 0.52 })),
+      this.trackGeo(new THREE.TorusGeometry(6.2, 0.05, 10, 96)),
+      this.trackMat(new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.62 })),
     )
-    this.astroOuter.rotation.set(0.35, 0.2, -0.3 + fraction(seed, 2) * 0.6)
-    this.sculptureGroup.add(this.astroOuter)
+    this.astroOuter.rotation.set(0.35, 0.2, -0.3)
+    this.monumentGroup.add(this.astroOuter)
 
     this.astroInner = new THREE.Mesh(
-      this.trackGeo(new THREE.TorusGeometry(5.5, 0.04, 10, 96)),
-      this.trackMat(new THREE.MeshBasicMaterial({ color: 0x7c5cff, transparent: true, opacity: 0.48 })),
+      this.trackGeo(new THREE.TorusGeometry(5.0, 0.04, 10, 96)),
+      this.trackMat(new THREE.MeshBasicMaterial({ color: 0x818cf8, transparent: true, opacity: 0.56 })),
     )
     this.astroInner.rotation.set(-0.42, 0.3, 0.4)
-    this.sculptureGroup.add(this.astroInner)
-
-    const jewelGeo = this.trackGeo(new THREE.SphereGeometry(0.16, 12, 10))
-    const jewelBlueMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }))
-    const jewelEmeraldMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x00e599 }))
-    const jewelCount = Math.min(40, this.ins.holdings.length)
-    for (let k = 0; k < jewelCount; k++) {
-      const a = (k / jewelCount) * TAU
-      const jewel = new THREE.Mesh(jewelGeo, this.ins.holdings[k].blue ? jewelBlueMat : jewelEmeraldMat)
-      jewel.position.set(Math.cos(a) * 6.8, Math.sin(a) * 6.8, 0)
-      this.astroOuter.add(jewel)
-    }
-
-    const idLight1 = new THREE.PointLight(0x00e599, 20, 48, 1.4)
-    idLight1.position.set(7, 7, 8)
-    z9.add(idLight1)
-    const idLight2 = new THREE.PointLight(0x7c5cff, 16, 44, 1.5)
-    idLight2.position.set(-7, -3, 6)
-    z9.add(idLight2)
+    this.monumentGroup.add(this.astroInner)
+    this.s11Monument.add(this.monumentGroup)
   }
 
-  private rawCameraFor(
+  private setupActCameraAndMotion(
     scene: number,
     t: number,
+    clockTime: number,
     aspect: number,
+    parallax: Parallax,
     reduced: boolean,
-  ): { pos: THREE.Vector3; look: THREE.Vector3; fov: number } {
-    const z = ZONE_Z[scene] ?? 0
-    const portraitBoost = aspect < 0.9 ? 10 : 0
+  ): THREE.Scene | null {
+    // Portrait uses a composed wider lens, never a cropped landscape camera.
+    const portrait=aspect<.9
+    const pBoost = portrait ? 18 : 0
+    const setRoll = (rad: number) => {
+      this.camera.up.set(Math.sin(rad), Math.cos(rad), 0).normalize()
+    }
+    setRoll(0)
 
     switch (scene) {
       case 0: {
-        // Boring slide wall -> exponential curve breakout -> iconic 100x scale pullback!
-        const fov = 44
-        const halfV = Math.tan(THREE.MathUtils.degToRad(fov * 0.5))
-        const fitScale = Math.max(1, 16 / 9 / Math.max(0.4, aspect))
-        const slideCamZ = (4.7 / halfV) * fitScale
-        if (reduced || t <= 0.36) {
-          return {
-            pos: new THREE.Vector3(0, 1.5, slideCamZ),
-            look: new THREE.Vector3(0, 1.5, 0),
-            fov,
-          }
+        // 3D studio extruded word renders for t >= 0.72
+        if (t < 0.60) return null
+        const lt = clamp((t - 0.60) / 0.40)
+        const pop = 1 - Math.pow(1 - clamp(lt * 2.2), 4)
+        this.camera.fov = 38 + pBoost
+        this.camera.position.set(parallax.x * 0.6, parallax.y * 0.4, (portrait?23:15.2) - pop * 1.8)
+        this.camera.lookAt(0, 0, 0)
+        if (this.extrudedWordGrp) {
+          this.extrudedWordGrp.rotation.y = -0.22 + lt * 0.28 + parallax.x * 0.12
+          this.extrudedWordGrp.rotation.x = 0.12 - lt * 0.10
         }
-        const pull = smoothstep(0.36, 0.95, t)
-        return {
-          pos: new THREE.Vector3(pull * 11, 1.5 + pull * 16, slideCamZ + pull * 30),
-          look: new THREE.Vector3(pull * 4, 1.5 + pull * 8.5, 0),
-          fov: fov + pull * 10 + portraitBoost,
+        if (this.studioOrb) {
+          this.studioOrb.position.y = 1.05 + Math.sin(clockTime * 2.2) * 0.12
         }
+        this.camera.updateProjectionMatrix()
+        return this.s0Studio
       }
+
       case 1: {
-        // Genesis City: tight on 1 single block -> cranes high up over 2,500 instanced blocks!
-        const pull = smoothstep(0.08, 0.9, t)
-        return {
-          pos: new THREE.Vector3(Math.sin(pull * 0.6) * 10, 2.2 + pull * 22, z + 7.5 + pull * 38),
-          look: new THREE.Vector3(0, 1.4 - pull * 1.4, z - pull * 10),
-          fov: (46 + pull * 10) + portraitBoost,
-        }
-      }
-      case 2: {
-        // Candlestick Canyon flight down central boulevard
-        return {
-          pos: new THREE.Vector3(-4 + t * 8, 2.0 + Math.sin(t * Math.PI) * 2.5, z + 26 - t * 24),
-          look: new THREE.Vector3(0, -1.5, z - 12),
-          fov: 52 + portraitBoost,
-        }
-      }
-      case 3: {
-        // Select All Vault Matrix
-        return {
-          pos: new THREE.Vector3(14 - t * 28, 11.5 - t * 2.5, z + 18),
-          look: new THREE.Vector3(0, -1.0, z),
-          fov: 48 + portraitBoost,
-        }
-      }
-      case 4: {
-        // Thirty Steps + God Candle piercing volumetric cloud sea
-        const climb = smoothstep(0.05, 0.85, t)
-        return {
-          pos: new THREE.Vector3(-11 + climb * 21, -2.5 + climb * (this.bestPeakY + 5.2), z + 19 - climb * 4),
-          look: new THREE.Vector3(-1.5 + climb * 4.5, -0.5 + climb * (this.bestPeakY + 0.5), z - 2),
-          fov: (54 - climb * 4) + portraitBoost,
-        }
-      }
-      case 5: {
-        // After You Sold Ghost-Candle Stage
-        return {
-          pos: new THREE.Vector3(-10 + t * 20, 4.8 + Math.sin(t * Math.PI) * 1.2, z + 18),
-          look: new THREE.Vector3(0, 2.2, z - 2),
-          fov: 48 + portraitBoost,
-        }
-      }
-      case 6: {
-        // The Anchor: starts above rolling 3D crimson wireframe ocean -> submerges smoothly underwater!
-        const dive = smoothstep(0.18, 0.82, t)
-        return {
-          pos: new THREE.Vector3(Math.sin(t * 2.0) * 6, 5.2 - dive * 10.8, z + 22 - dive * 4),
-          look: new THREE.Vector3(0, 0.8 - dive * 8.2, z - 2),
-          fov: 52 + portraitBoost,
-        }
-      }
-      case 7: {
-        // The Loop recursive flywheel + ECG
-        return {
-          pos: new THREE.Vector3(-10 + t * 20, 4.2 + Math.sin(t * Math.PI) * 1.5, z + 20),
-          look: new THREE.Vector3(0, 0.5, z),
-          fov: 48 + portraitBoost,
-        }
-      }
-      case 8: {
-        // One Degree diverging highways
-        return {
-          pos: new THREE.Vector3(-5 + t * 10, 4.4 + Math.sin(t * Math.PI) * 0.9, z + 17 - t * 5),
-          look: new THREE.Vector3(0, 1.8, z - 8),
-          fov: 52 + portraitBoost,
-        }
-      }
-      default: {
-        // Scene 9: You Are Here telephoto hero orbit
-        const angle = -0.58 + t * 1.18
-        const rad = 16.0
-        return {
-          pos: new THREE.Vector3(Math.sin(angle) * rad, 4.0 + Math.cos(t * Math.PI) * 0.9, z + Math.cos(angle) * rad),
-          look: new THREE.Vector3(0, 2.6, z),
-          fov: (42 - smoothstep(0, 0.7, t) * 4) + portraitBoost,
-        }
-      }
-    }
-  }
-
-  private updateSceneState(
-    globalProgress: number,
-    scene: number,
-    t: number,
-    parallax: Parallax,
-    aspect: number,
-    reduced: boolean,
-  ): void {
-    const p = clamp(globalProgress)
-    const clockTime = p * TOTAL_DURATION
-    for (const u of this.timeUniforms) u.value = clockTime
-
-    for (let i = 0; i < SCENE_COUNT; i++) {
-      this.zoneGroups[i].visible =
-        i === scene || (i === scene + 1 && t > 0.84) || (i === scene - 1 && t < 0.12)
-    }
-    const preBreakout = !reduced && scene === 0 && t < 0.36
-    if (preBreakout) this.zoneGroups[1].visible = false
-
-    const curCam = this.rawCameraFor(scene, t, aspect, reduced)
-    const camPos = curCam.pos.clone()
-    const lookPos = curCam.look.clone()
-    let targetFov = curCam.fov
-
-    if (!reduced && scene < SCENE_COUNT - 1 && t > 0.88) {
-      const nextCam = this.rawCameraFor(scene + 1, 0, aspect, reduced)
-      const bridge = smoothstep(0.88, 1.0, t)
-      camPos.lerp(nextCam.pos, bridge)
-      lookPos.lerp(nextCam.look, bridge)
-      targetFov = THREE.MathUtils.lerp(curCam.fov, nextCam.fov, bridge)
-    }
-
-    this.camera.fov = targetFov
-    this.camera.updateProjectionMatrix()
-
-    if (!preBreakout) {
-      camPos.x += parallax.x * 2.0
-      camPos.y += parallax.y * 1.3
-    }
-    this.camera.position.copy(camPos)
-    this.camera.lookAt(lookPos)
-
-    if (this.nebulaDome && this.nebulaMat) {
-      this.nebulaDome.position.copy(camPos)
-      const palA = NEBULA_PALETTES[scene]
-      const palB = NEBULA_PALETTES[Math.min(SCENE_COUNT - 1, scene + 1)]
-      const blend = t > 0.75 ? (t - 0.75) / 0.25 : 0
-      this.nebulaMat.uniforms.uPaletteA.value.setHex(palA[0]).lerp(new THREE.Color(palB[0]), blend)
-      this.nebulaMat.uniforms.uPaletteB.value.setHex(palA[1]).lerp(new THREE.Color(palB[1]), blend)
-      this.nebulaMat.uniforms.uIntensity.value = preBreakout ? 0.02 : 0.38
-    }
-
-    // Act 0: Breakout curve shoots out at t=0.16..0.58; slide tilts slightly during 100x pullback
-    if (this.breakoutBeam && this.breakoutBeamMat) {
-      this.breakoutBeam.visible = scene === 0 && (reduced || t >= 0.14)
-      this.breakoutBeamMat.uniforms.uProgress.value = reduced ? 1 : smoothstep(0.14, 0.56, t)
-    }
-    if (!reduced && scene === 0 && t > 0.36) {
-      const tilt = smoothstep(0.36, 0.75, t)
-      this.slideCardGroup.rotation.x = -tilt * 0.18
-      this.slideCardGroup.rotation.y = tilt * 0.14
-    } else {
-      this.slideCardGroup.rotation.set(0, 0, 0)
-    }
-
-    // Act 1: Genesis crystal rotation
-    this.genesisCoreGroup.children.forEach((child, idx) => {
-      if (idx < 2) {
-        child.rotation.x = idx * 0.9 + clockTime * (idx === 0 ? 0.45 : -0.35)
-        child.rotation.y = idx * 1.1 + clockTime * 0.35
-      }
-    })
-    if (this.genesisCrystal) {
-      this.genesisCrystal.rotation.y = clockTime * 0.65
-      this.genesisCrystal.rotation.x = Math.sin(clockTime * 0.5) * 0.2
-    }
-
-    // Act 2: Hero boulevard candles growth
-    this.heroCandles.forEach(c => {
-      const localReveal = scene < 2 ? 0.25 : scene > 2 ? 1 : reduced ? 1 : smoothstep(c.delay, Math.min(0.95, c.delay + 0.36), t)
-      c.group.scale.y = Math.max(0.08, localReveal)
-    })
-
-    // Act 4: Thirty Steps progressive reveal & God Candle climb
-    if (this.thirtyStepsMesh) {
-      const visCount = scene < 4 ? 4 : scene > 4 ? this.thirtyStepCount : reduced ? this.thirtyStepCount : Math.max(2, Math.round(smoothstep(0.02, 0.58, t) * this.thirtyStepCount))
-      this.thirtyStepsMesh.count = visCount
-    }
-    const godReach = scene < 4 ? 0.05 : scene > 4 ? 1 : reduced ? 1 : smoothstep(0.05, 0.76, t)
-    if (this.godCandleBody) this.godCandleBody.scale.set(1, Math.max(0.06, godReach), 1)
-    if (this.godCandleWick) this.godCandleWick.scale.set(1, Math.max(0.06, godReach), 1)
-    const apexScale = scene < 4 ? 0.05 : scene > 4 ? 1 : reduced ? 1 : smoothstep(0.6, 0.9, t)
-    this.apexBurstGroup.scale.setScalar(Math.max(0.05, apexScale))
-    this.apexBurstGroup.rotation.y = p * 6
-    this.apexHaloRings.forEach((r, idx) => {
-      r.rotation.z = p * (idx === 0 ? 7 : -6)
-    })
-    if (this.apexLight) this.apexLight.intensity = 6 + 20 * apexScale
-
-    // Act 5: Ghost candles
-    this.ghostCandles.forEach(gc => {
-      const reveal = scene < 5 ? 0.05 : scene > 5 ? 1 : reduced ? 1 : smoothstep(gc.delay, Math.min(0.92, gc.delay + 0.44), t)
-      gc.group.scale.y = Math.max(0.04, reveal)
-    })
-
-    // Act 6: Anchor abyss
-    const graveReveal = scene < 6 ? 0.35 : scene > 6 ? 1 : reduced ? 1 : smoothstep(0.15, 0.65, t)
-    this.monoliths.forEach((m, idx) => {
-      const dy = (1 - graveReveal) * 2.2
-      m.pillar.position.y = m.targetY - dy
-      if (m.trim) m.trim.position.y = m.trimY - dy
-      if (m.cap) {
-        m.cap.position.y = m.capBaseY - dy * 0.5 + Math.sin(clockTime * 1.1 + idx) * 0.22
-        m.cap.rotation.y = idx * 0.6 + p * 3
-      }
-    })
-    this.redCascadeCandles.forEach(rc => {
-      const rReveal = scene < 6 ? 0.1 : scene > 6 ? 1 : reduced ? 1 : smoothstep(rc.delay, Math.min(0.9, rc.delay + 0.42), t)
-      rc.group.scale.y = Math.max(0.05, rReveal)
-    })
-    if (this.ashPoints) this.ashPoints.rotation.y = p * 1.6
-
-    // Act 7: The Loop recursive flywheel acceleration
-    this.loopRings.forEach((ring, idx) => {
-      ring.rotation.z = clockTime * (idx % 2 === 0 ? 0.55 : -0.45)
-      ring.rotation.y = idx * 0.65 + clockTime * 0.25
-    })
-    if (this.loopOrbitMesh) this.loopOrbitMesh.rotation.z = clockTime * 0.65
-
-    // Act 8: One Degree
-    const pathReach = scene < 8 ? 0.1 : scene > 8 ? 1 : reduced ? 1 : smoothstep(0.05, 0.8, t)
-    if (this.actualBeamMat) this.actualBeamMat.uniforms.uProgress.value = pathReach
-    if (this.benchBeamMat) this.benchBeamMat.uniforms.uProgress.value = pathReach
-    const bridgeAlpha = scene < 8 ? 0 : scene > 8 ? 1 : reduced ? 1 : smoothstep(0.4, 0.88, t)
-    if (this.deltaBridge) {
-      ;(this.deltaBridge.material as THREE.LineBasicMaterial).opacity = 0.92 * bridgeAlpha
-    }
-    if (this.actualBeacon) this.actualBeacon.scale.setScalar(0.55 + 0.55 * bridgeAlpha)
-    if (this.benchBeacon) this.benchBeacon.scale.setScalar(0.55 + 0.55 * bridgeAlpha)
-
-    // Act 9: You Are Here
-    this.sculptureGroup.rotation.y = p * 6.0 + parallax.x * 0.4
-    this.sculptureGroup.rotation.x = Math.sin(p * 8) * 0.14 + parallax.y * 0.22
-    if (this.astroOuter) this.astroOuter.rotation.z = p * 4.5
-    if (this.astroInner) this.astroInner.rotation.z = -p * 5.6
-  }
-
-  private drawSelectAllMarquee(
-    ctx: CanvasRenderingContext2D,
-    w: number,
-    h: number,
-    t: number,
-    scale: number,
-    tr: boolean,
-  ): void {
-    if (t < 0.16 || t > 0.92) return
-    const sweep = smoothstep(0.18, 0.54, t)
-    const fade = t > 0.78 ? 1 - smoothstep(0.78, 0.92, t) : 1
-    ctx.save()
-    ctx.globalAlpha = fade
-
-    const mx = w * 0.16
-    const my = h * 0.16
-    const mw = w * 0.68 * sweep
-    const mh = h * 0.6 * sweep
-    if (mw > 10 && mh > 10) {
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.06)'
-      ctx.fillRect(mx, my, mw, mh)
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)'
-      ctx.lineWidth = Math.max(1, 1.5 * scale)
-      ctx.setLineDash([6 * scale, 4 * scale])
-      ctx.strokeRect(mx, my, mw, mh)
-      ctx.setLineDash([])
-
-      ctx.fillStyle = '#38bdf8'
-      ctx.font = `600 ${Math.round(11 * scale)}px "IBM Plex Mono", monospace`
-      ctx.fillText(
-        tr ? `TÜMÜNÜ SEÇ · ${this.ins.holdings.length} VARLIK` : `SELECT ALL · ${this.ins.holdings.length} ASSETS`,
-        mx + 8 * scale,
-        my - 10 * scale,
-      )
-    }
-
-    // Snap corner brackets onto projected vault targets
-    if (t > 0.38) {
-      const vec = new THREE.Vector3()
-      const br = 12 * scale
-      for (const mt of this.marqueeTargets) {
-        vec.copy(mt.world).project(this.camera)
-        if (vec.z > 1 || vec.z < -1) continue
-        const sx = (vec.x * 0.5 + 0.5) * w
-        const sy = (-vec.y * 0.5 + 0.5) * h
-        if (sx < 40 || sx > w - 40 || sy < 40 || sy > h - 120) continue
-        ctx.strokeStyle = mt.color
-        ctx.lineWidth = Math.max(1.2, 1.8 * scale)
-        // Four corner brackets
-        const r = (18 + mt.size * 5) * scale
-        ctx.beginPath()
-        ctx.moveTo(sx - r, sy - r + br); ctx.lineTo(sx - r, sy - r); ctx.lineTo(sx - r + br, sy - r)
-        ctx.moveTo(sx + r - br, sy - r); ctx.lineTo(sx + r, sy - r); ctx.lineTo(sx + r, sy - r + br)
-        ctx.moveTo(sx - r, sy + r - br); ctx.lineTo(sx - r, sy + r); ctx.lineTo(sx - r + br, sy + r)
-        ctx.moveTo(sx + r - br, sy + r); ctx.lineTo(sx + r, sy + r); ctx.lineTo(sx + r, sy + r - br)
-        ctx.stroke()
-      }
-    }
-    ctx.restore()
-  }
-
-  private drawElbowCallouts(
-    ctx: CanvasRenderingContext2D,
-    w: number,
-    h: number,
-    scene: number,
-    t: number,
-    scale: number,
-    portrait: boolean,
-  ): void {
-    const active = this.callouts.filter(c => c.scene === scene && t >= (c.minT ?? 0.1))
-    if (active.length === 0) return
-
-    const placed: { x: number; y: number; w: number; h: number }[] = []
-    const pad = Math.min(w * 0.04, 34 * scale)
-    const bottomReserved = portrait ? 195 * scale : 148 * scale
-
-    ctx.save()
-    ctx.font = `${Math.round((portrait ? 14 : 11) * scale)}px "IBM Plex Mono", monospace`
-    ctx.textBaseline = 'middle'
-    ctx.textAlign = 'left'
-
-    const vec = new THREE.Vector3()
-    for (const c of active) {
-      vec.copy(c.world).project(this.camera)
-      if (vec.z > 1 || vec.z < -1) continue
-      const nodeX = (vec.x * 0.5 + 0.5) * w
-      const nodeY = (-vec.y * 0.5 + 0.5) * h
-      if (nodeX < pad || nodeX > w - pad || nodeY < 52 * scale || nodeY > h - bottomReserved) continue
-
-      const tw = ctx.measureText(c.label).width
-      const pw = tw + 18 * scale
-      const ph = 22 * scale
-
-      let sx = clamp(nodeX + 20 * scale, pad, w - pw - pad)
-      if (nodeX > w * 0.64) {
-        sx = clamp(nodeX - pw - 20 * scale, pad, w - pw - pad)
-      }
-      let sy = clamp(nodeY - 22 * scale - ph * 0.5, 56 * scale, h - ph - bottomReserved)
-
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const overlaps = placed.some(
-          p => sx < p.x + p.w + 8 && sx + pw + 8 > p.x && sy < p.y + p.h + 8 && sy + ph + 8 > p.y,
+        // ACT 1: Starts close inside cloud tops with banking roll -> crests high into Earth Orbit!
+        const climb = reduced ? 1 : smoothstep(0.0, 0.82, t)
+        if (this.orbitalBackdropMat) this.orbitalBackdropMat.uniforms.uClimb.value = climb
+        setRoll((1 - climb) * -0.025)
+        this.camera.fov = 44 + pBoost
+        this.camera.position.set(
+          -5 + climb * 2 + parallax.x * 0.3,
+          14 + climb * 5 + parallax.y * 0.3,
+          43 - climb * 3,
         )
-        if (!overlaps) break
-        sy += ph + 8 * scale
+        this.camera.lookAt(0, 2, 0)
+        this.camera.updateProjectionMatrix()
+        return this.s1Orbit
       }
-      if (sy + ph > h - bottomReserved) continue
 
-      placed.push({ x: sx, y: sy, w: pw, h: ph })
+      case 2: {
+        // ACT 2: FPV banking low-street drone looking UP at towering 60m Candlestick Skyscrapers!
+        this.canyonCandles.forEach(c => {
+          const rev = reduced ? 1 : smoothstep(c.delay, Math.min(0.86, c.delay + 0.32), t)
+          c.grp.scale.y = Math.max(0.08, rev)
+        })
+        const sweep = smoothstep(0.0, 1.0, t)
+        setRoll(Math.sin(t * Math.PI) * 0.018)
+        this.camera.fov = 48 + pBoost
+        this.camera.position.set(
+          Math.sin(t * Math.PI) * .35 + parallax.x * .22,
+          -2.8 + sweep * 3.5 + parallax.y * .2,
+          28 - sweep * 19,
+        )
+        this.camera.lookAt(0, 1, -24)
+        this.camera.updateProjectionMatrix()
+        return this.s2Canyon
+      }
 
-      const onLeft = sx + pw < nodeX
-      const edgeX = onLeft ? sx + pw : sx
-      const midX = onLeft ? edgeX + 10 * scale : edgeX - 10 * scale
-      const midY = sy + ph * 0.5
+      case 3: {
+        // ACT 3: Split-waterline Origami Paper Boat & Interlocked Catenary Chain + Damped Pendulum Snap!
+        const snap = reduced ? 0 : smoothstep(0.56, 0.84, t)
+        if (this.waterlineMat) this.waterlineMat.uniforms.uSnap.value = snap
 
-      ctx.strokeStyle = c.color
-      ctx.lineWidth = Math.max(1, 1.1 * scale)
-      ctx.beginPath()
-      ctx.moveTo(nodeX, nodeY)
-      ctx.lineTo(midX, midY)
-      ctx.lineTo(edgeX, midY)
-      ctx.stroke()
+        const snapAge = Math.max(0, t - 0.56)
+        const impactShake = 0
+        const sx = Math.sin(clockTime * 48.0) * impactShake
+        const sy = Math.cos(clockTime * 56.0) * impactShake
 
-      ctx.fillStyle = c.color
-      ctx.beginPath()
-      ctx.arc(nodeX, nodeY, 2.8 * scale, 0, TAU)
-      ctx.fill()
+        const bob = Math.sin(clockTime * 1.35) * 0.06
+        const sailAway = snap * snap * 2.4
+        this.boatGroup.position.set(2.45 - sailAway * 0.85, 1.18 + bob, -sailAway * 0.30)
+        this.boatGroup.rotation.z = Math.sin(clockTime * 1.25) * 0.035 + snap * 0.03
 
-      ctx.fillStyle = 'rgba(5, 6, 8, 0.88)'
-      ctx.beginPath()
-      ctx.roundRect(sx, sy, pw, ph, 4 * scale)
-      ctx.fill()
-      ctx.stroke()
+        // Upper chain swings smoothly around the boat's submerged keel pivot like a real pendulum!
+        const pendulum = snap > 0 ? Math.sin(snapAge * 14.0) * Math.exp(-snapAge * 4.5) * 0.42 + snap * 0.28 : 0
+        this.upperChainGroup.position.set(1.92 - sailAway * 0.85, 1.05 + bob, -sailAway * 0.30)
+        this.upperChainGroup.rotation.z = pendulum
 
-      ctx.fillStyle = c.color
-      ctx.fillText(c.label, sx + 9 * scale, midY + 0.5)
+        // Lower chain + Admiralty anchor sink smoothly with gravity acceleration
+        this.lowerAnchorGroup.position.set(snap * 0.25, -snap * snap * 8.2, 0)
+        this.lowerAnchorGroup.rotation.z = -snap * 0.38
+
+        this.brokenLinks.forEach(bl => {
+          const rp = bl.userData.restPos as THREE.Vector3
+          const rq = bl.userData.restQuat as THREE.Quaternion
+          bl.visible = snap < 0.92
+          if (snap <= 0.001) {
+            bl.position.copy(rp)
+            bl.quaternion.copy(rq)
+          } else {
+            bl.position.set(rp.x - snap * 1.8, rp.y + bob * 0.5 - snap * snap * 4.5, 0)
+            bl.rotation.z = snap * 5.2
+            bl.rotation.x = snap * 4.1
+          }
+        })
+
+        setRoll(Math.sin(clockTime * .25) * 0.004)
+        const pushIn = smoothstep(0.0, 0.52, t) * (1 - snap)
+        this.camera.fov = 43 + pBoost
+        this.camera.position.set(sx + parallax.x * 0.2, sy + parallax.y * 0.2, 16 - pushIn * .6)
+        this.camera.lookAt(0, -.65, 0)
+        this.camera.updateProjectionMatrix()
+        return this.s3Anchor
+      }
+
+      case 4: {
+        // ACT 4: Smooth quintic crane from street-level dominoes up to the Golden-Hour Monolith #30 vista!
+        const rev = reduced ? 1 : smoothstep(0.04, 0.56, t)
+        this.dominoSteps.forEach((s, idx) => {
+          const stepT = clamp((rev * 20.5 - idx) / 2.2)
+          s.scale.y = Math.max(0.05, stepT)
+        })
+        const crane = reduced ? 1 : smoothstep(0.06, 0.70, t)
+        setRoll(0)
+        this.camera.fov = 44 + pBoost
+        this.camera.position.set(
+          -10 + crane * 5 + parallax.x * .3,
+          8 + crane * 2 + parallax.y * .25,
+          28 - crane * 2,
+        )
+        this.camera.lookAt(0,6,-10)
+        this.camera.updateProjectionMatrix()
+        return this.s4Daylight
+      }
+
+      case 5: {
+        // ACT 5: Macro 2.8m close-up on '1 signature' -> stratospheric banking ascent over 2,700 PoH towers!
+        const pull = reduced ? 0.85 : Math.pow(smoothstep(0.08, 0.86, t), 1.45)
+        if (this.genesisCrystal) {
+          this.genesisCrystal.rotation.y = clockTime * 0.16
+          this.genesisCrystal.rotation.x = Math.sin(clockTime * 0.55) * 0.22
+        }
+        setRoll(Math.sin(pull * Math.PI) * .025)
+        this.camera.fov = 44 + pBoost
+        this.camera.position.set(
+          -3+pull*this.signatureExtent*.25 + parallax.x * .3,
+          3+pull*this.signatureExtent*.9 + parallax.y * .2,
+          (portrait?18:10)+pull*this.signatureExtent*(portrait?2:1.5),
+        )
+        this.camera.lookAt(portrait?-1:-3,0,-2)
+        this.camera.updateProjectionMatrix()
+        return this.s5Swarm
+      }
+
+      case 6:
+        return null
+
+      case 7: {
+        // ACT 7: Corkscrew flight straight through the spinning gyroscopic flywheel!
+        this.loopRings.forEach((ring, idx) => {
+          ring.rotation.z = clockTime * (idx % 2 === 0 ? 0.11 : -0.09)
+          ring.rotation.y = idx * 0.65 + clockTime * 0.045
+        })
+        if (this.loopOrbitMesh) this.loopOrbitMesh.rotation.z = clockTime * 0.12
+        const fly = smoothstep(0.0, 0.9, t)
+        setRoll(Math.sin(t * Math.PI) * 0.025)
+        this.camera.fov = 44 + pBoost
+        this.camera.position.set(
+          -9+fly*3 + parallax.x * .3,
+          4-fly*1 + parallax.y * .2,
+          36-fly*4,
+        )
+        this.camera.lookAt(portrait?0:-5, 0.1, -2)
+        this.camera.updateProjectionMatrix()
+        return this.s7Loop
+      }
+
+      case 8: {
+        // ACT 8: Close-up on boiling solar surface -> pulls back to full Dyson Swarm for 'Select all.'!
+        if (this.solarStar) this.solarStar.rotation.y = clockTime * 0.09
+        this.solarSwarmGroup.rotation.y = clockTime * 0.11
+        const dolly = reduced ? 1 : smoothstep(0.0, 0.44, t)
+        setRoll((1 - dolly) * 0.09)
+        this.camera.fov = 44 + pBoost
+        this.camera.position.set(
+          -1+dolly*2+parallax.x*.25,
+          .6+parallax.y*.2,
+          (portrait?29:21)-dolly*1.5,
+        )
+        this.camera.lookAt(portrait?3.9:0, 0, 0)
+        this.camera.updateProjectionMatrix()
+        return this.s8Solar
+      }
+
+      case 9: {
+        // ACT 9: One Degree & No Undo diverging relativistic space highways
+        const reach = reduced ? 1 : smoothstep(0.02, 0.44, t)
+        if (this.aimBeamA) this.aimBeamA.uniforms.uProgress.value = reach
+        if (this.aimBeamB) this.aimBeamB.uniforms.uProgress.value = reach
+        setRoll(-0.03 * (1 - smoothstep(0.35, 0.55, t)))
+        this.camera.fov = 44 + pBoost
+        this.camera.position.set(-5+reach*2+parallax.x*.3,8+parallax.y*.3,29-reach*2)
+        this.camera.lookAt(1,0,-4)
+        this.camera.updateProjectionMatrix()
+        return this.s9NoUndo
+      }
+
+      case 10: {
+        // ACT 10: Dual-world scissor split-wipe gliding gently across the sunlit Ring-World bay!
+        this.oasisSailboats.forEach((b, idx) => {
+          b.grp.position.x = b.baseX + Math.sin(clockTime * b.speed + idx) * 1.2
+          b.grp.rotation.z = Math.sin(clockTime * 1.5 + idx) * 0.05
+        })
+        this.camera.fov = 42 + pBoost
+        this.camera.position.set(
+          1.1 - t * 1.4 + parallax.x * 0.9,
+          1.42 - t * 0.12 + parallax.y * 0.5,
+          13.8 - t * 1.1,
+        )
+        this.camera.lookAt(0.4, -0.52, -8)
+        this.camera.updateProjectionMatrix()
+        return this.s10Oasis
+      }
+
+      default: {
+        // ACT 11: Smooth overlap (0.00..0.56 Monument, crossfading 0.46..0.56 into Pure #FFFFFF 1°-tilted slide!)
+
+        const lt = clamp(t / 0.94)
+        this.monumentGroup.rotation.y = clockTime * 0.12 + parallax.x * 0.35
+        this.monumentGroup.rotation.x = Math.sin(clockTime * 0.5) * 0.14
+        if (this.astroOuter) this.astroOuter.rotation.z = clockTime * 0.07
+        if (this.astroInner) this.astroInner.rotation.z = -clockTime * 0.09
+
+        this.camera.fov = 42 + pBoost
+        this.camera.position.set(-1.6 + lt * 2.8 + parallax.x * 1.0, 1.2 + parallax.y * 0.8, (portrait?23:17) - lt * 1.6)
+        this.camera.lookAt(portrait?3.2:1.4, 0.2, 0)
+        this.camera.updateProjectionMatrix()
+        return this.s11Monument
+      }
     }
+  }
+
+  private renderSingleAct(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    scene: number,
+    effectiveT: number,
+    reduced: boolean,
+    parallax: Parallax,
+  ): void {
+    const s = Math.min(w / 1920, h / 1080)
+
+    if (scene === 0 && effectiveT < 0.60) {
+      renderAct0Opening(ctx, w, h, effectiveT, this.profile, this.ins, this.lang, this.hide, this.logo)
+      return
+    }
+    if (scene === 6) {
+      renderAct6WarpingCalendar(ctx, w, h, effectiveT, this.profile, this.ins, this.lang, this.logo)
+      return
+    }
+    if (scene === 11 && effectiveT >= 0.94) {
+      renderAct11ClosingSlide(ctx, w, h, effectiveT, this.profile, this.ins, this.lang, this.hide, this.logo)
+      return
+    }
+
+    const pipe = getSharedRenderer()
+    if (!pipe) {
+      ctx.save()
+      ctx.fillStyle = '#050608'
+      ctx.fillRect(0, 0, w, h)
+      renderArt(ctx, w, h, Math.min(5, scene), effectiveT, this.model, reduced)
+      ctx.restore()
+      return
+    }
+
+    const targetW = Math.max(1, Math.round(w))
+    const targetH = Math.max(1, Math.round(h))
+    if (pipe.width !== targetW || pipe.height !== targetH) {
+      pipe.renderer.setSize(targetW, targetH, false)
+      pipe.width = targetW
+      pipe.height = targetH
+    }
+
+    const aspect = targetW / targetH
+    this.camera.aspect = aspect
+    const clockTime = ((scene + effectiveT) / SCENE_COUNT) * DURATION_SEC
+    for (const u of this.timeUniforms) u.value = clockTime
+    for (const a of this.aspectUniforms) a.value = aspect
+
+    const activeScene = this.setupActCameraAndMotion(
+      scene,
+      effectiveT,
+      clockTime,
+      aspect,
+      reduced ? { x: 0, y: 0 } : parallax,
+      reduced,
+    )
+
+    if (scene === 10) {
+      // DUAL-WORLD SCISSOR SPLIT-WIPE: Rekt Concrete Ruins (left) -> Sunlit Solana Oasis (right)!
+      const wipe = reduced ? 0.985 : smoothstep(0.14, 0.76, effectiveT) * 0.985
+      const splitX = Math.round(targetW * (this.splitOverride ?? (1 - wipe)))
+
+      pipe.renderer.setScissorTest(true)
+      if (splitX > 0) {
+        pipe.renderer.setScissor(0, 0, splitX, targetH)
+        pipe.renderer.render(this.s10Ruins, this.camera)
+      }
+      if (splitX < targetW) {
+        pipe.renderer.setScissor(splitX, 0, targetW - splitX, targetH)
+        pipe.renderer.render(this.s10Oasis, this.camera)
+      }
+      pipe.renderer.setScissorTest(false)
+
+      ctx.save()
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(pipe.renderer.domElement, 0, 0, w, h)
+      drawAct10SplitEdge(ctx, (splitX / targetW) * w, h, s)
+      drawSceneEditorialText(ctx, w, h, scene, effectiveT, this.profile, this.ins, this.lang, this.logo)
+      ctx.restore()
+      return
+    }
+
+    if (activeScene) {
+      if (pipe.envTexture && activeScene.environment !== pipe.envTexture && scene !== 0 && scene !== 4 && scene !== 10) {
+        activeScene.environment = pipe.envTexture
+        activeScene.environmentIntensity = 0.55
+      }
+      pipe.renderer.setScissorTest(false)
+      pipe.renderer.render(activeScene, this.camera)
+    }
+
+    ctx.save()
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(pipe.renderer.domElement, 0, 0, w, h)
+
+    if (scene === 0 && effectiveT >= 0.60) {
+      drawAct0ExtrudedOverlay(ctx, w, h, s)
+      if(effectiveT<.79){ctx.save();ctx.globalAlpha=1-smoothstep(.60,.79,effectiveT);renderAct0Opening(ctx,w,h,effectiveT,this.profile,this.ins,this.lang,this.hide,this.logo);ctx.restore()}
+    } else {
+      if (scene === 8) drawAct8SelectAllOverlay(ctx, w, h, effectiveT, s)
+      if (scene === 9) drawAct9NoUndoOverlay(ctx, w, h, effectiveT, this.lang, s)
+      drawSceneEditorialText(ctx, w, h, scene, effectiveT, this.profile, this.ins, this.lang, this.logo)
+
+      // Smooth luminous white dissolve from 3D Monument into the Closing #FFFFFF Slide (0.46 .. 0.56, ZERO cut!)
+      if (scene === 11 && effectiveT > 0.78) {
+        const dissolve = smoothstep(0.78, 0.94, effectiveT)
+        ctx.save()
+        ctx.globalAlpha = dissolve
+        renderAct11ClosingSlide(ctx, w, h, effectiveT, this.profile, this.ins, this.lang, this.hide, this.logo)
+        ctx.restore()
+      }
+    }
+
     ctx.restore()
+  }
+
+  private computeContinuousActTime(actIdx: number, globalSec: number, halfOverlap: number): number {
+    return continuousActTime(actIdx,globalSec,halfOverlap)
   }
 
   public draw(
@@ -1870,282 +1859,59 @@ export class CinemaEngine {
     parallax: Parallax = { x: 0, y: 0 },
   ): void {
     if (!(w > 0 && h > 0) || this.disposed) return
+    const rawT = clamp(Number.isFinite(t) ? t : 0)
 
-    const pipeline = getSharedPipeline(this.scene, this.camera)
-    if (!pipeline) {
-      ctx.save()
-      ctx.fillStyle = '#050608'
-      ctx.fillRect(0, 0, w, h)
-      renderArt(ctx, w, h, Math.min(5, scene), t, this.model, reduced)
-      ctx.restore()
+    if (reduced) {
+      const staticT = scene === 11 ? 0.28 : 0.72
+      this.renderSingleAct(ctx, w, h, scene, staticT, true, { x: 0, y: 0 })
       return
     }
 
-    if (pipeline.envTexture && this.scene.environment !== pipeline.envTexture) {
-      this.scene.environment = pipeline.envTexture
-      this.scene.environmentIntensity = 0.65
-    }
+    // A shared clock advances both scenes through each overlap.
+    // Every scene boundary (10s, 20s, ... 110s) has a symmetric 2.2-second overlap window [B - 1.1, B + 1.1].
+    // Both cameras continue moving while the compositor blends their frames.
+    const actDur = DURATION_SEC / SCENE_COUNT
+    const globalSec = clamp((scene + rawT) * actDur, 0, DURATION_SEC)
+    const halfOverlap = HALF_OVERLAP_SEC
 
-    const effectiveT = reduced ? 1 : clamp(Number.isFinite(t) ? t : 0)
-    const globalProgress = clamp((scene + effectiveT) / SCENE_COUNT, 0, 0.9999)
-    const portrait = h > w * 1.06
+    const nearestBoundaryIdx = Math.round(globalSec / actDur)
+    if (nearestBoundaryIdx >= 1 && nearestBoundaryIdx <= SCENE_COUNT - 1) {
+      const boundarySec = nearestBoundaryIdx * actDur
+      const dist = globalSec - boundarySec
+      if (Math.abs(dist) < halfOverlap) {
+        const pipe = getSharedRenderer()
+        if (pipe) {
+          const actA = nearestBoundaryIdx - 1
+          const actB = nearestBoundaryIdx
+          const transP = clamp((dist + halfOverlap) / (halfOverlap * 2))
+          const uA = this.computeContinuousActTime(actA, globalSec, halfOverlap)
+          const uB = this.computeContinuousActTime(actB, globalSec, halfOverlap)
 
-    const targetW = Math.max(1, Math.round(w))
-    const targetH = Math.max(1, Math.round(h))
-    if (pipeline.width !== targetW || pipeline.height !== targetH) {
-      pipeline.renderer.setSize(targetW, targetH, false)
-      pipeline.composer.setSize(targetW, targetH)
-      pipeline.bloomPass.resolution.set(targetW, targetH)
-      pipeline.width = targetW
-      pipeline.height = targetH
-    }
+          const targetW = Math.max(1, Math.round(w))
+          const targetH = Math.max(1, Math.round(h))
+          if (pipe.width !== targetW || pipe.height !== targetH) {
+            pipe.renderer.setSize(targetW, targetH, false)
+            pipe.width = targetW
+            pipe.height = targetH
+          }
 
-    this.camera.aspect = targetW / targetH
-    this.updateSceneState(
-      globalProgress,
-      scene,
-      effectiveT,
-      reduced ? { x: 0, y: 0 } : parallax,
-      this.camera.aspect,
-      reduced,
-    )
-
-    const preBreakout = !reduced && scene === 0 && effectiveT < 0.36
-    let shock = 0
-    if (!reduced && scene === 4 && effectiveT >= 0.68 && effectiveT < 0.88) {
-      shock = Math.sin(clamp((effectiveT - 0.68) / 0.2) * Math.PI) * 0.45
-    }
-
-    pipeline.bloomPass.strength = preBreakout ? 0.0 : 0.28 + shock * 0.45
-    pipeline.bloomPass.threshold = 1.0
-    pipeline.lensPass.uniforms.uTime.value = globalProgress * TOTAL_DURATION
-    pipeline.lensPass.uniforms.uShock.value = shock
-    pipeline.lensPass.uniforms.uVignette.value = preBreakout ? 0.0 : 0.36
-    pipeline.renderPass.scene = this.scene
-    pipeline.renderPass.camera = this.camera
-    pipeline.composer.render()
-
-    ctx.save()
-    ctx.drawImage(pipeline.renderer.domElement, 0, 0, w, h)
-
-    const scale = Math.min(w / 1000, h / 620)
-    if (preBreakout && effectiveT < 0.16) {
-      ctx.fillStyle = '#00e599'
-      ctx.fillRect(0, h - 3 * scale, w * ((scene + effectiveT) / SCENE_COUNT), 3 * scale)
-      ctx.restore()
-      return
-    }
-
-    const pad = Math.min(w * 0.05, 42 * scale)
-    const tr = this.lang === 'tr'
-
-    if (scene === 3 && !reduced) {
-      this.drawSelectAllMarquee(ctx, w, h, effectiveT, scale, tr)
-    }
-
-    this.drawElbowCallouts(ctx, w, h, scene, effectiveT, scale, portrait)
-
-    // Bottom edge gradient leaving 84%+ of viewport untouched
-    const grad = ctx.createLinearGradient(0, h * 0.74, 0, h)
-    grad.addColorStop(0, 'rgba(5,6,8,0)')
-    grad.addColorStop(1, 'rgba(5,6,8,0.82)')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, h * 0.74, w, h * 0.26)
-
-    const i = this.ins
-    const mono = (n: number) => `${n * scale}px "IBM Plex Mono", monospace`
-
-    if (!preBreakout) {
-      ctx.textBaseline = 'middle'
-      ctx.textAlign = 'center'
-      ctx.fillStyle = 'rgba(245,245,247,0.36)'
-      ctx.font = mono(portrait ? 13 : 10)
-      ctx.fillText('WALLET PORTRAIT', w * 0.5, 24 * scale)
-      ctx.textAlign = 'left'
-    }
-
-    // Punchy narrative story-beat captions inspired by "The Last Boring Slide"
-    const days = this.profile.trades.map(trd => (trd.exitAt - trd.entryAt) / 86400).filter(d => d >= 0)
-    const beat2 = reduced || effectiveT >= 0.45
-
-    const storyHeads: string[] = [
-      beat2
-        ? (tr ? 'Grafik slaytı terk edene kadar.' : 'Until the chart left the slide.')
-        : (tr ? 'Herhangi bir cüzdan gibi başladı.' : 'It started like any other wallet.'),
-      beat2
-        ? i.ageDays !== null
-          ? tr ? `Solana üzerinde ${i.ageDays} gün.` : `${i.ageDays} days on Solana.`
-          : tr ? 'Zincir üstü ilk iz.' : 'First mark on-chain.'
-        : tr ? 'Tek bir ilk imza.' : 'One first signature.',
-      beat2
-        ? tr ? 'Kırmızı mumlar sabrı sınadı.' : 'Red candles tested it.'
-        : tr ? 'Yeşil mumlar inancı büyüttü.' : 'Green candles built conviction.',
-      beat2
-        ? i.mix !== null
-          ? tr ? `%${Math.round(100 - i.mix)} haritanın dışına çıktı.` : `${Math.round(100 - i.mix)}% went off the map.`
-          : tr ? 'Her pozisyon bir seçim yaptı.' : 'Every asset picked a side.'
-        : tr ? 'Her dolar bir yön seçti.' : 'Every dollar had to pick a side.',
-      beat2
-        ? i.bestMultiple !== null
-          ? `${i.bestMultiple.toFixed(2)}× · ${i.best?.symbol ?? ''}`
-          : tr ? 'Bulutların ötesinde.' : 'Beyond the clouds.'
-        : tr ? 'Sonra hatırladığın o işlem geldi.' : 'Then came the trade you remember.',
-      beat2
-        ? tr ? 'Grafik ise durmadı.' : "The chart didn't stop."
-        : tr ? 'Sen çıkışını aldın.' : 'You took the exit.',
-      beat2
-        ? i.loss !== null
-          ? tr ? `${usd(i.loss)} derinliğe çekildi.` : `${usd(i.loss)} pulled into the deep.`
-          : tr ? 'Hiçbir çanta batmadı.' : 'No distressed losses found.'
-        : tr ? 'Bazı varlıklar geri dönmedi.' : 'Some bags never came back.',
-      beat2
-        ? i.behavior.value !== null
-          ? tr ? `Ortalama ${Number(i.behavior.value).toFixed(1)} gün tutma.` : `${Number(i.behavior.value).toFixed(1)}d median between entry & exit.`
-          : tr ? 'Kendi işlem ritmin.' : 'Your on-chain tempo.'
-        : tr ? 'Al. Bekle. Döndür. Tekrarla.' : 'Buy. Wait. Rotate. Repeat.',
-      beat2
-        ? i.paths.value !== null
-          ? tr
-            ? `SOL tutmaya göre ${Number(i.paths.value) >= 0 ? '+' : ''}${usd(Number(i.paths.value))}.`
-            : `${Number(i.paths.value) >= 0 ? '+' : ''}${usd(Number(i.paths.value))} vs holding SOL.`
-          : tr ? 'Ayrışan iki kader.' : 'Two diverging realities.'
-        : tr ? 'Aynı sermaye. Aynı başlangıç günü.' : 'Same capital. Same starting day.',
-      tr ? i.nameTR : i.type,
-    ]
-
-    const storySubs: string[] = [
-      i.age[this.lang],
-      this.profile.txCount !== null
-        ? (tr ? `${this.profile.txCount}${this.profile.txCapped ? '+' : ''} kesinleşmiş işlem.` : `${this.profile.txCount}${this.profile.txCapped ? '+' : ''} finalized signatures observed.`)
-        : i.age[this.lang],
-      tr ? `${this.profile.trades.length} eşleşen al-sat döngüsü.` : `${this.profile.trades.length} matched on-chain trade cycles.`,
-      i.portfolio[this.lang],
-      i.moment[this.lang],
-      i.timing[this.lang],
-      i.grave[this.lang],
-      i.behavior[this.lang],
-      i.paths[this.lang],
-      i.identity[this.lang],
-    ]
-
-    const reveal = reduced
-      ? 1
-      : scene === 0
-        ? smoothstep(0.16, 0.3, effectiveT)
-        : smoothstep(0.02, 0.16, effectiveT)
-    const rise = (1 - reveal) * 10 * scale
-
-    ctx.save()
-    ctx.globalAlpha = reveal
-
-    const heroSize = (portrait ? 44 : 35) * scale
-    const maxHeroW = portrait ? w - 2 * pad : w * 0.56
-    ctx.font = `${heroSize}px "Instrument Serif", Georgia`
-    let adjSize = heroSize
-    const hw = ctx.measureText(storyHeads[scene]).width
-    if (hw > maxHeroW) {
-      adjSize *= maxHeroW / hw
-      ctx.font = `${adjSize}px "Instrument Serif", Georgia`
-    }
-
-    const subFontSize = (portrait ? 15.5 : 12.5) * scale
-    ctx.font = `${subFontSize}px system-ui`
-    const wrappedSub = wrap(ctx, storySubs[scene], portrait ? w - 2 * pad : w * 0.52).slice(0, 2)
-
-    const baseBottom = h - (portrait ? 114 : 94) * scale + rise
-    const subLineStep = subFontSize * 1.32
-    const firstSubY = baseBottom - (wrappedSub.length - 1) * subLineStep
-    const heroY = firstSubY - adjSize * 0.72
-
-    if (scene === 9) {
-      ctx.textAlign = 'center'
-      const cx = w * 0.5
-      ctx.font = mono(portrait ? 12 : 9.5)
-      ctx.fillStyle = '#00e599'
-      ctx.fillText(tr ? 'ZİNCİR ÜSTÜ ARKETİP' : 'ON-CHAIN ARCHETYPE', cx, heroY - adjSize * 0.75)
-
-      ctx.font = `${adjSize * 1.25}px "Instrument Serif", Georgia`
-      ctx.fillStyle = '#f5f5f7'
-      ctx.fillText(storyHeads[9], cx, heroY - 6 * scale)
-
-      ctx.font = `${subFontSize}px system-ui`
-      ctx.fillStyle = 'rgba(229,229,234,0.86)'
-      ctx.fillText(wrappedSub[0] ?? '', cx, firstSubY - 6 * scale)
-
-      const dossier = [
-        i.ageDays !== null ? `${i.ageDays}d on Solana` : '—',
-        days.length ? `${days.length} ${tr ? 'işlem' : 'exits'}` : '—',
-        i.bestMultiple !== null ? `${i.bestMultiple.toFixed(1)}× peak` : '—',
-        i.paths.value !== null ? `${Number(i.paths.value) >= 0 ? '+' : ''}${usd(Number(i.paths.value))} vs SOL` : '—',
-      ].join('  ·  ')
-      ctx.font = mono(portrait ? 13.5 : 10.5)
-      ctx.fillStyle = '#00e599'
-      ctx.fillText(dossier, cx, firstSubY + 14 * scale)
-      ctx.textAlign = 'left'
-    } else if (!preBreakout) {
-      ctx.font = `${adjSize}px "Instrument Serif", Georgia`
-      ctx.fillStyle = '#f5f5f7'
-      ctx.fillText(storyHeads[scene], pad, heroY)
-
-      ctx.font = `${subFontSize}px system-ui`
-      ctx.fillStyle = 'rgba(229,229,234,0.82)'
-      wrappedSub.forEach((line, idx) => {
-        ctx.fillText(line, pad, firstSubY + idx * subLineStep)
-      })
-    }
-    ctx.restore()
-
-    if (!preBreakout) {
-      const fy = h - (portrait ? 114 : 94) * scale
-      const icon = (portrait ? 18 : 14) * scale
-      ctx.font = mono(portrait ? 13 : 10)
-      const cgLabel = 'Data by CoinGecko API'
-      const cgW = ctx.measureText(cgLabel).width
-      ctx.fillStyle = 'rgba(229,229,234,0.65)'
-      ctx.fillText(cgLabel, w - pad - cgW, fy)
-      if (this.logo.complete && this.logo.naturalWidth) {
-        ctx.drawImage(this.logo, w - pad - cgW - icon * 1.45, fy - icon / 2, icon, icon)
+          const { ctxA, ctxB } = pipe.transitions.ensureSize(targetW, targetH)
+          this.renderSingleAct(ctxA, targetW, targetH, actA, uA, false, parallax)
+          this.renderSingleAct(ctxB, targetW, targetH, actB, uB, false, parallax)
+          const kind = ACT_TRANSITIONS[actA] ?? TransitionKind.PORTAL_ZOOM
+          pipe.transitions.composite(pipe.renderer, ctx, w, h, kind, transP)
+          return
+        }
       }
     }
 
-    const pGrad = ctx.createLinearGradient(0, 0, w, 0)
-    pGrad.addColorStop(0, '#7c5cff')
-    pGrad.addColorStop(1, '#00e599')
-    ctx.fillStyle = pGrad
-    ctx.fillRect(0, h - 3 * scale, w * ((scene + effectiveT) / SCENE_COUNT), 3 * scale)
-    ctx.restore()
+    const uCur = this.computeContinuousActTime(scene, globalSec, halfOverlap)
+    this.renderSingleAct(ctx, w, h, scene, uCur, false, parallax)
   }
 
   public renderThumb(ctx: CanvasRenderingContext2D, w: number, h: number, scene: number): void {
-    if (!(w > 0 && h > 0) || this.disposed) return
-    const pipeline = getSharedPipeline(this.scene, this.camera)
-    if (!pipeline) {
-      renderArt(ctx, w, h, Math.min(5, scene), 0.88, this.model, true)
-      return
-    }
-    const thumbT = scene === 0 ? 0.78 : scene === 4 ? 0.82 : 0.65
-    const globalProgress = clamp((scene + thumbT) / SCENE_COUNT, 0, 0.9999)
-    const targetW = Math.max(1, Math.round(w))
-    const targetH = Math.max(1, Math.round(h))
-    if (pipeline.width !== targetW || pipeline.height !== targetH) {
-      pipeline.renderer.setSize(targetW, targetH, false)
-      pipeline.composer.setSize(targetW, targetH)
-      pipeline.bloomPass.resolution.set(targetW, targetH)
-      pipeline.width = targetW
-      pipeline.height = targetH
-    }
-    this.camera.aspect = targetW / targetH
-    this.updateSceneState(globalProgress, scene, thumbT, { x: 0, y: 0 }, this.camera.aspect, false)
-    pipeline.bloomPass.strength = 0.28
-    pipeline.bloomPass.threshold = 1.0
-    pipeline.lensPass.uniforms.uTime.value = globalProgress * TOTAL_DURATION
-    pipeline.lensPass.uniforms.uShock.value = 0
-    pipeline.lensPass.uniforms.uVignette.value = 0.36
-    pipeline.renderPass.scene = this.scene
-    pipeline.renderPass.camera = this.camera
-    pipeline.composer.render()
-    ctx.clearRect(0, 0, w, h)
-    ctx.drawImage(pipeline.renderer.domElement, 0, 0, w, h)
+    const thumbT = scene === 0 ? 0.90 : scene === 11 ? 0.30 : 0.65
+    this.draw(ctx, w, h, scene, thumbT, false, { x: 0, y: 0 })
   }
 
   public dispose(): void {
@@ -2158,5 +1924,6 @@ export class CinemaEngine {
     this.materials = []
     this.textures = []
     this.timeUniforms = []
+    this.aspectUniforms = []
   }
 }

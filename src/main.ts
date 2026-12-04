@@ -6,7 +6,7 @@ import { CinemaAudio } from './audio'
 import { dimensions, output } from './export'
 import { chapters, makeFilm, short } from './film'
 
-const TOTAL_FRAMES = 2400 // 100s * 24 slider ticks
+const TOTAL_FRAMES = DURATION_SEC * 24 // 120s * 24 slider ticks
 const SPEEDS = [1, 0.75, 1.5] as const
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -85,7 +85,9 @@ function formatClock(secTotal: number) {
   const s = Math.min(DURATION_SEC, Math.max(0, Math.floor(secTotal)))
   const mm = String(Math.floor(s / 60)).padStart(2, '0')
   const ss = String(s % 60).padStart(2, '0')
-  return `${mm}:${ss} / 01:40`
+  const dmm = String(Math.floor(DURATION_SEC / 60)).padStart(2, '0')
+  const dss = String(DURATION_SEC % 60).padStart(2, '0')
+  return `${mm}:${ss} / ${dmm}:${dss}`
 }
 
 function updateMuteButtons() {
@@ -118,6 +120,7 @@ function resetHudTimer() {
 }
 
 function text() {
+  seek.max=String(TOTAL_FRAMES-1)
   document.documentElement.lang = lang
   set('eyebrow', say('Solana · Wallet cinema', 'Solana · Cüzdan sineması'))
   el('headline').innerHTML =
@@ -135,7 +138,7 @@ function text() {
   set('sample', say('Play sample film', 'Örnek filmi izle'))
   set('random', say('Try an active wallet', 'Aktif bir cüzdan dene'))
   set('wallet-note', say('Public address only. No connection or signature needed.', 'Sadece herkese açık adres. Bağlantı veya imza gerekmez.'))
-  set('export-description', say('All 10 scenes. 100 seconds. Your film, in the format you choose.', '10 sahnenin tamamı. 100 saniye. Filmin, seçtiğin formatta.'))
+  set('export-description', `All ${SCENE_COUNT} chapters. ${DURATION_SEC} seconds. Your film, in the format you choose.`)
   set('cancel-export', say('Cancel export', 'Kaydı iptal et'))
   el<HTMLProgressElement>('export-progress').ariaLabel = say('Video export progress', 'Video kayıt ilerlemesi')
   const steps=[say('Activity','İşlemler'),say('Market data','Piyasa verisi'),say('Your film','Filmin')]
@@ -148,8 +151,8 @@ function text() {
   set('video', say('Export full film', 'Filmin tamamını indir'))
   set('card', say('Save PNG', 'PNG kaydet'))
   set('hide-label', say('Hide wallet address', 'Cüzdan adresini gizle'))
-  set('shortcuts', say('SPACE Play · ← → Chapters · M Sound · F Theater', 'SPACE Oynat · ← → Bölüm · M Ses · F Sinema'))
-  set('theater-shortcuts', say('SPACE · ← → · DRAG ORBIT · M · F · ESC', 'SPACE · ← → · SÜRÜKLE · M · F · ESC'))
+  set('shortcuts', say('SPACE Play · ← → Slides · O All Slides · M Sound · F Fullscreen', 'SPACE Oynat · ← → Sahne · O Tüm Sahneler · M Ses · F Tam Ekran'))
+  set('theater-shortcuts', say('SPACE · ← → · O OVERVIEW · DRAG · M · F · ESC', 'SPACE · ← → · O ÖZET · SÜRÜKLE · M · F · ESC'))
   set('theater-close', say('✕ Studio', '✕ Stüdyo'))
   set('theater-export', say('Export film', 'Filmi indir'))
   set('finale-replay', say('↻ Replay film', '↻ Tekrar izle'))
@@ -204,10 +207,10 @@ function drawPoster(now = performance.now()) {
     c.width = w
     c.height = h
   }
-  const idleT = reduced.matches ? 0.55 : 0.65 + 0.25 * Math.sin(now * 0.00055)
+  const idleT = reduced.matches ? 0.25 : 0.22 + 0.16 * Math.sin(now * 0.00055)
   smoothParallax.x += (targetParallax.x - smoothParallax.x) * 0.08
   smoothParallax.y += (targetParallax.y - smoothParallax.y) * 0.08
-  film.draw(c.getContext('2d')!, w, h, SCENE_COUNT - 1, idleT, reduced.matches, smoothParallax)
+  film.draw(c.getContext('2d')!, w, h, SCENE_COUNT - 1, idleT, false, smoothParallax)
 }
 
 function startCoverLoop() {
@@ -374,8 +377,8 @@ function resizeCanvases() {
     tc.height = Math.max(360, Math.round(window.innerHeight * dpr))
   }
   const c = canvas('screen')
-  const cw = c.clientWidth || 800
-  c.width = Math.min(1600, Math.max(800, Math.round(cw * dpr)))
+  const cw = c.clientWidth || 960
+  c.width = Math.min(2560, Math.max(960, Math.round(cw * dpr)))
   c.height = Math.round((c.width * 9) / 16)
 }
 
@@ -403,7 +406,8 @@ function openTheater(timeSeconds: number, autoplay: boolean) {
   if (!theaterOpen) theaterOrigin = document.activeElement as HTMLElement | null
   el('result').hidden = false
   theaterOpen = true
-  el('theater').hidden = false
+  const theater = el('theater')
+  theater.hidden = false
   document.body.style.overflow = 'hidden'
   for (const node of document.querySelectorAll<HTMLElement>('body > header,body > main,body > footer')) node.inert = true
   openAt(timeSeconds, autoplay)
@@ -411,8 +415,42 @@ function openTheater(timeSeconds: number, autoplay: boolean) {
   resetHudTimer()
 }
 
+function toggleOverview(force?: boolean) {
+  const ov = el('theater-overview')
+  const show = force !== undefined ? force : ov.hidden
+  if (!show) {
+    ov.hidden = true
+    return
+  }
+  if (!theaterOpen) openTheater(playTime, false)
+  pause()
+  ov.replaceChildren()
+  const curScene = Math.min(SCENE_COUNT - 1, Math.floor((playTime / DURATION_SEC) * SCENE_COUNT))
+  chapters[lang].forEach((name, idx) => {
+    const card = document.createElement('button')
+    card.className = 'ov-card'
+    card.setAttribute('aria-current', String(idx === curScene))
+    const th = document.createElement('canvas')
+    th.width = 320
+    th.height = 180
+    film?.renderThumb(th.getContext('2d')!, 320, 180, idx)
+    const cap = document.createElement('span')
+    cap.textContent = `${String(idx + 1).padStart(2, '0')} · ${name}`
+    card.append(th, cap)
+    card.onclick = () => {
+      ov.hidden = true
+      audio.unlock()
+      audio.triggerStep()
+      openTheater(idx * SCENE_SEC, !reduced.matches)
+    }
+    ov.append(card)
+  })
+  ov.hidden = false
+}
+
 function closeTheater() {
   if (!theaterOpen) return
+  el('theater-overview').hidden = true
   pause()
   theaterOpen = false
   clearTimeout(hudTimer)
@@ -600,6 +638,7 @@ function saveLink(file: File) {
 async function save(video: boolean) {
   if (recording || !film) return
   pause()
+  film.setSplitOverride(null)
   resetDownload()
   recording = true
   exportController = new AbortController()
@@ -665,8 +704,15 @@ function wireDragOrbit(targetCanvas: HTMLCanvasElement, clickToToggle: boolean) 
       const dx = e.clientX - dragState.startX
       const dy = e.clientY - dragState.startY
       if (Math.hypot(dx, dy) > 5) dragState.moved = true
-      dragState.targetX = Math.max(-1.6, Math.min(1.6, (-dx / Math.max(200, rect.width)) * 4.2))
-      dragState.targetY = Math.max(-1.2, Math.min(1.2, (dy / Math.max(200, rect.height)) * 3.4))
+      const curScene = Math.min(SCENE_COUNT - 1, Math.floor((playTime / DURATION_SEC) * SCENE_COUNT))
+      if (curScene === 10 && rect.width > 0) {
+        // Scene 10 ('Two Futures'): live interactive draggable split line just like the reference!
+        const splitFrac = Math.max(0.02, Math.min(0.98, (e.clientX - rect.left) / rect.width))
+        film?.setSplitOverride(splitFrac)
+      } else {
+        dragState.targetX = Math.max(-1.6, Math.min(1.6, (-dx / Math.max(200, rect.width)) * 4.2))
+        dragState.targetY = Math.max(-1.2, Math.min(1.2, (dy / Math.max(200, rect.height)) * 3.4))
+      }
     }
     if (theaterOpen) resetHudTimer()
     if ((opened || theaterOpen) && !playing) paint()
@@ -714,7 +760,7 @@ async function init() {
     if(recording){e.preventDefault();e.returnValue=''}
   })
   btn('random').onclick = () => void loadWallet(true)
-  btn('sample').onclick = () => {
+  btn('sample').onclick = async () => {
     ++loadId
     busy(false)
     pause()
@@ -724,6 +770,7 @@ async function init() {
     set('status', '')
     resetDownload()
     refresh()
+    await film?.ready
     openTheater(0, !reduced.matches)
   }
 
@@ -736,7 +783,7 @@ async function init() {
   btn('card').onclick = () => void save(false)
 
   btn('play').onclick = toggle
-  btn('play-cover').onclick = () => openTheater(0, !reduced.matches)
+  btn('play-cover').onclick = async () => {audio.unlock();await film?.ready;openTheater(0, !reduced.matches)}
   btn('prev').onclick = () => jumpChapter(-1)
   btn('skip').onclick = () => jumpChapter(1)
   btn('fullscreen').onclick = () => openTheater(playTime, playing || !reduced.matches)
@@ -796,6 +843,7 @@ async function init() {
   })
 
   window.addEventListener('keydown', e => {
+    if(theaterOpen) resetHudTimer()
     if(theaterOpen && e.code === 'Tab'){
       const targets=Array.from(el('theater').querySelectorAll<HTMLButtonElement>('button:not(:disabled)')).filter(b=>b.getClientRects().length)
       const first=targets[0],last=targets.at(-1)
@@ -813,9 +861,15 @@ async function init() {
     ) {
       return
     }
-    if (e.code === 'Escape' && theaterOpen) {
+    if (e.code === 'Escape' && !el('theater-overview').hidden) {
+      e.preventDefault()
+      toggleOverview(false)
+    } else if (e.code === 'Escape' && theaterOpen) {
       e.preventDefault()
       closeTheater()
+    } else if (e.code === 'KeyO') {
+      e.preventDefault()
+      toggleOverview()
     } else if (e.code === 'Space' || e.code === 'KeyA') {
       e.preventDefault()
       toggle()

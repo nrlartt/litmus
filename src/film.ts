@@ -1,6 +1,7 @@
 import { insights } from '../core/insights'
 import type { Language, WalletProfile } from '../core/types'
 import { CinemaEngine, chapters, modelFor, short, type Parallax } from './cinema'
+import {SCENE_COUNT} from './timeline'
 
 export { chapters, modelFor, short, type Parallax }
 
@@ -14,9 +15,10 @@ export function makeFilm(p: WalletProfile, lang: Language, hide: boolean) {
   const hasPostExit = p.trades.some(t => t.exitPrice > 0 && t.laterHigh !== null && t.laterHigh > t.exitPrice)
   return {
     ready: engine.ready,
-    sceneCount: 10,
+    sceneCount: SCENE_COUNT,
     hasBest,
     hasPostExit,
+    setSplitOverride: (v: number | null) => engine.setSplitOverride(v),
     draw: (
       ctx: CanvasRenderingContext2D,
       w: number,

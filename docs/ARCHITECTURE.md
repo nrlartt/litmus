@@ -10,7 +10,7 @@ flowchart LR
   RPC --> Profile
   Profile --> Insights[Pure bilingual insight functions]
   Insights --> Film[Time-indexed Three.js film]
-  Film --> Player[100-second player]
+  Film --> Player[120-second player]
   Film --> Files[Full film with audio and PNG]
   CG --> Market[Observed launch pools and hourly candles]
   Market --> Forest[Forest and personal garden]
@@ -18,7 +18,7 @@ flowchart LR
   Market --> Sound[Market Sound and WAV]
 ```
 
-The core has no network or browser dependencies. The Vite frontend uses the same time-based renderer for playback and export composition. Ten equal scenes cover 100 seconds. A requested recording samples that schedule in real time, with a tap into the generated WebAudio score. Browser scheduling and codec availability affect encoded frame cadence. Cancelling or hiding the tab aborts the recording. Reduced motion keeps chapter artwork static and offers chapter navigation.
+The core has no network or browser dependencies. The Vite frontend uses the same time-based renderer for playback and export composition. Twelve chapters cover 120 seconds, with 2.2-second overlapping transitions. A requested recording samples that schedule in real time, with a tap into the generated WebAudio score. Browser scheduling and codec availability affect encoded frame cadence. Cancelling or hiding the tab aborts the recording. Reduced motion keeps chapter artwork static and offers chapter navigation.
 
 The route shell lazy-loads the film, forest or atmosphere modules. GET /api/market supplies a bounded sample of launch pools, current token-side reserves, opportunistic weekly measurements and completed hourly candles for one WSOL/USDC pool. Concurrent callers share one request. Complete results cache for 15 minutes and partial results for one minute. No missing market observations are synthesized.
 

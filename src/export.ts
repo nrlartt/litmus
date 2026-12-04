@@ -19,7 +19,7 @@ export async function output(
   signal?.throwIfAborted()
   const c = document.createElement('canvas')
   ;[c.width, c.height] = dimensions[ratio]
-  const ctx = c.getContext('2d', { alpha: false })!
+  const ctx = c.getContext('2d', { alpha: false, willReadFrequently: true })!
   const draw = (scene:number,t:number,reduced=false) => {
     film.draw(ctx,c.width,c.height,scene,t,reduced)
     if(sampleLabel){
@@ -32,7 +32,7 @@ export async function output(
   }
 
   function still() {
-    draw(film.sceneCount - 1, 1, true)
+    draw(film.sceneCount - 1, 0.98, false)
     return new Promise<Blob>((resolve, reject) =>
       c.toBlob(b => (b ? resolve(b) : reject(new Error('export'))), 'image/png'),
     )
@@ -40,8 +40,8 @@ export async function output(
 
   if (!video || !('MediaRecorder' in window) || !c.captureStream) return still()
   const mime = [
-    ...(withSound ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2'] : []),
-    'video/mp4;codecs=avc1.42E01E',
+    ...(withSound ? ['video/mp4;codecs=avc1.640028,mp4a.40.2'] : []),
+    'video/mp4;codecs=avc1.640028',
     'video/mp4',
     'video/webm;codecs=vp9',
     'video/webm;codecs=vp8',
@@ -55,10 +55,16 @@ export async function output(
   const mix = score?.recordingMix()
   try {
     draw(0, 0)
-    stream = c.captureStream(30)
+    stream = c.captureStream(0)
+    const videoTrack = stream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack
+    // Explicit frames keep offscreen capture independent of document paint scheduling.
+    const captureFrame = () => {
+      ctx.getImageData(0,0,1,1)
+      videoTrack.requestFrame()
+    }
     if (mix) for (const track of mix.stream.getAudioTracks()) stream.addTrack(track)
     score?.unlock()
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 })
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 14000000 })
     const chunks: BlobPart[] = []
     await new Promise<void>((resolve, reject) => {
       let animation = 0
@@ -90,17 +96,23 @@ export async function output(
         resolve()
       }
       rec.start(500)
+      captureFrame()
       signal?.addEventListener('abort',abort,{once:true})
       if (signal?.aborted) { abort(); return }
       const start = performance.now()
+      let lastFrame = -Infinity
       const tick = () => {
         const elapsed = Math.min(duration, performance.now() - start)
+        if(elapsed < duration && elapsed-lastFrame < 1000/30){animation=requestAnimationFrame(tick);return}
+        lastFrame=elapsed
         const phase = elapsed / (SCENE_SEC * 1000)
         const scene = Math.min(film.sceneCount - 1, Math.floor(phase))
         draw(scene, Math.min(1, phase - scene))
+        captureFrame()
         score?.update(elapsed / duration, true)
         onProgress(Math.floor(elapsed / duration * 100))
-        if (elapsed >= duration) rec.stop()
+        // Let the canvas track deliver the final card before stopping the encoder.
+        if (elapsed >= duration) window.setTimeout(() => { if(rec.state==='recording')rec.stop() },150)
         else animation = requestAnimationFrame(tick)
       }
       tick()

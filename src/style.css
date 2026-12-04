@@ -239,9 +239,48 @@ label:not(.privacy){display:block;font-size:12px;letter-spacing:.08em;text-trans
 
 #theater-chapters{
   display:grid;
-  grid-template-columns:repeat(10,minmax(0,1fr));
-  gap:5px;
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  gap:4px;
   margin-bottom:5px;
+}
+#theater-overview{
+  position:fixed;
+  inset:0;
+  z-index:125;
+  background:rgba(12,13,17,.96);
+  overflow:auto;
+  padding:44px max(40px,4vw);
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));
+  gap:22px;
+  align-content:start;
+}
+#theater-overview[hidden]{display:none!important}
+.ov-card{
+  background:transparent;
+  border:0;
+  padding:0;
+  text-align:left;
+  display:grid;
+  gap:8px;
+  cursor:pointer;
+}
+.ov-card canvas{
+  width:100%;
+  aspect-ratio:16/9;
+  background:#181a22;
+  border-radius:4px;
+  outline:2px solid transparent;
+  outline-offset:3px;
+  transition:outline-color .15s ease,transform .15s ease;
+}
+.ov-card:hover canvas,.ov-card:focus-visible canvas,.ov-card[aria-current="true"] canvas{
+  outline-color:#2b5cff;
+  transform:translateY(-2px);
+}
+.ov-card span{
+  color:#a4abb8;
+  font:500 13px "Segoe UI",system-ui,sans-serif;
 }
 .t-seg{
   position:relative;

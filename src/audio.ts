@@ -1,33 +1,40 @@
 /**
- * 10-Act procedural stereo Web Audio cinema score for Wallet Portrait.
- * Synchronizes synthwave PoH pulses, trading-floor candle chimes, God-Candle arpeggios,
- * nostalgic echo bells, abyssal tolls, ECG heartbeats, and stereo fork duels.
+ * 12-Act procedural stereo Web Audio cinema score for Wallet Portrait.
+ * Synchronizes mechanical slide-typing clicks, kinetic brass stabs, orbital sub-lifts,
+ * underwater chain-snap booms, 30-step domino thuds, solar drones, desktop Undo chimes,
+ * paper-curtain whooshes, and the final 1-degree resolving chord.
  */
 
 type AudioCtx = AudioContext
 
 const CHORD_TABLE: number[][] = [
-  // 0. Breakout: Sterile -> Dsus2 open cosmos (D2, A2, E3, A3, F#4)
-  [73.42, 110.0, 164.81, 220.0, 369.99],
-  // 1. Genesis Highway: Em7 driving synthwave (E2, B2, D3, G3, B3)
-  [82.41, 123.47, 146.83, 196.0, 246.94],
-  // 2. Candlestick City: Gmaj7 trading metropolis (G2, D3, F#3, B3, D4)
-  [98.0, 146.83, 185.0, 246.94, 293.66],
-  // 3. Liquidity Galaxy: Fmaj9 cosmic orrery (F2, C3, G3, A3, E4)
-  [87.31, 130.81, 196.0, 220.0, 329.63],
-  // 4. The God Candle: G6/9 soaring ascent (G2, D3, A3, B3, E4)
-  [98.0, 146.83, 220.0, 246.94, 329.63],
-  // 5. After You Sold: Bm9 bittersweet echo (B1, F#2, D3, A3, C#4)
-  [61.74, 92.5, 146.83, 220.0, 277.18],
-  // 6. Rugpull Abyss: C# minor dark plunge (C#2, G#2, E3, G3, B3)
+  // 0. Office Rewrite -> Kinetic Explosion (Dsus2 -> D5 power)
+  [73.42, 110.0, 146.83, 220.0, 293.66],
+  // 1. Orbital Candlestick Tower: Soaring Lydian lift (G2, D3, A3, B3, F#4)
+  [98.0, 146.83, 220.0, 246.94, 369.99],
+  // 2. Candlestick Metropolis: Driving Em9 synthwave (E2, B2, F#3, G3, D4)
+  [82.41, 123.47, 185.0, 196.0, 293.66],
+  // 3. The Anchor (Underwater -> Chain Snap): Deep C#m7 -> E major release
   [69.3, 103.83, 164.81, 196.0, 246.94],
-  // 7. Trading Pulse: Am9 rhythmic ECG (A1, E2, B2, C4, G4)
-  [55.0, 82.41, 123.47, 261.63, 392.0],
-  // 8. The Fork: Em9 stereo duel (E2, B2, F#3, D4, G4)
-  [82.41, 123.47, 185.0, 293.66, 392.0],
-  // 9. Solana Totem: Grand resolving Dmaj9 (D2, A2, E3, F#3, C#4)
-  [73.42, 110.0, 164.81, 185.0, 277.18],
+  // 4. Thirty Steps (Daylight City Monolith): Warm Golden Fmaj9 (F2, C3, G3, A3, E4)
+  [87.31, 130.81, 196.0, 220.0, 329.63],
+  // 5. A Country of Signatures: Shimmering C6/9 (C2, G2, D3, E3, A3)
+  [65.41, 98.0, 146.83, 164.81, 220.0],
+  // 6. Warping Calendar: Tactile Am11 pulse (A2, E3, G3, C4, D4)
+  [110.0, 164.81, 196.0, 261.63, 293.66],
+  // 7. Recursive Loop: Kinetic Bm7 clockwork (B1, F#2, D3, A3, C#4)
+  [61.74, 92.5, 146.83, 220.0, 277.18],
+  // 8. Select All (Solana Star & Dyson Swarm): Colossal Dmaj7#11 (D2, A2, F#3, G#3, C#4)
+  [73.42, 110.0, 185.0, 207.65, 277.18],
+  // 9. One Degree & No Undo: Suspended space tension Asus4 (A1, E2, A2, D3, E4)
+  [55.0, 82.41, 110.0, 146.83, 329.63],
+  // 10. Two Realities Oasis Wipe: Radiant Gmaj9 pastoral triumph (G2, D3, F#3, A3, B3)
+  [98.0, 146.83, 185.0, 220.0, 246.94],
+  // 11. You Are Here & Final 1° Slide: Warm resolving Dadd9 (D2, A2, E3, F#3, D4)
+  [73.42, 110.0, 164.81, 185.0, 293.66],
 ]
+
+import {SCENE_COUNT as ACT_COUNT,DURATION_SEC as TOTAL_SEC} from './timeline'
 
 function createPinkNoiseBuffer(ctx: AudioCtx, seconds = 3): AudioBuffer {
   const length = Math.floor(ctx.sampleRate * seconds)
@@ -70,611 +77,451 @@ export class CinemaAudio {
 
   private muted: boolean
   private disposed = false
-  private breakoutFired = false
-  private apexFired = false
-  private lastTickBucket = -1
-  private lastDropBucket = -1
+
+  private stabStep = -1
+  private chainSnapped = false
+  private marqueeSnapped = false
+  private undoChimed = false
+  private wipeWhooshed = false
+  private tiltChimed = false
+  private lastTransAct = -1
+  private lastTypeTick = -1
   private lastPulseBucket = -1
-  private lastArpStep = -1
+  private lastDominoStep = -1
 
   constructor(reducedMotion = false) {
     this.muted = reducedMotion
-  }
-
-  private ensureContext(): AudioCtx | null {
-    if (this.disposed || typeof window === 'undefined') return null
-    if (this.ctx) return this.ctx
-    const Ctor =
-      window.AudioContext ??
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!Ctor) return null
-    try {
-      const ctx = new Ctor()
-      const master = ctx.createGain()
-      master.gain.value = 0.0001
-
-      const compressor = ctx.createDynamicsCompressor()
-      compressor.threshold.value = -14
-      compressor.knee.value = 18
-      compressor.ratio.value = 5
-      compressor.attack.value = 0.01
-      compressor.release.value = 0.22
-
-      const filter = ctx.createBiquadFilter()
-      filter.type = 'lowpass'
-      filter.frequency.value = 950
-      filter.Q.value = 1.2
-
-      const delayL = ctx.createDelay(1.0)
-      delayL.delayTime.value = 0.31
-      const delayR = ctx.createDelay(1.0)
-      delayR.delayTime.value = 0.43
-      const fbL = ctx.createGain()
-      fbL.gain.value = 0.3
-      const fbR = ctx.createGain()
-      fbR.gain.value = 0.28
-      const wetTone = ctx.createBiquadFilter()
-      wetTone.type = 'lowpass'
-      wetTone.frequency.value = 2100
-      const wetGain = ctx.createGain()
-      wetGain.gain.value = 0.26
-
-      const panL = ctx.createStereoPanner()
-      panL.pan.value = -0.6
-      const panR = ctx.createStereoPanner()
-      panR.pan.value = 0.6
-
-      const dryGain = ctx.createGain()
-      dryGain.gain.value = 0.88
-
-      dryGain.connect(filter)
-      dryGain.connect(delayL)
-      dryGain.connect(delayR)
-      delayL.connect(fbL)
-      fbL.connect(delayR)
-      delayR.connect(fbR)
-      fbR.connect(delayL)
-      delayL.connect(panL)
-      delayR.connect(panR)
-      panL.connect(wetTone)
-      panR.connect(wetTone)
-      wetTone.connect(wetGain)
-      wetGain.connect(filter)
-
-      filter.connect(compressor)
-      compressor.connect(master)
-      master.connect(ctx.destination)
-
-      const types: OscillatorType[] = ['sawtooth', 'triangle', 'sawtooth', 'triangle', 'sine']
-      for (let i = 0; i < 5; i++) {
-        const oscL = ctx.createOscillator()
-        const oscR = ctx.createOscillator()
-        const pL = ctx.createStereoPanner()
-        const pR = ctx.createStereoPanner()
-        const vg = ctx.createGain()
-        const width = i === 0 ? 0.22 : 0.45 + i * 0.08
-        pL.pan.value = -width
-        pR.pan.value = width
-        oscL.type = types[i]
-        oscR.type = types[i] === 'sawtooth' ? 'triangle' : types[i]
-        oscL.frequency.value = CHORD_TABLE[0][i]
-        oscR.frequency.value = CHORD_TABLE[0][i]
-        oscL.detune.value = -6.5 + i * 1.1
-        oscR.detune.value = 6.5 - i * 1.1
-        vg.gain.value = 0.0
-        oscL.connect(pL)
-        oscR.connect(pR)
-        pL.connect(vg)
-        pR.connect(vg)
-        vg.connect(dryGain)
-        oscL.start()
-        oscR.start()
-        this.leftOscs.push(oscL)
-        this.rightOscs.push(oscR)
-        this.voiceGains.push(vg)
-      }
-
-      const subOsc = ctx.createOscillator()
-      subOsc.type = 'sine'
-      subOsc.frequency.value = 55
-      const subGain = ctx.createGain()
-      subGain.gain.value = 0.0
-      subOsc.connect(subGain)
-      subGain.connect(dryGain)
-      subOsc.start()
-
-      const arpOsc = ctx.createOscillator()
-      arpOsc.type = 'triangle'
-      arpOsc.frequency.value = 220
-      const arpPan = ctx.createStereoPanner()
-      arpPan.pan.value = 0
-      const arpGain = ctx.createGain()
-      arpGain.gain.value = 0.0
-      arpOsc.connect(arpPan)
-      arpPan.connect(arpGain)
-      arpGain.connect(dryGain)
-      arpOsc.start()
-
-      const noiseBuf = createPinkNoiseBuffer(ctx, 3)
-      const windSrc = ctx.createBufferSource()
-      windSrc.buffer = noiseBuf
-      windSrc.loop = true
-      const windFilter = ctx.createBiquadFilter()
-      windFilter.type = 'bandpass'
-      windFilter.frequency.value = 420
-      windFilter.Q.value = 1.4
-      const windGain = ctx.createGain()
-      windGain.gain.value = 0.0
-      windSrc.connect(windFilter)
-      windFilter.connect(windGain)
-      windGain.connect(dryGain)
-      windSrc.start()
-
-      this.ctx = ctx
-      this.masterGain = master
-      this.dryGain = dryGain
-      this.filter = filter
-      this.subOsc = subOsc
-      this.subGain = subGain
-      this.arpOsc = arpOsc
-      this.arpGain = arpGain
-      this.arpPan = arpPan
-      this.noiseBuffer = noiseBuf
-      this.windSource = windSrc
-      this.windFilter = windFilter
-      this.windGain = windGain
-      return ctx
-    } catch {
-      return null
-    }
-  }
-
-  public unlock(): void {
-    const ctx = this.ensureContext()
-    if (!ctx) return
-    if (ctx.state === 'suspended') {
-      void ctx.resume().catch(() => {})
-    }
-  }
-
-  /** Tap the existing film mix for a local video export. */
-  public recordingMix() {
-    const ctx = this.ensureContext()
-    const master = this.masterGain
-    if (!ctx || !master) return null
-    const dest = ctx.createMediaStreamDestination()
-    master.connect(dest)
-    return {stream: dest.stream, release: () => master.disconnect(dest)}
   }
 
   public isMuted(): boolean {
     return this.muted
   }
 
-  public setMuted(muted: boolean): void {
-    this.muted = muted
-    if (!muted) this.unlock()
-    if (this.ctx && this.masterGain) {
-      const now = this.ctx.currentTime
-      this.masterGain.gain.setTargetAtTime(muted ? 0.0001 : 0.44, now, 0.08)
+  public setMuted(mute: boolean): void {
+    this.muted = mute
+    if (!this.ctx || !this.masterGain) return
+    const now = this.ctx.currentTime
+    this.masterGain.gain.cancelScheduledValues(now)
+    this.masterGain.gain.setTargetAtTime(mute ? 0 : 0.34, now, 0.08)
+  }
+
+  public unlock(): void {
+    if (this.disposed) return
+    if (!this.ctx) this.buildGraph()
+    if (this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {})
     }
+  }
+
+  public recordingMix(): { stream: MediaStream; release: () => void } | null {
+    if (this.disposed) return null
+    if (!this.ctx) this.buildGraph()
+    if (!this.ctx || !this.masterGain || !this.ctx.createMediaStreamDestination) return null
+    const dest = this.ctx.createMediaStreamDestination()
+    this.masterGain.connect(dest)
+    return {
+      stream: dest.stream,
+      release: () => {
+        try {
+          this.masterGain?.disconnect(dest)
+        } catch {
+          // ignore
+        }
+      },
+    }
+  }
+
+  private buildGraph(): void {
+    const Ctor =
+      window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!Ctor) return
+    try {
+      const ctx = new Ctor()
+      this.ctx = ctx
+
+      const master = ctx.createGain()
+      master.gain.value = 0
+      master.connect(ctx.destination)
+      this.masterGain = master
+
+      const dry = ctx.createGain()
+      dry.gain.value = 0.85
+      dry.connect(master)
+      this.dryGain = dry
+
+      const delayL = ctx.createDelay(1.0)
+      const delayR = ctx.createDelay(1.0)
+      delayL.delayTime.value = 0.28
+      delayR.delayTime.value = 0.42
+      const fbL = ctx.createGain()
+      const fbR = ctx.createGain()
+      fbL.gain.value = 0.3
+      fbR.gain.value = 0.28
+      const damp = ctx.createBiquadFilter()
+      damp.type = 'lowpass'
+      damp.frequency.value = 2100
+
+      const wetPanL = ctx.createStereoPanner()
+      const wetPanR = ctx.createStereoPanner()
+      wetPanL.pan.value = -0.65
+      wetPanR.pan.value = 0.65
+      const wetGain = ctx.createGain()
+      wetGain.gain.value = 0.32
+
+      delayL.connect(damp)
+      damp.connect(fbL)
+      fbL.connect(delayR)
+      delayR.connect(fbR)
+      fbR.connect(delayL)
+      delayL.connect(wetPanL)
+      delayR.connect(wetPanR)
+      wetPanL.connect(wetGain)
+      wetPanR.connect(wetGain)
+      wetGain.connect(master)
+
+      const filter = ctx.createBiquadFilter()
+      filter.type = 'lowpass'
+      filter.frequency.value = 950
+      filter.Q.value = 0.7
+      filter.connect(dry)
+      filter.connect(delayL)
+      this.filter = filter
+
+      const baseChord = CHORD_TABLE[0]
+      const spreads = [-0.55, 0.55, -0.35, 0.35, 0.0]
+      baseChord.forEach((freq, idx) => {
+        const vGain = ctx.createGain()
+        vGain.gain.value = idx === 0 ? 0.18 : 0.085
+        vGain.connect(filter)
+        this.voiceGains.push(vGain)
+
+        const panL = ctx.createStereoPanner()
+        const panR = ctx.createStereoPanner()
+        panL.pan.value = spreads[idx] - 0.15
+        panR.pan.value = spreads[idx] + 0.15
+        panL.connect(vGain)
+        panR.connect(vGain)
+
+        const oscL = ctx.createOscillator()
+        const oscR = ctx.createOscillator()
+        oscL.type = idx < 2 ? 'sawtooth' : 'triangle'
+        oscR.type = idx % 2 === 0 ? 'triangle' : 'sine'
+        oscL.frequency.value = freq
+        oscR.frequency.value = freq
+        oscL.detune.value = -5 - idx
+        oscR.detune.value = 5 + idx
+        oscL.connect(panL)
+        oscR.connect(panR)
+        oscL.start()
+        oscR.start()
+        this.leftOscs.push(oscL)
+        this.rightOscs.push(oscR)
+      })
+
+      const sub = ctx.createOscillator()
+      const subG = ctx.createGain()
+      sub.type = 'sine'
+      sub.frequency.value = baseChord[0] * 0.5
+      subG.gain.value = 0.24
+      sub.connect(subG)
+      subG.connect(dry)
+      sub.start()
+      this.subOsc = sub
+      this.subGain = subG
+
+      const arp = ctx.createOscillator()
+      const arpG = ctx.createGain()
+      const arpP = ctx.createStereoPanner()
+      arp.type = 'triangle'
+      arp.frequency.value = 440
+      arpG.gain.value = 0
+      arp.connect(arpG)
+      arpG.connect(arpP)
+      arpP.connect(filter)
+      arp.start()
+      this.arpOsc = arp
+      this.arpGain = arpG
+      this.arpPan = arpP
+
+      this.noiseBuffer = createPinkNoiseBuffer(ctx, 3)
+      const wind = ctx.createBufferSource()
+      wind.buffer = this.noiseBuffer
+      wind.loop = true
+      const wFilter = ctx.createBiquadFilter()
+      wFilter.type = 'bandpass'
+      wFilter.frequency.value = 420
+      wFilter.Q.value = 1.2
+      const wGain = ctx.createGain()
+      wGain.gain.value = 0
+      wind.connect(wFilter)
+      wFilter.connect(wGain)
+      wGain.connect(dry)
+      wind.start()
+      this.windSource = wind
+      this.windFilter = wFilter
+      this.windGain = wGain
+    } catch {
+      this.ctx = null
+    }
+  }
+
+  public resetTriggers(progress = 0): void {
+    const actFloat = progress * ACT_COUNT
+    this.stabStep = progress > 0.08 ? 4 : -1
+    this.chainSnapped = actFloat > 3.68
+    this.marqueeSnapped = actFloat > 8.36
+    this.undoChimed = actFloat > 9.46
+    this.wipeWhooshed = actFloat > 10.16
+    this.tiltChimed = actFloat > 11.82
+    this.lastTransAct = Math.floor(actFloat) - 1
+    this.lastTypeTick = -1
+    this.lastPulseBucket = -1
+    this.lastDominoStep = -1
+  }
+
+  public update(progress: number, playing: boolean): void {
+    if (this.disposed || !this.ctx || !this.masterGain || !this.filter) return
+    const now = this.ctx.currentTime
+
+    if (!playing || this.muted) {
+      this.masterGain.gain.setTargetAtTime(0, now, 0.08)
+      return
+    }
+
+    const p = Math.max(0, Math.min(0.9999, progress))
+    const actFloat = p * ACT_COUNT
+    const act = Math.min(ACT_COUNT - 1, Math.floor(actFloat))
+    const t = actFloat - act
+    const sec = p * TOTAL_SEC
+
+    // Quiet room during pure PowerPoint typing acts (Act 0 before 0.60, Act 11 after 0.50)
+    const quietSlide = (act === 0 && t < 0.60) || (act === 11 && t > 0.88)
+    this.masterGain.gain.setTargetAtTime(quietSlide ? 0.14 : 0.34, now, 0.12)
+
+    const chordA = CHORD_TABLE[act]
+    const chordB = CHORD_TABLE[Math.min(ACT_COUNT - 1, act + 1)]
+    const blend = t > 0.78 ? (t - 0.78) / 0.22 : 0
+
+    for (let i = 0; i < this.leftOscs.length; i++) {
+      const targetFreq = chordA[i] + (chordB[i] - chordA[i]) * blend
+      this.leftOscs[i].frequency.setTargetAtTime(targetFreq, now, 0.14)
+      this.rightOscs[i].frequency.setTargetAtTime(targetFreq, now, 0.14)
+      this.voiceGains[i].gain.setTargetAtTime(quietSlide ? 0.015 : i === 0 ? 0.16 : 0.08, now, 0.14)
+    }
+
+    if (this.subOsc && this.subGain) {
+      const subTarget = (chordA[0] + (chordB[0] - chordA[0]) * blend) * 0.5
+      this.subOsc.frequency.setTargetAtTime(subTarget, now, 0.16)
+      this.subGain.gain.setTargetAtTime(quietSlide ? 0.02 : act === 1 || act === 8 ? 0.32 : 0.22, now, 0.15)
+    }
+
+    // Dynamic filter brightness by biome
+    let cutoff = 1200
+    if (quietSlide) cutoff = 380
+    else if (act === 1) cutoff = 900 + t * 2400 // Orbital ascent opens filter wide
+    else if (act === 3) cutoff = t < 0.68 ? 520 : 1850 // Underwater muffled -> bright chain-snap release!
+    else if (act === 4 || act === 10) cutoff = 2600 // Sunlit daylight & oasis brilliance
+    else if (act === 8) cutoff = 2200 // Blazing solar corona
+    this.filter.frequency.setTargetAtTime(cutoff, now, 0.14)
+
+    // Atmospheric wind / ocean surf / solar roar
+    if (this.windGain && this.windFilter) {
+      let wVol = 0.02
+      let wFreq = 450
+      if (act === 1) { wVol = 0.08; wFreq = 880 }
+      else if (act === 3) { wVol = 0.11; wFreq = t < 0.68 ? 260 : 620 }
+      else if (act === 8) { wVol = 0.09; wFreq = 320 }
+      else if (act === 10) { wVol = 0.06; wFreq = 720 }
+      else if (quietSlide) { wVol = 0.0 }
+      this.windGain.gain.setTargetAtTime(wVol, now, 0.16)
+      this.windFilter.frequency.setTargetAtTime(wFreq, now, 0.16)
+    }
+
+    // Act 0 & Act 11: Crisp mechanical keyboard typing clicks during self-editing slide text!
+    // A restrained note joins chapters without a mechanical impact.
+    if (act < ACT_COUNT - 1 && t >= .89 && this.lastTransAct !== act) {
+      this.lastTransAct=act;this.pingArp(chordB[2]*2,0,.035)
+    }
+
+    // Act 2 & Act 5 & Act 7: Stereo melodic pulses
+    if (act === 2 || act === 5 || act === 7) {
+      const rate = act === 5 ? 8 : 5
+      const bucket = Math.floor(sec * rate)
+      if (bucket !== this.lastPulseBucket) {
+        this.lastPulseBucket = bucket
+        const note = chordA[bucket % chordA.length] * (bucket % 3 === 0 ? 4 : 2)
+        this.pingArp(note, ((bucket % 5) - 2) * 0.35, 0.06)
+      }
+    }
+
+    // Act 3 (t >= 0.68): Metallic Chain-Snap + Sub Release!
+    if (act === 3 && t >= 0.68 && !this.chainSnapped) {
+      this.chainSnapped = true
+      this.fireChainSnap()
+    }
+
+    // Act 4: Accelerating 30-step domino thuds culminating in colossal monolith boom!
+    if (act === 4 && t >= 0.08 && t <= 0.78) {
+      const dStep = Math.floor(((t - 0.08) / 0.70) * 18)
+      if (dStep !== this.lastDominoStep) {
+        this.lastDominoStep = dStep
+        const lowFreq = 260 * Math.pow(0.92, dStep)
+        this.fireDominoThud(lowFreq, 0.025 + (dStep / 18) * 0.055)
+      }
+    }
+
+    // Act 10 (t >= 0.16): Split-screen curtain whoosh into sunlit oasis!
+    if (act === 10 && t >= 0.16 && !this.wipeWhooshed) {
+      this.wipeWhooshed = true
+      this.fireCurtainWhoosh()
+    }
+
+    // Act 11 (t >= 0.86): Subtle 1-degree slide tilt harmonic bell!
+    if (act === 11 && t >= 0.86 && !this.tiltChimed) {
+      this.tiltChimed = true
+      this.pingArp(587.33, 0.15, 0.11)
+    }
+  }
+
+  private pingArp(freq: number, pan: number, gainPeak: number): void {
+    if (!this.ctx || !this.arpOsc || !this.arpGain || !this.arpPan) return
+    const now = this.ctx.currentTime
+    this.arpPan.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now)
+    this.arpOsc.frequency.setValueAtTime(freq, now)
+    this.arpGain.gain.cancelScheduledValues(now)
+    this.arpGain.gain.setValueAtTime(0.001, now)
+    this.arpGain.gain.linearRampToValueAtTime(gainPeak, now + 0.015)
+    this.arpGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.24)
+  }
+
+  private fireKeyClick(freq: number): void {
+    if (!this.ctx || !this.dryGain) return
+    const now = this.ctx.currentTime
+    const osc = this.ctx.createOscillator()
+    const g = this.ctx.createGain()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(freq, now)
+    osc.frequency.exponentialRampToValueAtTime(180, now + 0.028)
+    g.gain.setValueAtTime(0.065, now)
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.032)
+    osc.connect(g)
+    g.connect(this.dryGain)
+    osc.start(now)
+    osc.stop(now + 0.036)
+  }
+
+  private fireKineticStab(freq: number): void {
+    if (!this.ctx || !this.dryGain) return
+    const now = this.ctx.currentTime
+    const osc = this.ctx.createOscillator()
+    const g = this.ctx.createGain()
+    osc.type = 'sawtooth'
+    osc.frequency.setValueAtTime(freq, now)
+    g.gain.setValueAtTime(0.001, now)
+    g.gain.linearRampToValueAtTime(0.20, now + 0.012)
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.32)
+    osc.connect(g)
+    g.connect(this.dryGain)
+    osc.start(now)
+    osc.stop(now + 0.35)
+  }
+
+  private fireChainSnap(): void {
+    if (!this.ctx || !this.dryGain) return
+    const now = this.ctx.currentTime
+    // Metallic clang + deep sub release
+    ;[1420, 2180, 65].forEach((f, idx) => {
+      if (!this.ctx || !this.dryGain) return
+      const osc = this.ctx.createOscillator()
+      const g = this.ctx.createGain()
+      osc.type = idx === 2 ? 'sine' : 'square'
+      osc.frequency.setValueAtTime(f, now)
+      if (idx === 2) osc.frequency.exponentialRampToValueAtTime(32, now + 0.8)
+      g.gain.setValueAtTime(idx === 2 ? 0.28 : 0.08, now)
+      g.gain.exponentialRampToValueAtTime(0.001, now + (idx === 2 ? 0.85 : 0.22))
+      osc.connect(g)
+      g.connect(this.dryGain)
+      osc.start(now)
+      osc.stop(now + 0.9)
+    })
+  }
+
+  private fireDominoThud(freq: number, vol: number): void {
+    if (!this.ctx || !this.dryGain) return
+    const now = this.ctx.currentTime
+    const osc = this.ctx.createOscillator()
+    const g = this.ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(freq, now)
+    osc.frequency.exponentialRampToValueAtTime(Math.max(28, freq * 0.42), now + 0.18)
+    g.gain.setValueAtTime(vol, now)
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.20)
+    osc.connect(g)
+    g.connect(this.dryGain)
+    osc.start(now)
+    osc.stop(now + 0.22)
+  }
+
+  private fireUndoDisabledChime(): void {
+    if (!this.ctx || !this.dryGain) return
+    const now = this.ctx.currentTime
+    ;[330, 247].forEach((f, i) => {
+      if (!this.ctx || !this.dryGain) return
+      const osc = this.ctx.createOscillator()
+      const g = this.ctx.createGain()
+      const t0 = now + i * 0.085
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(f, t0)
+      g.gain.setValueAtTime(0.11, t0)
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16)
+      osc.connect(g)
+      g.connect(this.dryGain)
+      osc.start(t0)
+      osc.stop(t0 + 0.18)
+    })
+  }
+
+  private fireCurtainWhoosh(): void {
+    if (!this.ctx || !this.dryGain || !this.noiseBuffer) return
+    const now = this.ctx.currentTime
+    const src = this.ctx.createBufferSource()
+    src.buffer = this.noiseBuffer
+    const bp = this.ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.setValueAtTime(320, now)
+    bp.frequency.exponentialRampToValueAtTime(1600, now + 0.55)
+    bp.Q.value = 1.4
+    const g = this.ctx.createGain()
+    g.gain.setValueAtTime(0.001, now)
+    g.gain.linearRampToValueAtTime(0.16, now + 0.22)
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.7)
+    src.connect(bp)
+    bp.connect(g)
+    g.connect(this.dryGain)
+    src.start(now)
+    src.stop(now + 0.75)
+  }
+
+  public triggerStep(): void {
+    if (!this.ctx || this.muted || !this.dryGain) return
+    this.fireKeyClick(620)
   }
 
   public pause(): void {
     if (!this.ctx || !this.masterGain) return
-    const now = this.ctx.currentTime
-    this.masterGain.gain.setTargetAtTime(0.0001, now, 0.08)
-    if (this.arpGain) this.arpGain.gain.setTargetAtTime(0.0001, now, 0.05)
-    if (this.windGain) this.windGain.gain.setTargetAtTime(0.0001, now, 0.08)
-  }
-
-  public resetTriggers(globalProgress: number): void {
-    const ch = Math.min(9, Math.max(0, Math.floor(globalProgress * 10)))
-    const t = globalProgress * 10 - ch
-    this.breakoutFired = ch > 0 || t >= 0.3
-    this.apexFired = ch > 4 || (ch === 4 && t >= 0.78)
-    this.lastTickBucket = -1
-    this.lastDropBucket = -1
-    this.lastPulseBucket = -1
-    this.lastArpStep = -1
-  }
-
-  public update(globalProgress: number, playing: boolean): void {
-    if (this.disposed) return
-    if (!playing || this.muted) {
-      this.pause()
-      return
-    }
-    const ctx = this.ensureContext()
-    if (
-      !ctx ||
-      !this.masterGain ||
-      !this.filter ||
-      !this.subOsc ||
-      !this.subGain ||
-      !this.arpOsc ||
-      !this.arpGain ||
-      !this.arpPan ||
-      !this.windFilter ||
-      !this.windGain
-    ) {
-      return
-    }
-    if (ctx.state === 'suspended') {
-      void ctx.resume().catch(() => {})
-    }
-
-    const now = ctx.currentTime
-    const p = Math.min(0.9999, Math.max(0, globalProgress))
-    const sceneFloat = p * 10
-    const scene = Math.min(9, Math.floor(sceneFloat))
-    const t = sceneFloat - scene
-
-    this.masterGain.gain.setTargetAtTime(0.44, now, 0.1)
-
-    // Scene 0: Corporate clockwork ticks -> Breakout BRAAAM
-    if (scene === 0) {
-      if (t < 0.22) {
-        this.breakoutFired = false
-        const tickBucket = Math.floor(t * 36)
-        if (tickBucket !== this.lastTickBucket) {
-          this.lastTickBucket = tickBucket
-          this.triggerCorporateTick(tickBucket % 4 === 0)
-        }
-      } else if (!this.breakoutFired && t >= 0.24 && t < 0.42) {
-        this.breakoutFired = true
-        this.triggerBreakoutBraaam()
-      }
-    } else {
-      this.breakoutFired = true
-    }
-
-    // Scene 4: God Candle apex shimmer bloom
-    if (scene === 4) {
-      if (t < 0.5) {
-        this.apexFired = false
-      } else if (!this.apexFired && t >= 0.72 && t < 0.88) {
-        this.apexFired = true
-        this.triggerApexShimmer()
-      }
-    }
-
-    // Morph harmonic pad chords across all 10 acts
-    const chordA = CHORD_TABLE[scene]
-    const chordB = CHORD_TABLE[Math.min(9, scene + 1)]
-    const blend = t > 0.78 ? (t - 0.78) / 0.22 : 0
-
-    for (let i = 0; i < this.leftOscs.length; i++) {
-      const freq = chordA[i] * (1 - blend) + chordB[i] * blend
-      this.leftOscs[i].frequency.setTargetAtTime(freq, now, 0.16)
-      this.rightOscs[i].frequency.setTargetAtTime(freq, now, 0.16)
-
-      let gain = i === 0 ? 0.085 : i < 3 ? 0.055 : 0.036
-      if (scene === 0 && t < 0.24) {
-        gain = i === 1 ? 0.022 : 0.002
-      } else if (scene === 6) {
-        gain = i < 2 ? 0.095 : 0.026
-      } else if (scene === 9) {
-        gain = i === 0 ? 0.11 : 0.068
-      }
-      this.voiceGains[i].gain.setTargetAtTime(gain, now, 0.14)
-    }
-
-    // Filter envelope across 10 scenes
-    let targetCutoff = 1550
-    if (scene === 0) targetCutoff = t < 0.24 ? 260 : 620 + t * 2800
-    else if (scene === 1) targetCutoff = 1800 + Math.sin(t * Math.PI) * 1200
-    else if (scene === 2) targetCutoff = 1600 + Math.sin(t * Math.PI * 2) * 700
-    else if (scene === 3) targetCutoff = 1450 + Math.sin(t * Math.PI) * 900
-    else if (scene === 4) targetCutoff = 1250 + t * 3200
-    else if (scene === 5) targetCutoff = 1100 + Math.sin(t * Math.PI) * 550
-    else if (scene === 6) targetCutoff = 420 + Math.sin(t * Math.PI) * 280
-    else if (scene === 7) targetCutoff = 1300 + Math.sin(t * Math.PI * 4) * 500
-    else if (scene === 8) targetCutoff = 1350 + t * 1600
-    else targetCutoff = 2000 + Math.sin(t * Math.PI * 0.5) * 900
-    this.filter.frequency.setTargetAtTime(targetCutoff, now, 0.14)
-
-    // Sub bass
-    this.subOsc.frequency.setTargetAtTime(chordA[0] * 0.5, now, 0.18)
-    const subLevel = scene === 0 && t < 0.24 ? 0.02 : scene === 6 ? 0.24 : 0.17
-    this.subGain.gain.setTargetAtTime(subLevel, now, 0.15)
-
-    // Atmospheric pink-noise wind bed (rises in PoH warp & God Candle cloud breakthrough)
-    const windLevel =
-      scene === 1
-        ? 0.045
-        : scene === 4
-          ? 0.035 + 0.065 * Math.sin(t * Math.PI)
-          : 0.012
-    this.windFilter.frequency.setTargetAtTime(scene === 4 ? 380 + t * 900 : 420, now, 0.18)
-    this.windGain.gain.setTargetAtTime(windLevel, now, 0.18)
-
-    // Scene-specific rhythmic / melodic motifs
-    if (scene === 1) {
-      // Scene 1: Driving 16th-note PoH synthwave pulse
-      const step = Math.floor(t * 24)
-      if (step !== this.lastArpStep) {
-        this.lastArpStep = step
-        const note = chordA[step % 3] * (step % 4 === 0 ? 1 : 2)
-        this.arpPan.pan.setTargetAtTime(step % 2 === 0 ? -0.35 : 0.35, now, 0.02)
-        this.arpOsc.frequency.setTargetAtTime(note, now, 0.02)
-        this.arpGain.gain.setValueAtTime(0.001, now)
-        this.arpGain.gain.linearRampToValueAtTime(0.055, now + 0.015)
-        this.arpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18)
-      }
-    } else if (scene === 2) {
-      // Scene 2: Candlestick City alternating emerald chime / crimson sub-thud
-      const step = Math.floor(t * 14)
-      if (step !== this.lastArpStep) {
-        this.lastArpStep = step
-        const isGreen = step % 3 !== 2
-        if (isGreen) {
-          this.triggerSoftPluck(chordA[(step % 3) + 2] * 2, 0.06, 0.28, (step % 2 === 0 ? -1 : 1) * 0.45)
-        } else {
-          this.triggerHollowToll(115)
-        }
-      }
-      this.arpGain.gain.setTargetAtTime(0.0001, now, 0.08)
-    } else if (scene === 3) {
-      // Scene 3: Liquidity Galaxy orbital plucks
-      const pulseBucket = Math.floor(t * 10)
-      if (pulseBucket !== this.lastPulseBucket) {
-        this.lastPulseBucket = pulseBucket
-        this.triggerSoftPluck(chordA[(pulseBucket % 4) + 1] * 2, 0.055, 0.34, pulseBucket % 2 === 0 ? -0.55 : 0.55)
-      }
-      this.arpGain.gain.setTargetAtTime(0.0001, now, 0.08)
-    } else if (scene === 4) {
-      // Scene 4: God Candle accelerating ascending stereo ping-pong arpeggiator
-      const step = Math.floor(t * 16)
-      if (step !== this.lastArpStep) {
-        this.lastArpStep = step
-        const arpNote = chordA[step % chordA.length] * (1 + Math.floor(step / 5) * 0.5)
-        this.arpPan.pan.setTargetAtTime(step % 2 === 0 ? -0.52 : 0.52, now, 0.02)
-        this.arpOsc.frequency.setTargetAtTime(arpNote, now, 0.025)
-        this.arpGain.gain.setValueAtTime(0.001, now)
-        this.arpGain.gain.linearRampToValueAtTime(0.075, now + 0.02)
-        this.arpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28)
-      }
-    } else if (scene === 5) {
-      // Scene 5: After You Sold poignant high-register glass echo bells
-      const pulseBucket = Math.floor(t * 7)
-      if (pulseBucket !== this.lastPulseBucket) {
-        this.lastPulseBucket = pulseBucket
-        this.triggerSoftPluck(chordA[(pulseBucket % 3) + 2] * 2.5, 0.065, 0.65, (pulseBucket % 2 === 0 ? -1 : 1) * 0.62)
-      }
-      this.arpGain.gain.setTargetAtTime(0.0001, now, 0.08)
-    } else if (scene === 6) {
-      // Scene 6: Rugpull Abyss resonant tolls
-      const dropBucket = Math.floor(t * 6)
-      if (dropBucket !== this.lastDropBucket) {
-        this.lastDropBucket = dropBucket
-        this.triggerHollowToll(160 - dropBucket * 14)
-      }
-      this.arpGain.gain.setTargetAtTime(0.0001, now, 0.08)
-    } else if (scene === 7) {
-      // Scene 7: Trading Pulse rhythmic ECG heartbeat + synth blip
-      const beat = Math.floor(t * 12)
-      if (beat !== this.lastPulseBucket) {
-        this.lastPulseBucket = beat
-        if (beat % 2 === 0) this.triggerHollowToll(78)
-        else this.triggerSoftPluck(chordA[3] * 2, 0.05, 0.14, 0)
-      }
-      this.arpGain.gain.setTargetAtTime(0.0001, now, 0.08)
-    } else if (scene === 8) {
-      // Scene 8: The Fork interlocking L/R dual trajectories
-      const step = Math.floor(t * 14)
-      if (step !== this.lastArpStep) {
-        this.lastArpStep = step
-        const isLeft = step % 2 === 0
-        const note = isLeft ? chordA[2] * 2 : chordA[4] * 1.5
-        this.arpPan.pan.setTargetAtTime(isLeft ? -0.68 : 0.68, now, 0.02)
-        this.arpOsc.frequency.setTargetAtTime(note, now, 0.025)
-        this.arpGain.gain.setValueAtTime(0.001, now)
-        this.arpGain.gain.linearRampToValueAtTime(0.055, now + 0.02)
-        this.arpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25)
-      }
-    } else {
-      this.arpGain.gain.setTargetAtTime(0.0001, now, 0.08)
-    }
-  }
-
-  public triggerStep(): void {
-    if (this.muted || this.disposed) return
-    this.unlock()
-    const ctx = this.ctx
-    const dry = this.dryGain
-    if (!ctx || !dry || ctx.state !== 'running') return
-    const now = ctx.currentTime
-    const osc = ctx.createOscillator()
-    const g = ctx.createGain()
-    osc.type = 'sine'
-    osc.frequency.setValueAtTime(580, now)
-    osc.frequency.exponentialRampToValueAtTime(1020, now + 0.07)
-    g.gain.setValueAtTime(0.0001, now)
-    g.gain.linearRampToValueAtTime(0.09, now + 0.01)
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16)
-    osc.connect(g)
-    g.connect(dry)
-    osc.start(now)
-    osc.stop(now + 0.18)
-  }
-
-  private triggerCorporateTick(accent: boolean): void {
-    const ctx = this.ctx
-    const dry = this.dryGain
-    if (!ctx || !dry) return
-    const now = ctx.currentTime
-    const osc = ctx.createOscillator()
-    const g = ctx.createGain()
-    osc.type = 'triangle'
-    osc.frequency.setValueAtTime(accent ? 1240 : 920, now)
-    osc.frequency.exponentialRampToValueAtTime(320, now + 0.028)
-    g.gain.setValueAtTime(0.0001, now)
-    g.gain.linearRampToValueAtTime(accent ? 0.065 : 0.035, now + 0.004)
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.045)
-    osc.connect(g)
-    g.connect(dry)
-    osc.start(now)
-    osc.stop(now + 0.055)
-  }
-
-  private triggerBreakoutBraaam(): void {
-    const ctx = this.ctx
-    const dry = this.dryGain
-    if (!ctx || !dry) return
-    const now = ctx.currentTime
-
-    const sub = ctx.createOscillator()
-    const subG = ctx.createGain()
-    sub.type = 'sine'
-    sub.frequency.setValueAtTime(110, now)
-    sub.frequency.exponentialRampToValueAtTime(26, now + 1.15)
-    subG.gain.setValueAtTime(0.001, now)
-    subG.gain.linearRampToValueAtTime(0.55, now + 0.025)
-    subG.gain.exponentialRampToValueAtTime(0.0001, now + 1.5)
-    sub.connect(subG)
-    subG.connect(dry)
-    sub.start(now)
-    sub.stop(now + 1.55)
-
-    ;[-7, 0, 7].forEach(detune => {
-      const brass = ctx.createOscillator()
-      const bf = ctx.createBiquadFilter()
-      const bg = ctx.createGain()
-      brass.type = 'sawtooth'
-      brass.frequency.setValueAtTime(55, now)
-      brass.detune.setValueAtTime(detune, now)
-      bf.type = 'lowpass'
-      bf.frequency.setValueAtTime(180, now)
-      bf.frequency.exponentialRampToValueAtTime(1450, now + 0.18)
-      bf.frequency.exponentialRampToValueAtTime(280, now + 1.35)
-      bg.gain.setValueAtTime(0.0001, now)
-      bg.gain.linearRampToValueAtTime(0.11, now + 0.06)
-      bg.gain.exponentialRampToValueAtTime(0.0001, now + 1.4)
-      brass.connect(bf)
-      bf.connect(bg)
-      bg.connect(dry)
-      brass.start(now)
-      brass.stop(now + 1.45)
-    })
-
-    if (this.noiseBuffer) {
-      const nSrc = ctx.createBufferSource()
-      nSrc.buffer = this.noiseBuffer
-      const nf = ctx.createBiquadFilter()
-      nf.type = 'highpass'
-      nf.frequency.setValueAtTime(1600, now)
-      const ng = ctx.createGain()
-      ng.gain.setValueAtTime(0.001, now)
-      ng.gain.linearRampToValueAtTime(0.28, now + 0.015)
-      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.55)
-      nSrc.connect(nf)
-      nf.connect(ng)
-      ng.connect(dry)
-      nSrc.start(now)
-      nSrc.stop(now + 0.6)
-    }
-
-    const chimes = [880, 1174.66, 1479.98, 1760, 2349.32, 2959.96]
-    chimes.forEach((f, idx) => {
-      const osc = ctx.createOscillator()
-      const pan = ctx.createStereoPanner()
-      const g = ctx.createGain()
-      const start = now + idx * 0.036
-      pan.pan.value = (idx % 2 === 0 ? -1 : 1) * (0.3 + idx * 0.1)
-      osc.type = 'sine'
-      osc.frequency.setValueAtTime(f, start)
-      g.gain.setValueAtTime(0.0001, start)
-      g.gain.linearRampToValueAtTime(0.085 / (1 + idx * 0.2), start + 0.01)
-      g.gain.exponentialRampToValueAtTime(0.0001, start + 0.9)
-      osc.connect(pan)
-      pan.connect(g)
-      g.connect(dry)
-      osc.start(start)
-      osc.stop(start + 0.95)
-    })
-  }
-
-  private triggerApexShimmer(): void {
-    const ctx = this.ctx
-    const dry = this.dryGain
-    if (!ctx || !dry) return
-    const now = ctx.currentTime
-    ;[587.33, 880, 1174.66, 1760].forEach((f, idx) => {
-      const osc = ctx.createOscillator()
-      const pan = ctx.createStereoPanner()
-      const g = ctx.createGain()
-      const start = now + idx * 0.045
-      pan.pan.value = (idx - 1.5) * 0.4
-      osc.type = 'triangle'
-      osc.frequency.setValueAtTime(f, start)
-      g.gain.setValueAtTime(0.0001, start)
-      g.gain.linearRampToValueAtTime(0.07, start + 0.04)
-      g.gain.exponentialRampToValueAtTime(0.0001, start + 1.35)
-      osc.connect(pan)
-      pan.connect(g)
-      g.connect(dry)
-      osc.start(start)
-      osc.stop(start + 1.4)
-    })
-  }
-
-  private triggerSoftPluck(freq: number, peak: number, dur: number, panPos = 0): void {
-    const ctx = this.ctx
-    const dry = this.dryGain
-    if (!ctx || !dry) return
-    const now = ctx.currentTime
-    const osc = ctx.createOscillator()
-    const pan = ctx.createStereoPanner()
-    const g = ctx.createGain()
-    pan.pan.value = panPos
-    osc.type = 'sine'
-    osc.frequency.setValueAtTime(freq, now)
-    g.gain.setValueAtTime(0.0001, now)
-    g.gain.linearRampToValueAtTime(peak, now + 0.015)
-    g.gain.exponentialRampToValueAtTime(0.0001, now + dur)
-    osc.connect(pan)
-    pan.connect(g)
-    g.connect(dry)
-    osc.start(now)
-    osc.stop(now + dur + 0.04)
-  }
-
-  private triggerHollowToll(freq: number): void {
-    const ctx = this.ctx
-    const dry = this.dryGain
-    if (!ctx || !dry) return
-    const now = ctx.currentTime
-    const osc = ctx.createOscillator()
-    const g = ctx.createGain()
-    osc.type = 'sine'
-    osc.frequency.setValueAtTime(freq * 1.45, now)
-    osc.frequency.exponentialRampToValueAtTime(Math.max(42, freq * 0.62), now + 0.55)
-    g.gain.setValueAtTime(0.0001, now)
-    g.gain.linearRampToValueAtTime(0.11, now + 0.02)
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.72)
-    osc.connect(g)
-    g.connect(dry)
-    osc.start(now)
-    osc.stop(now + 0.76)
+    this.masterGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08)
   }
 
   public dispose(): void {
     if (this.disposed) return
     this.disposed = true
-    try {
-      for (const osc of this.leftOscs) osc.stop()
-      for (const osc of this.rightOscs) osc.stop()
-      this.subOsc?.stop()
-      this.arpOsc?.stop()
-      this.windSource?.stop()
-      void this.ctx?.close()
-    } catch {
-      // Ignore cleanup errors on closed context
-    }
-    this.leftOscs = []
-    this.rightOscs = []
-    this.voiceGains = []
+    ;[...this.leftOscs, ...this.rightOscs].forEach(o => {
+      try { o.stop() } catch { /* ignore */ }
+    })
+    try { this.subOsc?.stop() } catch { /* ignore */ }
+    try { this.arpOsc?.stop() } catch { /* ignore */ }
+    try { this.windSource?.stop() } catch { /* ignore */ }
+    void this.ctx?.close().catch(() => {})
     this.ctx = null
   }
 }

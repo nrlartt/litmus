@@ -60,8 +60,8 @@
         <div class="transport">
           <button id="prev" aria-label="Previous chapter">│◂</button>
           <button id="play" aria-label="Play">▶</button>
-          <input id="seek" type="range" min="0" max="2399" value="0" aria-label="Film position">
-          <span id="time">00:00 / 01:40</span>
+          <input id="seek" type="range" min="0" max="2879" value="0" aria-label="Film position">
+          <span id="time">00:00 / 02:00</span>
           <button id="skip" aria-label="Next chapter">▸│</button>
           <button id="mute" aria-label="Mute or unmute sound" aria-pressed="false">🔊</button>
           <button id="fullscreen" aria-label="Open cinema theater">⛶</button>
@@ -133,12 +133,13 @@
       <button id="finale-studio" class="textbutton"></button>
     </div>
 
+    <div id="theater-overview" hidden role="dialog" aria-label="Film chapters"></div>
     <div id="theater-hud">
       <div id="theater-chapters" role="group" aria-label="Chapters"></div>
       <div class="theater-controls">
         <button id="theater-prev" aria-label="Previous chapter">│◂</button>
         <button id="theater-play" aria-label="Play or pause">Ⅱ</button>
-        <span id="theater-time">00:00 / 01:40</span>
+        <span id="theater-time">00:00 / 02:00</span>
         <button id="theater-skip" aria-label="Next chapter">▸│</button>
         <button id="theater-speed" aria-label="Playback speed">1× </button>
         <span id="theater-shortcuts"></span>
