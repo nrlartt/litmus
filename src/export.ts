@@ -32,7 +32,7 @@ export async function output(
   }
 
   function still() {
-    draw(film.sceneCount - 1, 0.98, false)
+    draw(film.sceneCount - 2, 0.38, false)
     return new Promise<Blob>((resolve, reject) =>
       c.toBlob(b => (b ? resolve(b) : reject(new Error('export'))), 'image/png'),
     )

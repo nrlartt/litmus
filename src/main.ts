@@ -115,7 +115,7 @@ function resetHudTimer() {
       if (theaterOpen && playing && !dragState.active) {
         theater.classList.add('hud-hidden')
       }
-    }, 2500)
+    }, 1400)
   }
 }
 
@@ -207,10 +207,10 @@ function drawPoster(now = performance.now()) {
     c.width = w
     c.height = h
   }
-  const idleT = reduced.matches ? 0.25 : 0.22 + 0.16 * Math.sin(now * 0.00055)
+  const idleT = reduced.matches ? 0.30 : 0.28 + 0.14 * Math.sin(now * 0.00055)
   smoothParallax.x += (targetParallax.x - smoothParallax.x) * 0.08
   smoothParallax.y += (targetParallax.y - smoothParallax.y) * 0.08
-  film.draw(c.getContext('2d')!, w, h, SCENE_COUNT - 1, idleT, false, smoothParallax)
+  film.draw(c.getContext('2d')!, w, h, SCENE_COUNT - 2, idleT, false, smoothParallax)
 }
 
 function startCoverLoop() {

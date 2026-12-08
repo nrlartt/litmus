@@ -1,8 +1,8 @@
 /**
- * 12-Act procedural stereo Web Audio cinema score for Wallet Portrait.
+ * 13-Act procedural stereo Web Audio cinema score for Wallet Portrait.
  * Synchronizes mechanical slide-typing clicks, kinetic brass stabs, orbital sub-lifts,
- * underwater chain-snap booms, 30-step domino thuds, solar drones, desktop Undo chimes,
- * paper-curtain whooshes, and the final 1-degree resolving chord.
+ * underwater chain-snap booms, 30-step domino thuds, cosmic arches, solar drones,
+ * desktop Undo chimes, paper-curtain rips, and the final 1-degree resolving chord.
  */
 
 type AudioCtx = AudioContext
@@ -10,27 +10,29 @@ type AudioCtx = AudioContext
 const CHORD_TABLE: number[][] = [
   // 0. Office Rewrite -> Kinetic Explosion (Dsus2 -> D5 power)
   [73.42, 110.0, 146.83, 220.0, 293.66],
-  // 1. Orbital Candlestick Tower: Soaring Lydian lift (G2, D3, A3, B3, F#4)
+  // 1. Orbital Paper Chart: Soaring Lydian lift (G2, D3, A3, B3, F#4)
   [98.0, 146.83, 220.0, 246.94, 369.99],
-  // 2. Candlestick Metropolis: Driving Em9 synthwave (E2, B2, F#3, G3, D4)
-  [82.41, 123.47, 185.0, 196.0, 293.66],
-  // 3. The Anchor (Underwater -> Chain Snap): Deep C#m7 -> E major release
+  // 2. The Anchor (Underwater -> Chain Snap): Deep C#m7 -> release
   [69.3, 103.83, 164.81, 196.0, 246.94],
-  // 4. Thirty Steps (Daylight City Monolith): Warm Golden Fmaj9 (F2, C3, G3, A3, E4)
-  [87.31, 130.81, 196.0, 220.0, 329.63],
-  // 5. A Country of Signatures: Shimmering C6/9 (C2, G2, D3, E3, A3)
-  [65.41, 98.0, 146.83, 164.81, 220.0],
-  // 6. Warping Calendar: Tactile Am11 pulse (A2, E3, G3, C4, D4)
-  [110.0, 164.81, 196.0, 261.63, 293.66],
-  // 7. Recursive Loop: Kinetic Bm7 clockwork (B1, F#2, D3, A3, C#4)
+  // 3. The Loop & Candlestick Skyline: Kinetic Bm7 clockwork (B1, F#2, D3, A3, C#4)
   [61.74, 92.5, 146.83, 220.0, 277.18],
+  // 4. A Country of Them (Validator Megacity): Shimmering C6/9 (C2, G2, D3, E3, A3)
+  [65.41, 98.0, 146.83, 164.81, 220.0],
+  // 5. Thirty Steps (Daylight City Monolith): Warm Golden Fmaj9 (F2, C3, G3, A3, E4)
+  [87.31, 130.81, 196.0, 220.0, 329.63],
+  // 6. Time Warp (Warping Calendar): Tactile Am11 pulse (A2, E3, G3, C4, D4)
+  [110.0, 164.81, 196.0, 261.63, 293.66],
+  // 7. How Far You See (Nested Cosmic Stone Arches): Warm mysterious Em9 (E2, B2, F#3, G3, D4)
+  [82.41, 123.47, 185.0, 196.0, 293.66],
   // 8. Select All (Solana Star & Dyson Swarm): Colossal Dmaj7#11 (D2, A2, F#3, G#3, C#4)
   [73.42, 110.0, 185.0, 207.65, 277.18],
   // 9. One Degree & No Undo: Suspended space tension Asus4 (A1, E2, A2, D3, E4)
   [55.0, 82.41, 110.0, 146.83, 329.63],
-  // 10. Two Realities Oasis Wipe: Radiant Gmaj9 pastoral triumph (G2, D3, F#3, A3, B3)
+  // 10. Two Realities Split Wipe: Radiant Gmaj9 pastoral triumph (G2, D3, F#3, A3, B3)
   [98.0, 146.83, 185.0, 220.0, 246.94],
-  // 11. You Are Here & Final 1° Slide: Warm resolving Dadd9 (D2, A2, E3, F#3, D4)
+  // 11. You Are Here (Exponential Pile & Monument): Ethereal Emaj9 (E2, B2, G#3, B3, F#4)
+  [82.41, 123.47, 207.65, 246.94, 369.99],
+  // 12. Any Questions? (Final 1° Tilted Slide): Warm resolving Dadd9 (D2, A2, E3, F#3, D4)
   [73.42, 110.0, 164.81, 185.0, 293.66],
 ]
 
@@ -268,11 +270,11 @@ export class CinemaAudio {
   public resetTriggers(progress = 0): void {
     const actFloat = progress * ACT_COUNT
     this.stabStep = progress > 0.08 ? 4 : -1
-    this.chainSnapped = actFloat > 3.68
-    this.marqueeSnapped = actFloat > 8.36
+    this.chainSnapped = actFloat > 2.56
+    this.marqueeSnapped = actFloat > 8.34
     this.undoChimed = actFloat > 9.46
     this.wipeWhooshed = actFloat > 10.16
-    this.tiltChimed = actFloat > 11.82
+    this.tiltChimed = actFloat > 12.84
     this.lastTransAct = Math.floor(actFloat) - 1
     this.lastTypeTick = -1
     this.lastPulseBucket = -1
@@ -294,8 +296,8 @@ export class CinemaAudio {
     const t = actFloat - act
     const sec = p * TOTAL_SEC
 
-    // Quiet room during pure PowerPoint typing acts (Act 0 before 0.60, Act 11 after 0.50)
-    const quietSlide = (act === 0 && t < 0.60) || (act === 11 && t > 0.88)
+    // Quiet room during pure PowerPoint typing acts (Scene 0 before 0.54, Scene 12)
+    const quietSlide = (act === 0 && t < 0.54) || (act === 12 && t < 0.84)
     this.masterGain.gain.setTargetAtTime(quietSlide ? 0.14 : 0.34, now, 0.12)
 
     const chordA = CHORD_TABLE[act]
@@ -318,10 +320,10 @@ export class CinemaAudio {
     // Dynamic filter brightness by biome
     let cutoff = 1200
     if (quietSlide) cutoff = 380
-    else if (act === 1) cutoff = 900 + t * 2400 // Orbital ascent opens filter wide
-    else if (act === 3) cutoff = t < 0.68 ? 520 : 1850 // Underwater muffled -> bright chain-snap release!
-    else if (act === 4 || act === 10) cutoff = 2600 // Sunlit daylight & oasis brilliance
-    else if (act === 8) cutoff = 2200 // Blazing solar corona
+    else if (act === 1) cutoff = 900 + t * 2400
+    else if (act === 2) cutoff = t < 0.56 ? 520 : 1850
+    else if (act === 5 || act === 10) cutoff = 2600
+    else if (act === 8) cutoff = 2200
     this.filter.frequency.setTargetAtTime(cutoff, now, 0.14)
 
     // Atmospheric wind / ocean surf / solar roar
@@ -329,7 +331,7 @@ export class CinemaAudio {
       let wVol = 0.02
       let wFreq = 450
       if (act === 1) { wVol = 0.08; wFreq = 880 }
-      else if (act === 3) { wVol = 0.11; wFreq = t < 0.68 ? 260 : 620 }
+      else if (act === 2) { wVol = 0.11; wFreq = t < 0.56 ? 260 : 620 }
       else if (act === 8) { wVol = 0.09; wFreq = 320 }
       else if (act === 10) { wVol = 0.06; wFreq = 720 }
       else if (quietSlide) { wVol = 0.0 }
@@ -337,15 +339,43 @@ export class CinemaAudio {
       this.windFilter.frequency.setTargetAtTime(wFreq, now, 0.16)
     }
 
-    // Act 0 & Act 11: Crisp mechanical keyboard typing clicks during self-editing slide text!
-    // A restrained note joins chapters without a mechanical impact.
-    if (act < ACT_COUNT - 1 && t >= .89 && this.lastTransAct !== act) {
-      this.lastTransAct=act;this.pingArp(chordB[2]*2,0,.035)
+    // Scene 0 & Scene 12: Crisp mechanical keyboard typing clicks during self-editing slide text!
+    if ((act === 0 && t >= 0.18 && t < 0.50) || (act === 12 && t >= 0.20 && t < 0.78)) {
+      const tickBucket = Math.floor(sec * 13)
+      if (tickBucket !== this.lastTypeTick) {
+        this.lastTypeTick = tickBucket
+        this.fireKeyClick(850 + (tickBucket % 5) * 110)
+      }
     }
 
-    // Act 2 & Act 5 & Act 7: Stereo melodic pulses
-    if (act === 2 || act === 5 || act === 7) {
-      const rate = act === 5 ? 8 : 5
+    // Scene 0 (0.54 .. 0.74): 4 rapid kinetic typography brass/bass stabs!
+    if (act === 0 && t >= 0.54) {
+      const sIdx = t < 0.60 ? 0 : t < 0.66 ? 1 : t < 0.72 ? 2 : 3
+      if (sIdx > this.stabStep) {
+        this.stabStep = sIdx
+        this.fireKineticStab(110 * Math.pow(1.25, sIdx))
+      }
+    }
+
+    // Physical Transition SFX at t >= 0.85
+    if (act < ACT_COUNT - 1 && t >= 0.85 && this.lastTransAct !== act) {
+      this.lastTransAct = act
+      if (act === 4) {
+        for (let k = 0; k < 6; k++) {
+          window.setTimeout(() => this.fireKeyClick(720 + k * 90), k * 75)
+        }
+      } else if (act === 5) {
+        this.fireDominoThud(68, 0.24)
+      } else if (act === 9) {
+        this.fireCurtainWhoosh()
+      } else {
+        this.pingArp(chordB[2] * 2, 0, 0.06)
+      }
+    }
+
+    // Scene 3 ('loop') & Scene 4 ('swarm') & Scene 7 ('lamp'): Stereo melodic pulses
+    if (act === 3 || act === 4 || act === 7) {
+      const rate = act === 4 ? 8 : 5
       const bucket = Math.floor(sec * rate)
       if (bucket !== this.lastPulseBucket) {
         this.lastPulseBucket = bucket
@@ -354,30 +384,42 @@ export class CinemaAudio {
       }
     }
 
-    // Act 3 (t >= 0.68): Metallic Chain-Snap + Sub Release!
-    if (act === 3 && t >= 0.68 && !this.chainSnapped) {
+    // Scene 2 (t >= 0.56): Metallic Chain-Snap + Sub Release!
+    if (act === 2 && t >= 0.56 && !this.chainSnapped) {
       this.chainSnapped = true
       this.fireChainSnap()
     }
 
-    // Act 4: Accelerating 30-step domino thuds culminating in colossal monolith boom!
-    if (act === 4 && t >= 0.08 && t <= 0.78) {
+    // Scene 5 ('dominoes'): Accelerating 30-step domino thuds culminating in colossal monolith boom!
+    if (act === 5 && t >= 0.08 && t <= 0.78) {
       const dStep = Math.floor(((t - 0.08) / 0.70) * 18)
       if (dStep !== this.lastDominoStep) {
         this.lastDominoStep = dStep
         const lowFreq = 260 * Math.pow(0.92, dStep)
-        this.fireDominoThud(lowFreq, 0.025 + (dStep / 18) * 0.055)
+        this.fireDominoThud(lowFreq, 0.03 + (dStep / 18) * 0.09)
       }
     }
 
-    // Act 10 (t >= 0.16): Split-screen curtain whoosh into sunlit oasis!
+    // Scene 8 (t >= 0.34): PowerPoint 'Select All' marquee snap!
+    if (act === 8 && t >= 0.34 && !this.marqueeSnapped) {
+      this.marqueeSnapped = true
+      this.fireKeyClick(1320)
+    }
+
+    // Scene 9 (t >= 0.46): Classic desktop disabled 'Undo' two-tone chime!
+    if (act === 9 && t >= 0.46 && !this.undoChimed) {
+      this.undoChimed = true
+      this.fireUndoDisabledChime()
+    }
+
+    // Scene 10 (t >= 0.16): Split-screen curtain whoosh into sunlit oasis!
     if (act === 10 && t >= 0.16 && !this.wipeWhooshed) {
       this.wipeWhooshed = true
       this.fireCurtainWhoosh()
     }
 
-    // Act 11 (t >= 0.86): Subtle 1-degree slide tilt harmonic bell!
-    if (act === 11 && t >= 0.86 && !this.tiltChimed) {
+    // Scene 12 (t >= 0.84): Subtle 1-degree slide tilt harmonic bell!
+    if (act === 12 && t >= 0.84 && !this.tiltChimed) {
       this.tiltChimed = true
       this.pingArp(587.33, 0.15, 0.11)
     }

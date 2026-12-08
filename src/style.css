@@ -234,12 +234,13 @@ label:not(.privacy){display:block;font-size:12px;letter-spacing:.08em;text-trans
   padding:6px 12px;
   transition:opacity .35s ease,transform .35s ease;
 }
-#theater.hud-hidden #theater-top{opacity:0;transform:translateY(-8px);pointer-events:none}
-#theater.hud-hidden #theater-hud{opacity:0;transform:translate(-50%,10px);pointer-events:none}
+#theater.hud-hidden #theater-top{opacity:0!important;transform:translateY(-8px);pointer-events:none}
+#theater.hud-hidden #theater-hud{opacity:0!important;transform:translate(-50%,10px);pointer-events:none}
+#theater.hud-hidden #theater-screen{cursor:none}
 
 #theater-chapters{
   display:grid;
-  grid-template-columns:repeat(12,minmax(0,1fr));
+  grid-template-columns:repeat(13,minmax(0,1fr));
   gap:4px;
   margin-bottom:5px;
 }

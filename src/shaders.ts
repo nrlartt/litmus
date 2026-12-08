@@ -132,26 +132,33 @@ export function createOrbitalEarthBackdropMaterial(): THREE.ShaderMaterial {
 
         // Deep sapphire ocean + subtle landmass warmth
         float land = smoothstep(0.54, 0.62, fbm2(sphereUv * 1.4 + vec2(3.1, 7.4)));
-        vec3 ocean = mix(vec3(0.025, 0.085, 0.20), vec3(0.06, 0.20, 0.40), ndotl);
+        vec3 ocean = mix(vec3(0.015, 0.065, 0.18), vec3(0.05, 0.19, 0.42), ndotl);
         vec3 surface = mix(ocean, vec3(0.14, 0.16, 0.14) * (0.4 + 0.6 * ndotl), land * 0.45);
 
-        // Sunlit volumetric cumulus cloud deck with shadow offset
+        // Sunlit volumetric cumulus cloud deck with 5-octave puff contrast & shadow offset
         vec2 cloudUv = sphereUv * 3.8;
         float cShadow = fbm2(cloudUv - vec2(0.045, 0.035));
-        surface *= 1.0 - smoothstep(0.42, 0.72, cShadow) * 0.48;
+        surface *= 1.0 - smoothstep(0.40, 0.72, cShadow) * 0.52;
 
         float cMain = fbm2(cloudUv);
-        float cDetail = fbm2(cloudUv * 2.7 + vec2(uTime * 0.012, 0.0));
-        float density = smoothstep(0.38, 0.74, cMain * 0.72 + cDetail * 0.34);
+        float cDetail = fbm2(cloudUv * 2.9 + vec2(uTime * 0.012, 0.0));
+        float density = smoothstep(0.36, 0.72, cMain * 0.70 + cDetail * 0.36);
 
-        // Directional cloud self-lighting (warm sunlit tops, cool slate undersides)
+        // Directional cloud self-lighting (warm sunlit cream tops, deep slate-cobalt undersides)
         float cLight = fbm2(cloudUv + vec2(0.025, 0.022));
-        float slope = clamp((cMain - cLight) * 4.5 + 0.55, 0.0, 1.0);
-        vec3 cloudDark = vec3(0.24, 0.33, 0.46);
-        vec3 cloudWarm = vec3(1.00, 0.94, 0.84);
-        vec3 cloudCol = mix(cloudDark, cloudWarm, smoothstep(0.2, 0.85, slope) * (0.35 + 0.65 * ndotl));
+        float slope = clamp((cMain - cLight) * 4.8 + 0.54, 0.0, 1.0);
+        vec3 cloudDark = vec3(0.18, 0.30, 0.48);
+        vec3 cloudWarm = vec3(1.00, 0.95, 0.86);
+        // Soft diagonal shadow cast across the cloud deck by the rising paper monolith
+        vec2 shVec = p - vec2(-0.18, -0.34);
+        float shProj = dot(shVec, normalize(vec2(-0.82, 0.56)));
+        float shPerp = dot(shVec, normalize(vec2(0.56, 0.82)));
+        float castBand = exp(-shProj * shProj * 320.0) * smoothstep(-0.35, 0.15, shPerp) * (1.0 - smoothstep(0.15, 0.85, shPerp));
 
-        vec3 planet = mix(surface, cloudCol, density * 0.94);
+        vec3 cloudCol = mix(cloudDark, cloudWarm, smoothstep(0.2, 0.85, slope) * (0.35 + 0.65 * ndotl));
+        cloudCol *= 1.0 - castBand * 0.42;
+
+        vec3 planet = mix(surface * (1.0 - castBand * 0.25), cloudCol, density * 0.95);
         // Atmospheric aerial scatter toward curved horizon
         planet = mix(planet, vec3(0.32, 0.62, 0.95), fresnel * 0.78);
         planet *= 0.25 + 0.85 * smoothstep(-0.15, 0.55, dot(N, sunDir));
@@ -374,19 +381,19 @@ export function createOrigamiPaperMaterial(): THREE.ShaderMaterial {
         float gridY = smoothstep(0.025, 0.0, abs(fract(vLocal.y * 3.2) - 0.5) - 0.47);
         float chartBars = step(0.35, fract(vLocal.x * 3.4)) * step(vLocal.y, 0.35 + 0.25 * sin(floor(vLocal.x * 3.4)));
 
-        vec3 paperBase = vec3(0.93, 0.91, 0.87) + fiber;
-        paperBase = mix(paperBase, vec3(0.76, 0.79, 0.83), clamp(gridX + gridY, 0.0, 1.0) * 0.35);
-        paperBase = mix(paperBase, vec3(0.78, 0.81, 0.85), chartBars * 0.22);
+        vec3 paperBase = vec3(0.91, 0.89, 0.85) + fiber * 0.7;
+        paperBase = mix(paperBase, vec3(0.72, 0.76, 0.81), clamp(gridX + gridY, 0.0, 1.0) * 0.34);
+        paperBase = mix(paperBase, vec3(0.74, 0.78, 0.83), chartBars * 0.22);
 
-        // Warm sunset subsurface glow + cool sky ambient + underwater teal tint below waterline (y < 1.30)!
-        vec3 lit = paperBase * (vec3(0.62, 0.67, 0.73) * 0.68 + vec3(1.0, 0.90, 0.72) * diff * 0.72);
-        lit += paperBase * vec3(1.0, 0.86, 0.64) * backLit * 0.38;
+        // Crisp matte paper facet contrast so fold edges read sharply without bloom washout
+        vec3 lit = paperBase * (vec3(0.56, 0.64, 0.70) * 0.82 + vec3(1.0, 0.94, 0.82) * diff * 0.38);
+        lit += paperBase * vec3(0.95, 0.86, 0.68) * backLit * 0.18;
 
-        // Natural waterline submergence shading on the lower keel!
-        float submerge = smoothstep(1.36, 1.16, vWorldPos.y);
-        lit = mix(lit, lit * vec3(0.32, 0.78, 0.74), submerge * 0.78);
+        // Natural waterline submergence shading on the lower keel
+        float submerge = smoothstep(0.76, 0.54, vWorldPos.y);
+        lit = mix(lit, lit * vec3(0.26, 0.74, 0.70), submerge * 0.82);
 
-        gl_FragColor = vec4(lit, 1.0);
+        gl_FragColor = vec4(clamp(lit, 0.0, 0.92), 1.0);
       }
     `,
   })
@@ -402,6 +409,7 @@ export function createRidgedMountainMaterial(): THREE.ShaderMaterial {
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldPos;
+      varying vec3 vNormalW;
       varying float vElev;
       ${NOISE_GLSL}
 
@@ -417,7 +425,6 @@ export function createRidgedMountainMaterial(): THREE.ShaderMaterial {
           freq *= 2.08;
           amp *= 0.48;
         }
-        // Taper front foothills smoothly to city ground (z > -46) and dip slightly behind center monolith
         float backProfile = smoothstep(-44.0, -68.0, p.y);
         float valleyNotch = 1.0 - 0.32 * exp(-pow((p.x - 3.0) * 0.055, 2.0));
         return sum * 16.5 * backProfile * valleyNotch;
@@ -426,6 +433,9 @@ export function createRidgedMountainMaterial(): THREE.ShaderMaterial {
       void main() {
         vec4 wp = modelMatrix * vec4(position, 1.0);
         float h = ridgedHeight(wp.xz);
+        float hx = ridgedHeight(wp.xz + vec2(0.8, 0.0));
+        float hz = ridgedHeight(wp.xz + vec2(0.0, 0.8));
+        vNormalW = normalize(vec3(h - hx, 0.8, h - hz));
         wp.y += h;
         vElev = h;
         vWorldPos = wp.xyz;
@@ -434,30 +444,24 @@ export function createRidgedMountainMaterial(): THREE.ShaderMaterial {
     `,
     fragmentShader: /* glsl */ `
       varying vec3 vWorldPos;
+      varying vec3 vNormalW;
       varying float vElev;
       ${NOISE_GLSL}
       void main() {
-        // Screen-space analytical normal from world position derivatives (crisp eroded ridges!)
-        vec3 dx = dFdx(vWorldPos);
-        vec3 dy = dFdy(vWorldPos);
-        vec3 N = normalize(cross(dx, dy));
-        if (N.y < 0.0) N = -N;
-
+        vec3 N = normalize(vNormalW);
         vec3 sunDir = normalize(vec3(-0.62, 0.55, 0.56));
         float ndotl = clamp(dot(N, sunDir), 0.0, 1.0);
 
-        // Subtle architectural contour terrace bands (matching 05-domino-30.jpg!)
-        float contour = smoothstep(0.08, 0.0, abs(fract(vElev * 0.72) - 0.5) - 0.44);
+        float contour = smoothstep(0.09, 0.0, abs(fract(vElev * 0.72) - 0.5) - 0.43);
 
-        vec3 shadowSlope = vec3(0.73, 0.72, 0.70);
-        vec3 sunlitLimestone = vec3(0.95, 0.91, 0.84);
-        vec3 col = mix(shadowSlope, sunlitLimestone, 0.25 + 0.75 * ndotl);
-        col *= 1.0 - contour * 0.07;
+        vec3 shadowSlope = vec3(0.62, 0.68, 0.76);
+        vec3 sunlitLimestone = vec3(0.98, 0.95, 0.89);
+        vec3 col = mix(shadowSlope, sunlitLimestone, 0.24 + 0.76 * ndotl);
+        col *= 1.0 - contour * 0.18;
 
-        // Warm golden-hour aerial perspective haze with distance
         float dist = length(vWorldPos - cameraPosition);
-        vec3 hazeCol = vec3(0.90, 0.85, 0.76);
-        col = mix(col, hazeCol, clamp(1.0 - exp(-max(0.0, dist - 36.0) * 0.015), 0.0, 0.82));
+        vec3 hazeCol = vec3(0.90, 0.86, 0.78);
+        col = mix(col, hazeCol, clamp(1.0 - exp(-max(0.0, dist - 75.0) * 0.008), 0.0, 0.42));
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -577,16 +581,20 @@ export function createDaylightSkyMaterial(): THREE.ShaderMaterial {
     `,
     fragmentShader: /* glsl */ `
       varying vec2 vUv;
+      ${NOISE_GLSL}
       void main() {
         float y = clamp(vUv.y, 0.0, 1.0);
-        vec3 zenith = vec3(0.55, 0.66, 0.77);
-        vec3 midSky = vec3(0.79, 0.81, 0.82);
-        vec3 horizon = vec3(0.92, 0.86, 0.77);
-        vec3 col = mix(horizon, midSky, smoothstep(0.22, 0.65, y));
-        col = mix(col, zenith, smoothstep(0.55, 1.0, y));
+        vec3 zenith = vec3(0.46, 0.62, 0.80);
+        vec3 midSky = vec3(0.76, 0.81, 0.84);
+        vec3 horizon = vec3(0.95, 0.88, 0.78);
+        vec3 col = mix(horizon, midSky, smoothstep(0.18, 0.64, y));
+        col = mix(col, zenith, smoothstep(0.54, 1.0, y));
+        // Subtle sunlit diagonal cirrus wisps in the upper blue sky
+        float cirrus = fbm2(vec2(vUv.x * 3.8 + vUv.y * 1.6, vUv.y * 11.0));
+        col = mix(col, vec3(0.98, 0.95, 0.90), smoothstep(0.52, 0.82, cirrus) * smoothstep(0.50, 0.92, y) * 0.34);
         // Warm afternoon sun wash from left
         float sunGlow = exp(-length(vUv - vec2(0.18, 0.76)) * 2.2);
-        col += vec3(0.16, 0.11, 0.05) * sunGlow;
+        col += vec3(0.18, 0.12, 0.05) * sunGlow;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -630,16 +638,16 @@ export function createSolarStarMaterial(): THREE.ShaderMaterial {
         float g2 = fbm3(p * 2.4 - vec3(uTime * 0.26, uTime * 0.19, -uTime * 0.15));
         float cells = clamp(g1 * 0.62 + g2 * 0.48, 0.0, 1.0);
 
-        vec3 spot = vec3(0.58, 0.14, 0.01);
-        vec3 orange = vec3(0.98, 0.48, 0.04);
-        vec3 gold = vec3(1.0, 0.82, 0.24);
-        vec3 hot = vec3(1.0, 0.98, 0.86);
+        vec3 spot = vec3(0.24, 0.02, 0.002);
+        vec3 orange = vec3(0.94, 0.28, 0.01);
+        vec3 gold = vec3(1.0, 0.66, 0.10);
+        vec3 hot = vec3(1.0, 0.94, 0.74);
 
-        vec3 col = mix(spot, orange, smoothstep(0.18, 0.46, cells));
-        col = mix(col, gold, smoothstep(0.44, 0.72, cells));
-        col = mix(col, hot, smoothstep(0.70, 0.92, cells));
-        col *= 0.62 + 0.55 * limb;
-        gl_FragColor = vec4(col, 1.0);
+        vec3 col = mix(spot, orange, smoothstep(0.16, 0.44, cells));
+        col = mix(col, gold, smoothstep(0.42, 0.72, cells));
+        col = mix(col, hot, smoothstep(0.72, 0.94, cells));
+        col *= 0.42 + 0.60 * limb;
+        gl_FragColor = vec4(col * 0.95, 1.0);
       }
     `,
   })
@@ -676,7 +684,7 @@ export function createCoronaRaysMaterial(): THREE.ShaderMaterial {
         float radial = exp(-r * 3.1) * smoothstep(1.0, 0.15, r);
         float intensity = radial * (0.55 + 0.55 * rays + 0.18 * fineRays);
         vec3 col = mix(vec3(0.95, 0.58, 0.18), vec3(1.0, 0.90, 0.65), exp(-r * 2.4));
-        gl_FragColor = vec4(col * intensity * 0.88, intensity);
+        gl_FragColor = vec4(col * intensity * 1.05, intensity);
       }
     `,
   })
@@ -965,7 +973,7 @@ export function createEnergyBeamMaterial(colorAHex: number, colorBHex: number): 
         vec3 col = mix(uColorA, uColorB, clamp(vUv.x * 0.7 + head * 0.5, 0.0, 1.0));
         col *= (0.85 + 0.35 * pulse + 1.15 * head) * (0.48 + 0.62 * core);
         float alpha = smoothstep(0.0, 0.03, vUv.x) * (0.92 + 0.08 * head);
-        gl_FragColor = vec4(col, alpha);
+        gl_FragColor = vec4(col * 1.15, alpha);
       }
     `,
   })
@@ -1133,25 +1141,29 @@ export function createWetStreetMaterial(): THREE.ShaderMaterial {
       ${NOISE_GLSL}
       void main() {
         vec2 xz = vWorldPos.xz;
-        float grain = fbm2(xz * 2.8);
-        float puddle = smoothstep(0.36, 0.68, fbm2(xz * 0.35 + vec2(2.1, 5.4)));
+        float grain = fbm2(xz * 2.2);
+        float puddle = smoothstep(0.38, 0.72, fbm2(xz * 0.28 + vec2(2.1, 5.4)));
 
-        vec3 asphalt = vec3(0.022, 0.028, 0.044) * (0.75 + 0.5 * grain);
+        vec3 asphalt = vec3(0.012, 0.016, 0.028) * (0.78 + 0.44 * grain);
 
-        // Glowing emerald & crimson skyscraper light streaks stretched vertically in wet puddles!
-        float streakNoise = noise2(vec2(xz.x * 1.4, xz.y * 0.08 - uTime * 0.25));
-        float sideGlow = smoothstep(1.8, 12.0, abs(xz.x)) * exp(-abs(xz.x - sign(xz.x) * 8.0) * 0.18);
-        vec3 emeraldRef = vec3(0.04, 0.82, 0.54);
-        vec3 crimsonRef = vec3(0.95, 0.22, 0.20);
-        float colorPick = smoothstep(0.35, 0.65, noise2(vec2(floor(xz.x * 0.35), floor(xz.y * 0.2))));
-        vec3 neonRef = mix(emeraldRef, crimsonRef, colorPick) * sideGlow * (0.35 + 0.85 * streakNoise);
+        // Sleek domain-warped rain-slicked reflections (emerald / violet / subtle crimson)
+        float warp = fbm2(vec2(xz.x * 0.16, xz.y * 0.035 - uTime * 0.08));
+        float streak = smoothstep(0.32, 0.78, fbm2(vec2(xz.x * 0.34 + warp * 1.4, xz.y * 0.045 - uTime * 0.10)));
+        float sideGlow = smoothstep(2.0, 11.0, abs(xz.x)) * exp(-abs(xz.x - sign(xz.x) * 8.5) * 0.16);
+        vec3 emeraldRef = vec3(0.078, 0.945, 0.584);
+        vec3 violetRef = vec3(0.486, 0.227, 0.929);
+        vec3 crimsonRef = vec3(0.86, 0.22, 0.26);
+        vec3 spectrum = mix(emeraldRef, violetRef, smoothstep(0.30, 0.65, warp));
+        spectrum = mix(spectrum, crimsonRef, smoothstep(0.68, 0.88, fbm2(xz * 0.12 + vec2(4.7, 1.9))) * 0.45);
+        float refStrength = min(0.24, sideGlow * streak * (0.28 + 0.72 * puddle) * 0.30);
+        vec3 neonRef = spectrum * refStrength;
 
         // Subtle center avenue dividing lines
-        float centerLine = smoothstep(0.09, 0.03, abs(abs(xz.x) - 0.35)) * step(0.4, fract(xz.y * 0.25));
-        vec3 col = asphalt + neonRef * (0.28 + 0.72 * puddle) + vec3(0.20, 0.32, 0.45) * centerLine * 0.35;
+        float centerLine = smoothstep(0.08, 0.025, abs(abs(xz.x) - 0.35)) * step(0.42, fract(xz.y * 0.25));
+        vec3 col = asphalt + neonRef + vec3(0.18, 0.28, 0.42) * centerLine * 0.24;
 
         float dist = length(cameraPosition - vWorldPos);
-        col = mix(col, vec3(0.03, 0.05, 0.10), clamp(1.0 - exp(-dist * 0.016), 0.0, 0.90));
+        col = mix(col, vec3(0.020, 0.027, 0.055), clamp(1.0 - exp(-dist * 0.020), 0.0, 0.94));
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -1405,7 +1417,7 @@ export function createWaveformMaterial(colorAHex: number, colorBHex: number): TH
         vec3 col = mix(uColorA, uColorB, clamp(vUv.x + head * 0.6, 0.0, 1.0));
         col *= 0.45 + 0.55 * trail + 1.1 * head;
         float alpha = 0.45 + 0.55 * clamp(trail + head, 0.0, 1.0);
-        gl_FragColor = vec4(col, alpha);
+        gl_FragColor = vec4(col * 1.15, alpha);
       }
     `,
   })
@@ -1482,6 +1494,8 @@ export const FilmicGradeShader = {
  */
 export function createSwimmingFishMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
     side: THREE.DoubleSide,
     uniforms: {
       uTime: { value: 0 },
@@ -1496,7 +1510,6 @@ export function createSwimmingFishMaterial(): THREE.ShaderMaterial {
         #ifdef USE_INSTANCING
           id = instanceMatrix[3][0] * 3.7 + instanceMatrix[3][1] * 5.1;
         #endif
-        // Tail wiggle proportional to distance behind head (+X is nose, -X is tail)
         float tailFactor = clamp((0.15 - p.x) * 3.2, 0.0, 1.0);
         p.z += sin(uTime * 9.5 + id + p.x * 12.0) * tailFactor * tailFactor * 0.09;
 
@@ -1520,11 +1533,12 @@ export function createSwimmingFishMaterial(): THREE.ShaderMaterial {
       void main() {
         vec3 N = normalize(vNormalW);
         vec3 L = normalize(vec3(-0.3, 0.85, 0.45));
-        float glisten = pow(max(0.0001, dot(N, L) * 0.5 + 0.5), 2.4);
-        vec3 darkBack = vec3(0.03, 0.22, 0.23);
-        vec3 silverFlank = vec3(0.42, 0.88, 0.82);
-        vec3 col = mix(darkBack, silverFlank, glisten * 0.75);
-        gl_FragColor = vec4(col, 1.0);
+        float glisten = pow(max(0.0001, dot(N, L) * 0.5 + 0.5), 1.8);
+        vec3 darkBack = vec3(0.14, 0.48, 0.46);
+        vec3 silverFlank = vec3(0.78, 0.98, 0.94);
+        vec3 col = mix(darkBack, silverFlank, glisten);
+        float alpha = 0.52 + 0.30 * glisten;
+        gl_FragColor = vec4(col, alpha);
       }
     `,
   })
@@ -1607,10 +1621,12 @@ export function createLanternFloorMaterial(): THREE.ShaderMaterial {
         float grain = fbm2(xz * 1.8);
         float r = length(xz - vec2(0.0, 6.0));
         float pool = exp(-(r * r) / max(1.0, uRadius * uRadius));
-        float ring = exp(-pow(abs(r - uRadius * 1.15) * 1.2, 2.0)) * 0.45;
 
-        vec3 stone = vec3(0.09, 0.085, 0.10) * (0.7 + 0.6 * grain);
-        vec3 col = stone * (0.15 + vec3(1.6, 1.08, 0.56) * pool * 2.2) + vec3(0.20, 0.85, 0.68) * ring;
+        vec3 basalt = vec3(0.055, 0.052, 0.060) * (0.72 + 0.56 * grain);
+        vec3 fireGlow = mix(vec3(0.60, 0.29, 0.08), vec3(1.0, 0.85, 0.61), pow(pool, 0.65));
+        vec3 col = basalt * (0.14 + fireGlow * pool * 2.1);
+        float dist = length(vWorldPos - cameraPosition);
+        col = mix(col, vec3(0.012, 0.015, 0.028), clamp(1.0 - exp(-max(0.0, dist - 22.0) * 0.022), 0.0, 0.95));
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -1777,6 +1793,501 @@ export function createDystopianBayMaterial(): THREE.ShaderMaterial {
         }
 
         gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  })
+}
+
+/**
+ * ACT 2 (3D Seabed): Caustic sandy seafloor mesh with dual-layer animated light caustics.
+ */
+export function createCausticSeabedMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      ${NOISE_GLSL}
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        float dune = fbm2(wp.xz * 0.28) * 0.55 + sin(wp.z * 0.9 + wp.x * 0.35) * 0.12;
+        wp.y += dune;
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      varying vec3 vWorldPos;
+      ${NOISE_GLSL}
+      void main() {
+        vec2 p = vWorldPos.xz;
+        float grain = fbm2(p * 3.8);
+        vec2 cUv1 = p * 0.58 + vec2(uTime * 0.22, -uTime * 0.16);
+        vec2 cUv2 = p * 0.76 - vec2(uTime * 0.15, uTime * 0.21);
+        float w1 = abs(fbm2(cUv1) - 0.5);
+        float w2 = abs(fbm2(cUv2) - 0.5);
+        float caustic = pow(max(0.0001, 1.0 - clamp((w1 + w2) * 3.0, 0.0, 1.0)), 3.0);
+
+        vec3 base = vec3(0.055, 0.35, 0.31) * (0.72 + 0.34 * grain);
+        vec3 col = base + vec3(0.46, 0.96, 0.84) * caustic * 0.62;
+        float dist = length(vWorldPos - cameraPosition);
+        col = mix(col, vec3(0.025, 0.18, 0.18), clamp(1.0 - exp(-max(0.0, dist - 7.5) * 0.075), 0.0, 0.92));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  })
+}
+
+/**
+ * ACT 2 (3D Underwater Kelp): Gentle ocean-current swaying dark emerald seagrass blades.
+ */
+export function createKelpMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      varying float vTip;
+      void main() {
+        vec3 pos = position;
+        vTip = clamp(pos.y / 0.78, 0.0, 1.0);
+        vec4 world = modelMatrix * instanceMatrix * vec4(pos, 1.0);
+        float sway = sin(uTime * 1.9 + world.x * 0.9 + world.z * 0.7) * 0.16 * vTip * vTip;
+        world.x += sway;
+        world.z += sway * 0.45;
+        gl_Position = projectionMatrix * viewMatrix * world;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying float vTip;
+      void main() {
+        vec3 root = vec3(0.010, 0.075, 0.055);
+        vec3 tip = vec3(0.038, 0.21, 0.13);
+        gl_FragColor = vec4(mix(root, tip, vTip), 1.0);
+      }
+    `,
+  })
+}
+
+/**
+ * ACT 9: Sepia-Charcoal Cosmic Dust & Radial Relativistic Speed-Lines Backdrop (07-no-undo-menu.jpg).
+ */
+export function createRelativisticSpaceMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uAspect: { value: 16 / 9 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.999, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uAspect;
+      varying vec2 vUv;
+      ${NOISE_GLSL}
+      void main() {
+        vec2 p = vec2((vUv.x - 0.12) * uAspect, vUv.y - 0.36);
+        float ang = atan(p.y, p.x);
+        float r = length(p);
+
+        // Deep cosmos void + delicate warm galactic dust veil
+        vec3 base = vec3(0.015, 0.016, 0.020);
+        float cloud = fbm2(p * 2.4 + vec2(0.0, uTime * 0.015));
+        vec3 dust = vec3(0.11, 0.095, 0.08) * smoothstep(0.38, 0.90, cloud) * exp(-r * 0.65);
+
+        // Fine speedlines radiating outward from the 1° origin point
+        float streak = fbm2(vec2(ang * 42.0, r * 3.0 - uTime * 0.25));
+        float lines = pow(smoothstep(0.56, 0.94, streak), 4.0) * smoothstep(0.05, 0.35, r) * 0.28;
+        vec3 streaks = vec3(0.82, 0.72, 0.56) * lines;
+
+        // Crisp 1-degree diverging golden & cobalt alignment beams shooting cleanly across dark space!
+        float beamMain = exp(-abs(p.y - p.x * 0.16) * 210.0) * smoothstep(0.0, 0.08, p.x);
+        float beamDrift = exp(-abs(p.y - p.x * 0.235) * 190.0) * smoothstep(0.0, 0.08, p.x);
+        float glowMain = exp(-abs(p.y - p.x * 0.16) * 28.0) * smoothstep(0.0, 0.08, p.x) * 0.26;
+        float glowDrift = exp(-abs(p.y - p.x * 0.235) * 24.0) * smoothstep(0.0, 0.08, p.x) * 0.22;
+
+        // Warm binary star beacon
+        float b1 = exp(-length((vUv - vec2(0.188, 0.76)) * vec2(uAspect, 1.0)) * 95.0);
+        float b2 = exp(-length((vUv - vec2(0.198, 0.754)) * vec2(uAspect, 1.0)) * 125.0);
+
+        vec3 col = base + dust + streaks
+          + vec3(0.75, 0.88, 1.0) * (beamMain * 1.15 + glowMain)
+          + vec3(1.0, 0.84, 0.54) * (beamDrift * 1.25 + glowDrift)
+          + vec3(1.0, 0.88, 0.65) * (b1 * 0.95 + b2 * 0.65);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  })
+}
+
+/**
+ * ACT 10 (3D Dual-Scissor Living Bay): Parameterized Sunlit Oasis (0) / Industrial Smog (1) Sky & Horizon.
+ */
+export function createBaySkyMaterial(dystopia = false): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uAspect: { value: 16 / 9 },
+      uDystopia: { value: dystopia ? 1.0 : 0.0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.999, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime, uAspect, uDystopia;
+      varying vec2 vUv;
+      ${NOISE_GLSL}
+      void main() {
+        float x = vUv.x;
+        float y = clamp(vUv.y, 0.0, 1.0);
+        vec2 sunPos = vec2(0.48, 0.72);
+        vec2 ds = vec2((x - sunPos.x) * uAspect, y - sunPos.y);
+        float sdist = length(ds);
+
+        // Oasis vivid sky vs polluted slate-amber smog sky
+        vec3 top = mix(vec3(0.08, 0.30, 0.66), vec3(0.14, 0.15, 0.17), uDystopia);
+        vec3 mid = mix(vec3(0.28, 0.60, 0.92), vec3(0.24, 0.25, 0.27), uDystopia);
+        vec3 hor = mix(vec3(0.84, 0.92, 0.98), vec3(0.38, 0.36, 0.34), uDystopia);
+        vec3 col = mix(hor, mid, smoothstep(0.32, 0.72, y));
+        col = mix(col, top, smoothstep(0.66, 1.0, y));
+
+        // Drifting cumulus clouds / heavy industrial smog bands
+        float c1 = fbm2(vec2(x * 3.8 + uTime * 0.012, y * 7.5));
+        float c2 = fbm2(vec2(x * 7.4 - uTime * 0.018, y * 13.0));
+        float cov = smoothstep(0.46, 0.78, c1 * 0.65 + c2 * 0.35);
+        vec3 cloudCol = mix(vec3(0.99, 0.98, 0.96), vec3(0.22, 0.21, 0.20), uDystopia);
+        col = mix(col, cloudCol, cov * (0.48 + 0.32 * uDystopia) * smoothstep(0.36, 0.85, y));
+
+        // Glowing warm solar aura vs dimmed orange smog haze
+        vec3 aura = mix(vec3(1.0, 0.92, 0.76), vec3(0.68, 0.42, 0.20), uDystopia);
+        col += aura * exp(-sdist * mix(5.5, 3.8, uDystopia)) * mix(0.65, 0.22, uDystopia);
+        col = mix(col, vec3(1.0, 0.99, 0.95), smoothstep(0.036, 0.022, sdist) * (1.0 - 0.85 * uDystopia));
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  })
+}
+
+/**
+ * ACT 10 (3D Dual-Scissor Living Bay): Animated 3D Bay Water Surface Plane.
+ */
+export function createBayWaterMaterial(dystopia = false): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uDystopia: { value: dystopia ? 1.0 : 0.0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime, uDystopia;
+      varying vec3 vWorldPos;
+      ${NOISE_GLSL}
+      void main() {
+        vec2 p = vWorldPos.xz;
+        float w1 = fbm2(vec2(p.x * 1.15 + uTime * 0.12, p.y * 2.2 - uTime * 0.28));
+        float w2 = fbm2(vec2(p.x * 2.6 - uTime * 0.08, p.y * 4.4 + uTime * 0.22));
+        float wave = w1 * 0.65 + w2 * 0.35;
+
+        vec3 oasisDeep = vec3(0.03, 0.34, 0.44);
+        vec3 oasisBright = vec3(0.14, 0.68, 0.66);
+        vec3 oasis = mix(oasisDeep, oasisBright, smoothstep(0.28, 0.78, wave));
+
+        // Sun-glint sparkles down the center bay!
+        float sunBand = exp(-abs(vWorldPos.x - 1.2) * 0.14);
+        float glint = pow(smoothstep(0.55, 0.86, wave), 3.0) * sunBand;
+        oasis += vec3(1.0, 0.95, 0.80) * glint * 0.95;
+
+        vec3 dys = mix(vec3(0.08, 0.09, 0.11), vec3(0.17, 0.18, 0.20), wave);
+        dys += vec3(0.45, 0.36, 0.26) * glint * 0.14;
+
+        vec3 col = mix(oasis, dys, uDystopia);
+        float dist = length(vWorldPos - cameraPosition);
+        vec3 fogCol = mix(vec3(0.70, 0.85, 0.96), vec3(0.32, 0.31, 0.30), uDystopia);
+        col = mix(col, fogCol, clamp(1.0 - exp(-max(0.0, dist - 20.0) * 0.018), 0.0, 0.82));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  })
+}
+
+/**
+ * ACT 1 (Low-altitude Golden-Hour Salt Flat Reflection Plane):
+ * Salar de Uyuni flooded mirror salt flat with faint crystalline hex joints and warm sky mirror sheen.
+ */
+export function createSaltFlatMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: {
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      varying vec3 vWorldPos;
+      ${NOISE_GLSL}
+      void main() {
+        vec2 xz = vWorldPos.xz;
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float fresnel = pow(clamp(1.0 - max(dot(vec3(0.0, 1.0, 0.0), V), 0.0), 0.0, 1.0), 2.4);
+
+        // Subtle salt-crust ridge pattern visible through shallow film of water
+        float crust1 = abs(sin(xz.x * 0.65 + fbm2(xz * 0.32) * 1.6));
+        float crust2 = abs(sin(xz.y * 0.65 + fbm2(xz * 0.32 + 7.4) * 1.6));
+        float ridge = smoothstep(0.90, 0.99, max(crust1, crust2));
+
+        // Warm peach / cream / lavender sunset sky reflection + glowing sun reflection track
+        vec3 skyReflect = mix(vec3(0.84, 0.72, 0.68), vec3(0.28, 0.42, 0.66), fresnel * 0.78);
+        float sunStrip = exp(-abs(xz.x + 2.0) * 0.065) * smoothstep(2.0, 26.0, -xz.y);
+        skyReflect += vec3(1.0, 0.84, 0.58) * sunStrip * 0.48;
+
+        // Mirror-reflection silhouette of the towering chart strip extending onto the salt flat (x around 3.2..7.5, z < 16)
+        float paperRefl = exp(-pow((xz.x - 4.4) / 3.8, 2.0)) * smoothstep(-4.0, 24.0, xz.y);
+        skyReflect = mix(skyReflect, vec3(0.92, 0.90, 0.88), paperRefl * 0.48);
+
+        vec3 saltCol = mix(vec3(0.68, 0.64, 0.62), vec3(0.86, 0.82, 0.78), ridge * 0.50);
+        vec3 col = mix(saltCol, skyReflect, clamp(0.48 + 0.48 * fresnel, 0.0, 0.96));
+
+        // Soft mirrored shadow right under the tall monolith base around z ~ 0
+        float baseShadow = exp(-(xz.y * xz.y) * 0.08) * smoothstep(14.0, 0.0, abs(xz.x - 1.5));
+        col *= 1.0 - baseShadow * 0.24;
+
+        float dist = length(vWorldPos - cameraPosition);
+        float fog = clamp(1.0 - exp(-max(0.0, dist - 28.0) * 0.015), 0.0, 0.94);
+        col = mix(col, vec3(0.84, 0.72, 0.66), fog);
+        gl_FragColor = vec4(col, 0.96);
+      }
+    `,
+  })
+}
+
+/**
+ * ACT 4 ('swarm' / Obsidian Mirror Plain + Silver Backlit Horizon):
+ * Pitch-black wet obsidian mirror surface catching radiant white screen glow cleanly!
+ */
+export function createObsidianMirrorMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uIntensity: { value: 1.0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime, uIntensity;
+      varying vec3 vWorldPos;
+      ${NOISE_GLSL}
+      void main() {
+        vec2 xz = vWorldPos.xz;
+        float ripple = fbm2(vec2(xz.x * 0.35 + uTime * 0.03, xz.y * 0.65 - uTime * 0.04));
+        float specularStreaks = pow(smoothstep(0.42, 0.86, ripple), 2.2);
+
+        // Radiant silver/white mirror path cast forward from thousands of monolith screens around z = -18..-80
+        float centerGlow = exp(-abs(xz.x) * 0.038) * smoothstep(14.0, -35.0, xz.y);
+        vec3 base = vec3(0.016, 0.018, 0.022);
+        vec3 bounce = vec3(0.72, 0.78, 0.86) * (0.18 + 0.82 * specularStreaks) * centerGlow * uIntensity;
+
+        // Crisp dark horizon rim fade
+        float dist = length(vWorldPos - cameraPosition);
+        vec3 col = base + bounce * 0.55;
+        col = mix(col, vec3(0.02, 0.022, 0.028), clamp(1.0 - exp(-max(0.0, dist - 25.0) * 0.018), 0.0, 0.95));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  })
+}
+
+/**
+ * ACT 7 ('lamp' / 'How far you can see'):
+ * Rolling 3D mountain valley lit progressively by 1 foreground lantern -> 1,000 far lanterns -> Golden Sunrise!
+ */
+export function createNocturnalValleyMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uPoolRadius: { value: 6.5 },
+      uLanternGlow: { value: 0.0 },
+      uDawn: { value: 0.0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      varying vec3 vNormalW;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime, uPoolRadius, uLanternGlow, uDawn;
+      varying vec3 vWorldPos;
+      varying vec3 vNormalW;
+      ${NOISE_GLSL}
+      void main() {
+        vec3 N = normalize(vNormalW);
+        vec2 xz = vWorldPos.xz;
+        float tex = fbm2(xz * 0.65) * 0.45 + fbm2(xz * 2.4) * 0.25;
+        vec3 earth = mix(vec3(0.06, 0.055, 0.05), vec3(0.28, 0.23, 0.17), uDawn) * (0.72 + tex * 0.55);
+
+        // Foreground lantern pool centered around (0, -2)
+        float d1 = length(xz - vec2(0.0, -2.0));
+        float nDotL1 = max(dot(N, normalize(vec3(0.0, 3.2, -2.0) - vWorldPos)), 0.15);
+        float pool1 = exp(-(d1 * d1) / max(4.0, uPoolRadius * uPoolRadius)) * (0.45 + 0.55 * nDotL1);
+
+        // Secondary scattered community lantern glow field when 1,000 lanterns ignite
+        float cluster = smoothstep(0.46, 0.88, fbm2(xz * 0.14 + vec2(3.2, 5.1)));
+        vec3 valleyGlow = vec3(0.95, 0.64, 0.24) * cluster * uLanternGlow * 0.36;
+
+        // Golden sunrise directional key light sweeping over the distant ridge!
+        vec3 sunDir = normalize(vec3(0.18, 0.26 + uDawn * 0.28, -0.92));
+        float sunDiff = max(dot(N, sunDir), 0.0);
+        vec3 skyAmb = mix(vec3(0.015, 0.018, 0.026), vec3(0.55, 0.42, 0.28), uDawn * 0.72);
+        vec3 sunKey = vec3(1.35, 0.88, 0.44) * sunDiff * uDawn * 1.45;
+
+        vec3 lanternCol = vec3(1.25, 0.78, 0.34) * pool1 * 1.9;
+        vec3 col = earth * (skyAmb + lanternCol + valleyGlow + sunKey);
+
+        float dist = length(vWorldPos - cameraPosition);
+        vec3 fogCol = mix(vec3(0.012, 0.014, 0.020), vec3(0.86, 0.62, 0.36), uDawn * 0.85);
+        col = mix(col, fogCol, clamp(1.0 - exp(-max(0.0, dist - 22.0) * 0.014), 0.0, 0.94));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  })
+}
+
+/**
+ * ACT 11 ('pile' / 'You are here'): Warm Golden-Peach to Cobalt Alpine Sky for the Soaring Exponential Wall!
+ */
+export function createExponentialPileSkyMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uAspect: { value: 16 / 9 },
+      uCamPitch: { value: 0.0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.999, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime, uAspect, uCamPitch;
+      varying vec2 vUv;
+      ${NOISE_GLSL}
+      void main() {
+        float y = clamp(vUv.y + uCamPitch * 0.25, 0.0, 1.0);
+        vec3 hor = vec3(0.88, 0.76, 0.68);
+        vec3 mid = vec3(0.52, 0.68, 0.88);
+        vec3 zen = vec3(0.22, 0.44, 0.78);
+        vec3 col = mix(hor, mid, smoothstep(0.0, 0.44, y));
+        col = mix(col, zen, smoothstep(0.40, 1.0, y));
+
+        float c1 = fbm2(vec2(vUv.x * 3.5 + uTime * 0.01, y * 5.2));
+        float c2 = fbm2(vec2(vUv.x * 8.2 - uTime * 0.015, y * 10.4));
+        float cloud = smoothstep(0.46, 0.78, c1 * 0.68 + c2 * 0.32);
+        col = mix(col, vec3(0.99, 0.96, 0.93), cloud * 0.48 * smoothstep(0.18, 0.85, y));
+
+        // Warm low sunlight glow
+        vec2 ds = vec2((vUv.x - 0.56) * uAspect, y - 0.38);
+        col += vec3(1.0, 0.86, 0.64) * exp(-length(ds) * 3.2) * 0.32;
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  })
+}
+
+/**
+ * ACT 11 ('pile'): Architectural Gleaming White Monument Curve Wall with Subtle Clean Gridlines!
+ */
+export function createCurveWallMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      varying vec3 vNormalW;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      varying vec3 vWorldPos;
+      varying vec3 vNormalW;
+      varying vec2 vUv;
+      void main() {
+        vec3 N = normalize(vNormalW);
+        vec3 sunDir = normalize(vec3(0.48, 0.66, 0.58));
+        float ndotl = max(dot(N, sunDir), 0.0);
+        float skyLift = 0.5 + 0.5 * N.y;
+
+        // Clean gleaming warm plaster / architectural concrete + crisp subtle milestone bands
+        vec3 lit = vec3(0.95, 0.94, 0.92);
+        vec3 shade = vec3(0.68, 0.73, 0.82);
+        vec3 surface = mix(shade, lit, clamp(0.32 + 0.68 * ndotl + 0.14 * skyLift, 0.0, 1.0));
+
+        float bandLine = exp(-abs(fract(vUv.y * 16.0) - 0.5) * 42.0);
+        float edgeTrim = smoothstep(0.44, 0.49, abs(vUv.x - 0.5));
+        surface = mix(surface, vec3(0.80, 0.83, 0.88), bandLine * 0.25);
+        surface = mix(surface, vec3(0.98, 0.76, 0.46), edgeTrim * 0.18);
+
+        float dist = length(vWorldPos - cameraPosition);
+        vec3 fogCol = mix(vec3(0.84, 0.76, 0.72), vec3(0.56, 0.70, 0.88), clamp(vWorldPos.y / 140.0, 0.0, 1.0));
+        surface = mix(surface, fogCol, clamp(1.0 - exp(-max(0.0, dist - 75.0) * 0.008), 0.0, 0.78));
+        gl_FragColor = vec4(surface, 1.0);
       }
     `,
   })
