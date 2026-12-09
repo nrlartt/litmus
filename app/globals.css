@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #FFFFFF;
+  --ink: #111111;
+  --ink-2: #3D3D3D;
+  --ink-3: #595959;
+  --rule: #E3E5E8;
+  --clip: #C9CED6;
+  --sky-zenith: #2F6BFF;
+  --sky-horizon: #BFD6FF;
+  --tower: #15171C;
+  --chart-red: #FF4D55;
+  --sunset-gold: #F4A24A;
+  --sunset-salmon: #F28B82;
+  --sunset-violet: #7A4A7E;
+  --sunset-zenith: #2B2D5C;
+  --sun: #FFE3A3;
+  --ocean: #0E3B4A;
+  --teal: #1E8C93;
+  --teal-deep: #0F5F68;
+  --foam: #BFE9F0;
+  --caustic: #E8FBFF;
+  --salmon: #F28B82;
+  --mint: #A8E6CF;
+  --primary-blue: #2F6BFF;
+  --yellow: #FFC93C;
+  --red: #E5484D;
+  --stage-black: #0A0A0A;
+  --up: #1F7A45;
+  --down: #C2333A;
+  --gt-0: #5B6168;
+  --gt-40: #8C8A5A;
+  --gt-70: #3FBF7F;
+  --gt-100: #34E39B;
+  --gt-null: #6F7A80;
+  --select: #2F6BFF;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--stage-black);
+  color: #F5F5F5;
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+}

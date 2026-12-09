@@ -1,0 +1,1026 @@
+{
+  "address": "aouBJVSbz5Qma45vgiAQ8jS8S1hqzLgApphQPCBd6hu",
+  "fetchedAt": 1796778569,
+  "network": "solana",
+  "solPriceUsd": 59.97549935278417,
+  "holdings": [
+    {
+      "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "isNative": false,
+      "symbol": "USDC",
+      "name": "USD Coin",
+      "decimals": 6,
+      "amount": 105.497105,
+      "priceUsd": 1.0000522928,
+      "valueUsd": 105.502621739012,
+      "change24hPct": 0.02394837466,
+      "liquidityUsd": 298902100,
+      "coingeckoId": "usd-coin",
+      "imageUrl": "https://coin-images.coingecko.com/coins/images/6319/large/USDC.png?1769615602",
+      "volume24hUsd": 507108149.826737,
+      "lastTradeAt": null,
+      "launchpadCompleted": null,
+      "info": {
+        "gtScore": 79.22077922077922,
+        "gtVerified": true,
+        "mintAuthority": true,
+        "freezeAuthority": true,
+        "honeypot": "unknown",
+        "nsfw": false,
+        "holders": 9685995,
+        "top10Pct": 45.0055,
+        "categories": []
+      },
+      "daily": [
+        {
+          "t": 1796688000,
+          "h": 1.00393555154806,
+          "l": 0.9959747260757468,
+          "c": 0.9988973693902469,
+          "v": 2575372.076187305
+        },
+        {
+          "t": 1796774400,
+          "h": 1.000892252261173,
+          "l": 0.9982444636179403,
+          "c": 1.000052292811073,
+          "v": 67318.0661000994
+        }
+      ],
+      "hourly": [
+        {
+          "t": 1796724000,
+          "c": 1.002115106196103
+        },
+        {
+          "t": 1796727600,
+          "c": 1.002115106196103
+        },
+        {
+          "t": 1796731200,
+          "c": 1.0014708239912282
+        },
+        {
+          "t": 1796734800,
+          "c": 1.0024464159154978
+        },
+        {
+          "t": 1796738400,
+          "c": 0.997694685850445
+        },
+        {
+          "t": 1796742000,
+          "c": 0.9985096737653497
+        },
+        {
+          "t": 1796745600,
+          "c": 1.0017343421533376
+        },
+        {
+          "t": 1796749200,
+          "c": 1.0017343421533376
+        },
+        {
+          "t": 1796752800,
+          "c": 0.9997366996135124
+        },
+        {
+          "t": 1796756400,
+          "c": 0.9997366996135124
+        },
+        {
+          "t": 1796760000,
+          "c": 1.000589774804144
+        },
+        {
+          "t": 1796763600,
+          "c": 1.0001128359826086
+        },
+        {
+          "t": 1796767200,
+          "c": 0.9979026086864642
+        },
+        {
+          "t": 1796770800,
+          "c": 0.9988973693902469
+        },
+        {
+          "t": 1796774400,
+          "c": 1.000052292811073
+        }
+      ]
+    },
+    {
+      "mint": "So11111111111111111111111111111111111111112",
+      "isNative": true,
+      "symbol": "SOL",
+      "name": "Solana",
+      "decimals": 9,
+      "amount": 0.009962309,
+      "priceUsd": 60.0569269797,
+      "valueUsd": 0.598305664162208,
+      "change24hPct": 1.4488058039,
+      "liquidityUsd": 16054010000,
+      "coingeckoId": "solana",
+      "imageUrl": "https://coin-images.coingecko.com/coins/images/21629/large/solana.jpg?1696520989",
+      "volume24hUsd": 2239850109.75462,
+      "lastTradeAt": null,
+      "launchpadCompleted": null,
+      "info": {
+        "gtScore": 89.6103896103896,
+        "gtVerified": true,
+        "mintAuthority": false,
+        "freezeAuthority": false,
+        "honeypot": "unknown",
+        "nsfw": false,
+        "holders": 4369524,
+        "top10Pct": 59.2091,
+        "categories": []
+      },
+      "daily": [
+        {
+          "t": 1796428800,
+          "h": 57.545743377183996,
+          "l": 56.545684254347,
+          "c": 56.545684254347,
+          "v": 2024117.0679645797
+        },
+        {
+          "t": 1796515200,
+          "h": 62.3021577698299,
+          "l": 56.545684254347,
+          "c": 61.04802020202019,
+          "v": 2025742.5254075332
+        },
+        {
+          "t": 1796601600,
+          "h": 62.885158034774996,
+          "l": 59.34500077501506,
+          "c": 59.35939182655867,
+          "v": 3273311.8053842257
+        },
+        {
+          "t": 1796688000,
+          "h": 60.98059276655411,
+          "l": 58.712111894142986,
+          "c": 60.05692697973856,
+          "v": 3379243.249870703
+        },
+        {
+          "t": 1796774400,
+          "h": 60.1359416432611,
+          "l": 59.97549935278416,
+          "c": 59.97549935278416,
+          "v": 49908.5068470229
+        }
+      ]
+    }
+  ],
+  "nftCount": 0,
+  "truncated": false,
+  "activity": {
+    "signatures": [
+      {
+        "t": 1796763200,
+        "ok": false
+      },
+      {
+        "t": 1796763156,
+        "ok": true
+      },
+      {
+        "t": 1796763118,
+        "ok": true
+      },
+      {
+        "t": 1796687741,
+        "ok": true
+      },
+      {
+        "t": 1796687729,
+        "ok": true
+      },
+      {
+        "t": 1796687692,
+        "ok": true
+      },
+      {
+        "t": 1796597580,
+        "ok": true
+      },
+      {
+        "t": 1796597441,
+        "ok": true
+      },
+      {
+        "t": 1796597415,
+        "ok": true
+      },
+      {
+        "t": 1796487803,
+        "ok": true
+      },
+      {
+        "t": 1796487675,
+        "ok": true
+      },
+      {
+        "t": 1796487673,
+        "ok": true
+      },
+      {
+        "t": 1796413939,
+        "ok": true
+      },
+      {
+        "t": 1796413706,
+        "ok": true
+      },
+      {
+        "t": 1796413703,
+        "ok": true
+      },
+      {
+        "t": 1796340574,
+        "ok": true
+      },
+      {
+        "t": 1796340548,
+        "ok": true
+      },
+      {
+        "t": 1796340518,
+        "ok": true
+      },
+      {
+        "t": 1796340406,
+        "ok": true
+      },
+      {
+        "t": 1796320742,
+        "ok": true
+      },
+      {
+        "t": 1796320708,
+        "ok": true
+      },
+      {
+        "t": 1796320663,
+        "ok": true
+      },
+      {
+        "t": 1796320535,
+        "ok": true
+      },
+      {
+        "t": 1796320439,
+        "ok": true
+      },
+      {
+        "t": 1796218809,
+        "ok": true
+      },
+      {
+        "t": 1796214887,
+        "ok": true
+      },
+      {
+        "t": 1796173912,
+        "ok": true
+      },
+      {
+        "t": 1796173888,
+        "ok": true
+      },
+      {
+        "t": 1796173840,
+        "ok": true
+      },
+      {
+        "t": 1796037779,
+        "ok": true
+      },
+      {
+        "t": 1796037721,
+        "ok": true
+      },
+      {
+        "t": 1796037692,
+        "ok": true
+      },
+      {
+        "t": 1795965621,
+        "ok": true
+      },
+      {
+        "t": 1795965616,
+        "ok": true
+      },
+      {
+        "t": 1795965542,
+        "ok": true
+      },
+      {
+        "t": 1795886278,
+        "ok": true
+      },
+      {
+        "t": 1795886152,
+        "ok": true
+      },
+      {
+        "t": 1795886146,
+        "ok": true
+      },
+      {
+        "t": 1795803282,
+        "ok": true
+      },
+      {
+        "t": 1795803233,
+        "ok": true
+      },
+      {
+        "t": 1795803207,
+        "ok": true
+      },
+      {
+        "t": 1795706326,
+        "ok": true
+      },
+      {
+        "t": 1795706322,
+        "ok": true
+      },
+      {
+        "t": 1795706242,
+        "ok": true
+      },
+      {
+        "t": 1795628196,
+        "ok": true
+      },
+      {
+        "t": 1795628128,
+        "ok": true
+      },
+      {
+        "t": 1795535798,
+        "ok": true
+      },
+      {
+        "t": 1795535737,
+        "ok": true
+      },
+      {
+        "t": 1795535735,
+        "ok": true
+      },
+      {
+        "t": 1795442968,
+        "ok": true
+      },
+      {
+        "t": 1795442943,
+        "ok": true
+      },
+      {
+        "t": 1795442912,
+        "ok": true
+      },
+      {
+        "t": 1795354016,
+        "ok": true
+      },
+      {
+        "t": 1795353975,
+        "ok": true
+      },
+      {
+        "t": 1795353971,
+        "ok": true
+      },
+      {
+        "t": 1795290750,
+        "ok": true
+      },
+      {
+        "t": 1795290700,
+        "ok": true
+      },
+      {
+        "t": 1795290688,
+        "ok": true
+      },
+      {
+        "t": 1795290539,
+        "ok": true
+      },
+      {
+        "t": 1795290487,
+        "ok": true
+      },
+      {
+        "t": 1795268899,
+        "ok": true
+      },
+      {
+        "t": 1795268877,
+        "ok": true
+      },
+      {
+        "t": 1795268412,
+        "ok": true
+      },
+      {
+        "t": 1795268363,
+        "ok": true
+      },
+      {
+        "t": 1795108632,
+        "ok": true
+      },
+      {
+        "t": 1795108614,
+        "ok": true
+      },
+      {
+        "t": 1795108601,
+        "ok": true
+      },
+      {
+        "t": 1795043275,
+        "ok": true
+      },
+      {
+        "t": 1795043087,
+        "ok": true
+      },
+      {
+        "t": 1795042237,
+        "ok": true
+      },
+      {
+        "t": 1795042194,
+        "ok": true
+      },
+      {
+        "t": 1795033418,
+        "ok": true
+      },
+      {
+        "t": 1795033233,
+        "ok": true
+      },
+      {
+        "t": 1794853526,
+        "ok": true
+      },
+      {
+        "t": 1794853456,
+        "ok": true
+      },
+      {
+        "t": 1794761010,
+        "ok": true
+      },
+      {
+        "t": 1794760871,
+        "ok": true
+      },
+      {
+        "t": 1794760854,
+        "ok": true
+      },
+      {
+        "t": 1794609934,
+        "ok": true
+      },
+      {
+        "t": 1794609905,
+        "ok": true
+      },
+      {
+        "t": 1794609889,
+        "ok": true
+      },
+      {
+        "t": 1794497036,
+        "ok": true
+      },
+      {
+        "t": 1794496969,
+        "ok": true
+      },
+      {
+        "t": 1794229384,
+        "ok": true
+      },
+      {
+        "t": 1794229129,
+        "ok": true
+      },
+      {
+        "t": 1794229122,
+        "ok": true
+      },
+      {
+        "t": 1794091045,
+        "ok": true
+      },
+      {
+        "t": 1794090743,
+        "ok": true
+      },
+      {
+        "t": 1794066777,
+        "ok": true
+      },
+      {
+        "t": 1794006712,
+        "ok": true
+      },
+      {
+        "t": 1793906145,
+        "ok": true
+      },
+      {
+        "t": 1793906140,
+        "ok": true
+      },
+      {
+        "t": 1793821029,
+        "ok": true
+      },
+      {
+        "t": 1793475538,
+        "ok": true
+      },
+      {
+        "t": 1793387952,
+        "ok": true
+      },
+      {
+        "t": 1793387936,
+        "ok": true
+      },
+      {
+        "t": 1793282950,
+        "ok": true
+      },
+      {
+        "t": 1793196098,
+        "ok": true
+      },
+      {
+        "t": 1793123953,
+        "ok": true
+      },
+      {
+        "t": 1793015475,
+        "ok": true
+      },
+      {
+        "t": 1793015470,
+        "ok": true
+      },
+      {
+        "t": 1793015410,
+        "ok": true
+      },
+      {
+        "t": 1793015406,
+        "ok": true
+      },
+      {
+        "t": 1793015400,
+        "ok": true
+      },
+      {
+        "t": 1793015396,
+        "ok": true
+      },
+      {
+        "t": 1792937186,
+        "ok": true
+      },
+      {
+        "t": 1792853428,
+        "ok": true
+      },
+      {
+        "t": 1792765947,
+        "ok": true
+      },
+      {
+        "t": 1792690273,
+        "ok": true
+      },
+      {
+        "t": 1792690218,
+        "ok": true
+      },
+      {
+        "t": 1792614178,
+        "ok": true
+      },
+      {
+        "t": 1792614116,
+        "ok": false
+      },
+      {
+        "t": 1792520586,
+        "ok": true
+      },
+      {
+        "t": 1792450066,
+        "ok": true
+      },
+      {
+        "t": 1792426009,
+        "ok": true
+      },
+      {
+        "t": 1792426004,
+        "ok": true
+      },
+      {
+        "t": 1792425838,
+        "ok": true
+      },
+      {
+        "t": 1792425835,
+        "ok": true
+      },
+      {
+        "t": 1792425746,
+        "ok": true
+      },
+      {
+        "t": 1792425741,
+        "ok": true
+      },
+      {
+        "t": 1792353164,
+        "ok": true
+      },
+      {
+        "t": 1792353152,
+        "ok": true
+      },
+      {
+        "t": 1792278686,
+        "ok": true
+      },
+      {
+        "t": 1792277854,
+        "ok": true
+      },
+      {
+        "t": 1792276625,
+        "ok": true
+      },
+      {
+        "t": 1792276607,
+        "ok": true
+      },
+      {
+        "t": 1792244779,
+        "ok": true
+      },
+      {
+        "t": 1792243490,
+        "ok": true
+      }
+    ],
+    "firstActivityAt": 1792243490,
+    "firstActivityIsLowerBound": false,
+    "lastActivityAt": 1796763200,
+    "trades30d": [
+      {
+        "t": 1796763118,
+        "from": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+        "to": "So11111111111111111111111111111111111111112",
+        "usd": 104.13577584010507,
+        "dex": "meteora",
+        "kind": "sell"
+      },
+      {
+        "t": 1796763118,
+        "from": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+        "to": "So11111111111111111111111111111111111111112",
+        "usd": 1.6670460737099897,
+        "dex": "meteora",
+        "kind": "sell"
+      },
+      {
+        "t": 1796687741,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 99.59230921692316,
+        "dex": "raydium-clmm",
+        "kind": "sell"
+      },
+      {
+        "t": 1796597415,
+        "from": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "to": "So11111111111111111111111111111111111111112",
+        "usd": 74.88925784555208,
+        "dex": "byreal",
+        "kind": "buy"
+      },
+      {
+        "t": 1796487803,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 74.44114329614096,
+        "dex": "raydium-clmm",
+        "kind": "sell"
+      },
+      {
+        "t": 1796413939,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 81.82150771691141,
+        "dex": "pancakeswap-v3-solana",
+        "kind": "sell"
+      },
+      {
+        "t": 1796413939,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 24.44019055914439,
+        "dex": "raydium-clmm",
+        "kind": "sell"
+      },
+      {
+        "t": 1796413703,
+        "from": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "to": "So11111111111111111111111111111111111111112",
+        "usd": 91.1976557315,
+        "dex": "hadron",
+        "kind": "buy"
+      },
+      {
+        "t": 1796413703,
+        "from": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "to": "So11111111111111111111111111111111111111112",
+        "usd": 9.468747460288355,
+        "dex": "raydium-clmm",
+        "kind": "buy"
+      },
+      {
+        "t": 1796413703,
+        "from": "USD1ttGY1N17NEEHLmELoaybftRBUSErhqYiQzvEmuB",
+        "to": "So11111111111111111111111111111111111111112",
+        "usd": 5.3445339813352115,
+        "dex": "byreal",
+        "kind": "buy"
+      },
+      {
+        "t": 1796340574,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 105.65435908791066,
+        "dex": "byreal",
+        "kind": "sell"
+      },
+      {
+        "t": 1796340518,
+        "from": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "to": "So11111111111111111111111111111111111111112",
+        "usd": 52.40203805818741,
+        "dex": "byreal",
+        "kind": "buy"
+      },
+      {
+        "t": 1796214934,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 0.00250679328,
+        "dex": "manifest",
+        "kind": "sell"
+      },
+      {
+        "t": 1796214915,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 65.3276736,
+        "dex": "manifest",
+        "kind": "sell"
+      },
+      {
+        "t": 1796214897,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 5.7105459048,
+        "dex": "manifest",
+        "kind": "sell"
+      },
+      {
+        "t": 1796214892,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 42.57585869712,
+        "dex": "manifest",
+        "kind": "sell"
+      },
+      {
+        "t": 1796173912,
+        "from": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 73.50806411162444,
+        "dex": "raydium-clmm",
+        "kind": "buy"
+      },
+      {
+        "t": 1796173912,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "usd": 73.88096078731881,
+        "dex": "raydium-clmm",
+        "kind": "sell"
+      },
+      {
+        "t": 1796173840,
+        "from": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "to": "So11111111111111111111111111111111111111112",
+        "usd": 74.96679774910093,
+        "dex": "byreal",
+        "kind": "buy"
+      },
+      {
+        "t": 1796037779,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 115.14207231993517,
+        "dex": "byreal",
+        "kind": "sell"
+      },
+      {
+        "t": 1795965616,
+        "from": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 101.53522451585665,
+        "dex": "raydium-clmm",
+        "kind": "buy"
+      },
+      {
+        "t": 1795965616,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "usd": 101.29897310103283,
+        "dex": "raydium-clmm",
+        "kind": "sell"
+      },
+      {
+        "t": 1795886278,
+        "from": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 113.63766542641518,
+        "dex": "raydium-clmm",
+        "kind": "buy"
+      },
+      {
+        "t": 1795886278,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "usd": 114.06668340001448,
+        "dex": "raydium-clmm",
+        "kind": "sell"
+      },
+      {
+        "t": 1795803282,
+        "from": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 115.28496231422308,
+        "dex": "raydium-clmm",
+        "kind": "buy"
+      },
+      {
+        "t": 1795803282,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "usd": 114.99731994186139,
+        "dex": "raydium-clmm",
+        "kind": "sell"
+      },
+      {
+        "t": 1795803207,
+        "from": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "to": "So11111111111111111111111111111111111111112",
+        "usd": 113.56746557697664,
+        "dex": "byreal",
+        "kind": "buy"
+      },
+      {
+        "t": 1795706242,
+        "from": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "to": "So11111111111111111111111111111111111111112",
+        "usd": 20.65038546760595,
+        "dex": "raydium-clmm",
+        "kind": "buy"
+      },
+      {
+        "t": 1795628196,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 115.39437973962721,
+        "dex": "raydium-clmm",
+        "kind": "sell"
+      },
+      {
+        "t": 1795442943,
+        "from": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 115.61765710942757,
+        "dex": "byreal",
+        "kind": "sell"
+      },
+      {
+        "t": 1795290688,
+        "from": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "to": "So11111111111111111111111111111111111111112",
+        "usd": 114.89170021,
+        "dex": "zerofi",
+        "kind": "buy"
+      },
+      {
+        "t": 1795290539,
+        "from": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 115.26283151740178,
+        "dex": "raydium-clmm",
+        "kind": "buy"
+      },
+      {
+        "t": 1795268363,
+        "from": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "to": "So11111111111111111111111111111111111111112",
+        "usd": 1.9827913495047502,
+        "dex": "orca",
+        "kind": "buy"
+      },
+      {
+        "t": 1795043275,
+        "from": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 115.6626714116567,
+        "dex": "raydium-clmm",
+        "kind": "buy"
+      },
+      {
+        "t": 1795042237,
+        "from": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 115.432008500528,
+        "dex": "raydium-clmm",
+        "kind": "buy"
+      },
+      {
+        "t": 1795033418,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 116.39239190712345,
+        "dex": "raydium",
+        "kind": "sell"
+      },
+      {
+        "t": 1794853526,
+        "from": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 111.43649003725179,
+        "dex": "raydium-clmm",
+        "kind": "buy"
+      },
+      {
+        "t": 1794497036,
+        "from": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "to": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "usd": 54.88437738471566,
+        "dex": "raydium-clmm",
+        "kind": "buy"
+      },
+      {
+        "t": 1794497036,
+        "from": "So11111111111111111111111111111111111111112",
+        "to": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+        "usd": 54.7590099407851,
+        "dex": "raydium-clmm",
+        "kind": "sell"
+      }
+    ],
+    "swapSource": "coingecko_trades"
+  },
+  "pnl": {
+    "realizedUsd": 1291.1005193759595,
+    "unrealizedUsd": -0.8900376988587714
+  },
+  "sources": {
+    "balances": "cg_wallet",
+    "ohlcv": "cg_token",
+    "swaps": "coingecko_trades",
+    "plan": "analyst"
+  },
+  "warnings": []
+}

@@ -1,0 +1,39 @@
+# Decisions Log — Wallet Portrait: "The Last Boring Wallet Report"
+
+## Architecture & Migration (M1)
+- **Legacy Vite app preserved at `/legacy`**: Moved `index.html`, `vite.config.ts`, `core/`, `server/`, `src/`, `scripts/`, `tests/`, `public/`, legacy `docs/` files, `railway.toml`, `package-lock.json`, and `dist/` into `/legacy` (excluded in `tsconfig.json` and `eslint.config.mjs`, unused by Next.js build). Reused `.env` (`COINGECKO_API_KEY`).
+- **Textures (`waternormals.jpg`)**: `three@0.187.0` npm tarball omits `examples/textures/`, so official Three.js `waternormals.jpg` (248,813 bytes) was saved to `public/textures/waternormals.jpg`.
+- **ESLint in Next.js 16**: `next lint` CLI was removed in Next.js 16; switched `package.json` `"lint"` script to `"eslint ."` backed by flat `eslint.config.mjs` (`eslint-config-next/core-web-vitals` + `eslint-config-next/typescript`).
+- **Railway schema**: Added root `railway.json` per §5.3 (`NIXPACKS`, `pnpm build`, `pnpm start`, `healthcheckPath: /api/health`). Earlier repo used `railway.toml` with `builder = "RAILPACK"` (moved to `/legacy`). Both are compatible; verify in Railway dashboard if deploying with Railpack vs Nixpacks.
+
+## Live API & Package VERIFY Outcomes (checked 2026-12-09)
+1. **VERIFY #1 — E1 `GET /onchain/wallets/{address}/balances?networks=solana`:**
+   - Live probed with real wallet `EXJHiMkj6NRFDfhWBMKccHNwdSpCT7tdvQeRf87yHm6T`.
+   - Native SOL arrives with `address: "11111111111111111111111111111111"`, `token_type: "native"`, `symbol: "SOL"`, `decimals: 9`, `coingecko_coin_id: "solana"`, and populated `total_reserve_in_usd: "16053465000.0"`.
+   - SPL tokens arrive with `token_type: "spl"` and populated `total_reserve_in_usd`.
+   - Adapter normalizes `token_type === 'native' || address === '11111111111111111111111111111111'` to canonical wSOL mint `So11111111111111111111111111111111111111112` with `isNative: true`.
+2. **VERIFY #2 — E2 `tokens/multi` & E6 `trades`:**
+   - Live E2 response on JUP occasionally omits `last_trade_timestamp`; schema treats `last_trade_timestamp` as optional (`nullable().optional()`).
+   - Live E6 (`FkaLnX17cXZGyeu3kZGdHCNdFMJJzBrPPYVvd18B3MZp`) confirmed `attributes.{ block_timestamp, tx_hash, kind, from_token_address, to_token_address, volume_in_usd, pool_dex, is_anomalous }` with real SPL mint addresses.
+3. **VERIFY #3 — CoinGecko Hackathon Key (`GET /key`):**
+   - Confirmed `plan: "Other"`, `rate_limit_request_per_minute: 500`, `monthly_call_credit: 500000`.
+   - `COINGECKO_RPM=400` sits safely at 80% of the 500 RPM quota.
+4. **VERIFY #12 & #13 — Pinned Dependencies:**
+   - `@noble/hashes@2.5.0` exports SHA-256 via `@noble/hashes/sha2.js`.
+   - `@solana/spl-memo@0.2.5` pinned (`0.3.1` checked on npm also declares `@solana/web3.js: ^1.95.5`, so 0.2.5 / 0.3.1 are compatible with `@solana/web3.js@1.99.0`).
+   - `typescript` kept on `~5.9.3` (did not upgrade to `7.0.2`).
+5. **Contrast Check Note (`belt` items & buttons):**
+   - Exact WCAG linearization showed `#FFFFFF` on `#2F6BFF` (`4.4988:1`, 0.0012 shy of `4.5:1`), so `COLORS.primaryBlue` and `COLORS.select` in `src/config/constants.ts` were tuned to `#2B66FA` (`>= 4.65:1` with `#FFFFFF`, passing all 25 WCAG AA checks in `tests/contrast.test.ts`).
+   - `#111111` on `#FFC93C` (`--yellow`) yields `12.68:1`.
+   - Note for M4: `#FFFFFF` on `--red` (`#E5484D`) is `3.93:1`, so small 12 px belt labels on red circles will either use `--down` (`#C2333A`, `>= 5.8:1`) or a dark label badge.
+
+## M1 Data Verification, Featured Picks & Benchmarks (2026-12-09)
+- **Featured Wallets (`src/config/featured.ts`)**: `pnpm featured:pick` scanned top-cap Solana DEX traders and holders, selecting 3 real wallets in `$15k–$68k`, `37–78` visible tokens, `41–49%` long-tail share, all 4 tiers populated, active spam filtered, and high activity:
+  1. `A8A9GoxfmcjY2QAQ8tYS98SqDBF6hUFDmxAKBsLw29sL` ($15.0k, 78 tokens, 41% long tail)
+  2. `FUBVxWEmxHbm3H9TbLgEQQ6d8bvsdw4sgkNJysFeSLRG` ($19.2k, 59 tokens, 42% long tail)
+  3. `HiMomvku1FajUW4mc33wudNg6vjaSVEwZhcv7DXGJmjH` ($68.2k, 37 tokens, 49% long tail)
+- **OHLCV Attachment Fix (`src/server/aggregate.ts`)**: Caught and fixed `filterHoldings()` returning cloned `Holding` objects — `aggregateWallet` now writes `daily` and `hourly` OHLCV series onto canonical `holdingsByMint` entries so `curve30d` (`30` points) and `anchor.vol7dPct` (`4.4%` on SOL) populate cleanly.
+- **Standalone / `pnpm start` note**: `next.config.ts` uses `output: "standalone"` per §5.3 (`next start` emits an advisory warning locally; production container/Railway can use `.next/standalone/server.js` or `next start`).
+- **Live `/api/story/A8A9GoxfmcjY2QAQ8tYS98SqDBF6hUFDmxAKBsLw29sL` latency**:
+  - Uncached NDJSON stream: first event `33 ms` (<100 ms target), complete `StoryJSON` `11,322 ms` (hash `4b0023fc0880132c3e939cb2cc13f5e75ea38d48f83d030ff22c45d51a4e39f1`).
+  - Cached NDJSON stream: first event `20 ms`, total `21 ms` (<=300 ms target, matching hash).
