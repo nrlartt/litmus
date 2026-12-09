@@ -1,11 +1,16 @@
 'use client'
 
 import { useEffect, useMemo } from 'react'
-import { COLORS } from '@/src/config/constants'
 import type { StoryJSON } from '@/src/story/types'
+import { smoother } from '../../ease'
 import { useFilmStore } from '../../store'
+import { SCENES } from '../../timeline'
 import { clamp01 } from '../../utils/color'
+import { getPaperGrainDataUrl, PRINT_PALETTE } from '../../utils/paperGrain'
 import { mapGaugeData } from './mapping'
+
+const GAUGE_SCENE = SCENES[5] // 12s duration
+const FAN_STRIPE_COUNT = 24
 
 function easeBackOut(t: number, overshoot = 1.6): number {
   const c1 = overshoot
@@ -17,42 +22,36 @@ function easePower3Out(t: number): number {
   return 1 - Math.pow(1 - t, 3)
 }
 
-function easeExpoIn(t: number): number {
-  return t === 0 ? 0 : Math.pow(2, 10 * t - 10)
+function describeArc(cx: number, cy: number, r: number, startDeg: number, endDeg: number): string {
+  const s = Math.PI + (Math.max(0, startDeg) * Math.PI) / 180
+  const e = Math.PI + (Math.min(180, endDeg) * Math.PI) / 180
+  const x0 = cx + r * Math.cos(s)
+  const y0 = cy + r * Math.sin(s)
+  const x1 = cx + r * Math.cos(e)
+  const y1 = cy + r * Math.sin(e)
+  const large = endDeg - startDeg > 180 ? 1 : 0
+  return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`
 }
 
-/**
- * Generates an SVG arc path centered at (cx, cy), starting from left (-180deg = Math.PI)
- * sweeping clockwise across the top semicircle by `sweepDeg` (0..180).
- */
-function describeArc(cx: number, cy: number, r: number, sweepDeg: number): string {
-  const clamped = Math.max(0.01, Math.min(179.99, sweepDeg))
-  const startAngle = Math.PI
-  const endAngle = Math.PI + (clamped * Math.PI) / 180
-  const x0 = cx + r * Math.cos(startAngle)
-  const y0 = cy + r * Math.sin(startAngle)
-  const x1 = cx + r * Math.cos(endAngle)
-  const y1 = cy + r * Math.sin(endAngle)
-  return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`
-}
-
-/**
- * Generates a filled fan wedge path from center pivot (cx, cy) across `sweepDeg`.
- */
-function describeFanWedge(cx: number, cy: number, r: number, sweepDeg: number): string {
-  if (sweepDeg <= 0.1) return ''
-  const clamped = Math.max(0.5, Math.min(179.99, sweepDeg))
-  const startAngle = Math.PI
-  const endAngle = Math.PI + (clamped * Math.PI) / 180
-  const x0 = cx + r * Math.cos(startAngle)
-  const y0 = cy + r * Math.sin(startAngle)
-  const x1 = cx + r * Math.cos(endAngle)
-  const y1 = cy + r * Math.sin(endAngle)
+function describeSlice(
+  cx: number,
+  cy: number,
+  r: number,
+  startDeg: number,
+  endDeg: number,
+): string {
+  if (endDeg - startDeg <= 0.1) return ''
+  const s = Math.PI + (startDeg * Math.PI) / 180
+  const e = Math.PI + (endDeg * Math.PI) / 180
+  const x0 = cx + r * Math.cos(s)
+  const y0 = cy + r * Math.sin(s)
+  const x1 = cx + r * Math.cos(e)
+  const y1 = cy + r * Math.sin(e)
   return `M ${cx} ${cy} L ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z`
 }
 
 function miniGearPath(cx: number, cy: number, r: number, teeth: number): string {
-  const rRoot = r * 0.86
+  const rRoot = r * 0.85
   const step = (Math.PI * 2) / teeth
   const pts: string[] = []
   for (let i = 0; i < teeth; i++) {
@@ -80,29 +79,32 @@ export function GaugeScene2D({ story }: { story: StoryJSON }) {
   const setDebugMapping = useFilmStore(s => s.setDebugMapping)
 
   const mapped = useMemo(() => mapGaugeData(story), [story])
+  const grainUrl = useMemo(() => getPaperGrainDataUrl(), [])
 
   useEffect(() => {
     setDebugMapping(mapped.debugText)
   }, [mapped.debugText, setDebugMapping])
 
-  // Hand-authored viewBox coordinates per aspect (§10.5 & §13.3)
+  // Hand-authored Bauhaus viewBox geometry per aspect ratio
   const layout = useMemo(() => {
     if (aspect === '1:1') {
       return {
         vbW: 1080,
         vbH: 1080,
-        pivotX: 540,
-        pivotY: 660,
-        radius: 280,
-        headX: 70,
-        headY: 110,
+        pivotX: 520,
+        pivotY: 790,
+        radius: 360,
+        headX: 72,
+        headY: 120,
         headFs: 56,
-        legendX: 250,
-        legendY: 790,
-        monitorX: 790,
-        monitorY: 880,
-        showMonitor: true,
-        zoomOrigin: '73% 81%',
+        numberFs: 112,
+        exclX: 72,
+        exclTop: 320,
+        exclH: 220,
+        cardX: 720,
+        cardY: 800,
+        cardW: 300,
+        cardH: 215,
       }
     }
     if (aspect === '9:16') {
@@ -110,417 +112,389 @@ export function GaugeScene2D({ story }: { story: StoryJSON }) {
         vbW: 1080,
         vbH: 1920,
         pivotX: 540,
-        pivotY: 1020,
-        radius: 260,
+        pivotY: 1240,
+        radius: 410,
         headX: 72,
-        headY: 350,
-        headFs: 46,
-        legendX: 210,
-        legendY: 1210,
-        monitorX: 820,
-        monitorY: 1580,
-        showMonitor: false, // monitor hidden on 9:16 per §13.3
-        zoomOrigin: '50% 60%',
+        headY: 220,
+        headFs: 60,
+        numberFs: 128,
+        exclX: 72,
+        exclTop: 520,
+        exclH: 260,
+        cardX: 660,
+        cardY: 1470,
+        cardW: 340,
+        cardH: 245,
       }
     }
+    // 16:9 hero stage: exact reference coordinates (900px diameter fan = r 520, card bottom-right x 1460..1880 y 700..1000)
     return {
       vbW: 1920,
       vbH: 1080,
-      pivotX: 760,
-      pivotY: 760,
-      radius: 300,
-      headX: 110,
-      headY: 96,
-      headFs: 68,
-      legendX: 430,
-      legendY: 890,
-      monitorX: 1640,
-      monitorY: 840,
-      showMonitor: true,
-      zoomOrigin: '85.4% 77.7%',
+      pivotX: 900,
+      pivotY: 890,
+      radius: 520,
+      headX: 92,
+      headY: 146,
+      headFs: 80,
+      numberFs: 150,
+      exclX: 112,
+      exclTop: 430,
+      exclH: 310,
+      cardX: 1460,
+      cardY: 700,
+      cardW: 420,
+      cardH: 300,
     }
   }, [aspect])
 
-  // SelectionBox progression: headline (2.0s) -> second line (5.0s) -> monitor (8.2s)
-  useEffect(() => {
-    if (sceneId !== 'gauge') return
-    if (localTime < 2.0 || localTime >= 9.0) {
-      setSelectionBox(null)
-      return
-    }
-    if (localTime < 5.0) {
-      setSelectionBox(
-        aspect === '9:16'
-          ? { x: 6, y: 18.0, w: 86, h: 9.0, label: 'Headline', visible: true }
-          : aspect === '1:1'
-            ? { x: 6, y: 9.5, w: 72, h: 15.0, label: 'Headline', visible: true }
-            : { x: 5.2, y: 8.0, w: 58, h: 16.0, label: 'Headline', visible: true },
-      )
-    } else if (localTime < 8.0 || !layout.showMonitor) {
-      setSelectionBox(
-        aspect === '9:16'
-          ? { x: 6, y: 22.1, w: 82, h: 3.8, label: 'Value share', visible: true }
-          : aspect === '1:1'
-            ? { x: 6, y: 18.2, w: 68, h: 6.2, label: 'Value share', visible: true }
-            : { x: 5.2, y: 19.0, w: 54, h: 6.8, label: 'Value share', visible: true },
-      )
-    } else {
-      setSelectionBox(
-        aspect === '1:1'
-          ? { x: 61, y: 73, w: 24, h: 17, label: 'Monitor', visible: true }
-          : { x: 78.5, y: 69.5, w: 14.5, h: 18, label: 'Monitor', visible: true },
-      )
-    }
-  }, [sceneId, localTime, aspect, layout.showMonitor, setSelectionBox])
+  // Animation timings mapped cleanly across GAUGE_SCENE.duration (12.0s)
+  const headSlideP = reducedMotion ? 1 : easePower3Out(clamp01((localTime - 0.15) / 0.85))
+  const arcAP = reducedMotion ? 1 : easePower3Out(clamp01((localTime - 0.5) / 1.85))
+  const arcBP = reducedMotion ? 1 : easePower3Out(clamp01((localTime - 1.35) / 1.5))
 
-  // Keyframe progress values
-  const shapeEnter = (idx: number) =>
-    reducedMotion ? 1 : easeBackOut(clamp01((localTime - 0.6 - idx * 0.08) / 0.55), 1.6)
-  const arcAP = reducedMotion ? 1 : easePower3Out(clamp01((localTime - 1.2) / 1.6))
-  const arcBP = reducedMotion ? 1 : easePower3Out(clamp01((localTime - 2.4) / 1.2))
-  const wipeP = reducedMotion ? 1 : clamp01((localTime - 3.4) / 0.4)
+  const targetDegA = Math.max(12, Math.min(179.9, (mapped.countPctRaw / 100) * 180))
+  const sweepA = mapped.variant === 'empty' ? 0 : targetDegA * arcAP
+  const targetDegB = Math.max(4, Math.min(179.9, (mapped.valuePctRaw / 100) * 180))
+  const sweepB = mapped.variant === 'empty' ? 0 : targetDegB * arcBP
 
-  const zoomOutP =
-    localTime >= 9.0 && !reducedMotion ? easeExpoIn(clamp01((localTime - 9.0) / 1.0)) : 0
-  const svgScale = 1 + 6 * zoomOutP
+  // 2.2s smoother dolly zoom into the bottom-right #gears preview card (t = 9.8s..12.0s)
+  const zoomP = reducedMotion
+    ? 0
+    : smoother((localTime - (GAUGE_SCENE.duration - 2.2)) / 2.2)
+  const svgScale = 1 + 4.8 * zoomP
+  const cardCxPct = ((layout.cardX + layout.cardW * 0.5) / layout.vbW) * 100
+  const cardCyPct = ((layout.cardY + layout.cardH * 0.5) / layout.vbH) * 100
+  const zoomOrigin = `${cardCxPct.toFixed(2)}% ${cardCyPct.toFixed(2)}%`
 
-  const curCountPct = mapped.countPctRaw * arcAP
-  const sweepA = (curCountPct / 100) * 180
-  const rawSweepB = (mapped.valuePctRaw / 100) * 180
-  const targetSweepB =
-    mapped.valuePctRaw > 0 ? Math.max(1.5, rawSweepB) : mapped.variant === 'empty' ? 0 : 0
-  const sweepB = targetSweepB * arcBP
-
-  // 10% tick marks
-  const ticks = useMemo(() => {
-    const out: Array<{ x0: number; y0: number; x1: number; y1: number }> = []
-    for (let p = 0; p <= 10; p++) {
-      const ang = Math.PI + (p / 10) * Math.PI
-      const rIn = layout.radius + 16
-      const rOut = layout.radius + 32
-      out.push({
-        x0: layout.pivotX + rIn * Math.cos(ang),
-        y0: layout.pivotY + rIn * Math.sin(ang),
-        x1: layout.pivotX + rOut * Math.cos(ang),
-        y1: layout.pivotY + rOut * Math.sin(ang),
-      })
+  // Fan 24 alternating stripe wedges inside [0 .. sweepA]
+  const stripes = useMemo(() => {
+    const out: Array<{ d: string; fill: string }> = []
+    if (sweepA <= 0.5) return out
+    const step = 180 / FAN_STRIPE_COUNT
+    for (let i = 0; i < FAN_STRIPE_COUNT; i++) {
+      const s = i * step
+      const e = Math.min(sweepA, (i + 1) * step)
+      if (e <= s + 0.1) break
+      const d = describeSlice(layout.pivotX, layout.pivotY, layout.radius, s, e)
+      if (d) {
+        out.push({
+          d,
+          fill: i % 2 === 0 ? PRINT_PALETTE.stripeBlueA : PRINT_PALETTE.stripeBlueB,
+        })
+      }
     }
     return out
-  }, [layout.pivotX, layout.pivotY, layout.radius])
-
-  // Fan spoke lines every 10deg inside Arc A for rich editorial depth
-  const fanSpokes = useMemo(() => {
-    const spokes: Array<{ x2: number; y2: number }> = []
-    for (let deg = 10; deg < sweepA; deg += 10) {
-      const ang = Math.PI + (deg * Math.PI) / 180
-      spokes.push({
-        x2: layout.pivotX + (layout.radius - 32) * Math.cos(ang),
-        y2: layout.pivotY + (layout.radius - 32) * Math.sin(ang),
-      })
-    }
-    return spokes
   }, [layout.pivotX, layout.pivotY, layout.radius, sweepA])
 
+  // Tick marks along outer blue dashed guide arc
+  const outerGuideTicks = useMemo(() => {
+    const ticks: Array<{ x0: number; y0: number; x1: number; y1: number }> = []
+    const rGuide = layout.radius + 44
+    for (let i = 0; i <= 12; i++) {
+      const ang = Math.PI + (i / 12) * Math.PI
+      ticks.push({
+        x0: layout.pivotX + (rGuide - 10) * Math.cos(ang),
+        y0: layout.pivotY + (rGuide - 10) * Math.sin(ang),
+        x1: layout.pivotX + (rGuide + 10) * Math.cos(ang),
+        y1: layout.pivotY + (rGuide + 10) * Math.sin(ang),
+      })
+    }
+    return ticks
+  }, [layout.pivotX, layout.pivotY, layout.radius])
+
+  const exclEnter = reducedMotion ? 1 : easeBackOut(clamp01((localTime - 0.8) / 0.7), 1.4)
+  const cardEnter = reducedMotion ? 1 : easeBackOut(clamp01((localTime - 4.2) / 0.8), 1.4)
+
+  // Live animated gears inside the #gears preview card
   const miniRotA = ((masterTime * mapped.omegaA * 180) / Math.PI) % 360
-  const miniRotB = ((-masterTime * mapped.omegaA * 1.5 * 180) / Math.PI) % 360
+  const miniRotB = ((-masterTime * mapped.omegaA * (22 / 14) * 180) / Math.PI) % 360
+
+  // Selection box highlights first the fan percentage (~3.2s..6.5s), then the #gears preview card (6.8s..9.6s)
+  useEffect(() => {
+    if (sceneId !== 'gauge') return
+    if (localTime >= 9.6) {
+      setSelectionBox(null)
+    } else if (localTime >= 6.8) {
+      setSelectionBox({
+        x: (layout.cardX / layout.vbW) * 100 - 0.6,
+        y: (layout.cardY / layout.vbH) * 100 - 0.8,
+        w: (layout.cardW / layout.vbW) * 100 + 1.2,
+        h: (layout.cardH / layout.vbH) * 100 + 1.6,
+        label: 'Gears',
+        showLabel: true,
+        fill: false,
+        thickness: 2.2,
+        visible: true,
+      })
+    } else if (localTime >= 3.2 && localTime <= 6.4) {
+      const rPctW = ((layout.radius * 0.9) / layout.vbW) * 100
+      const rPctH = ((layout.radius * 0.56) / layout.vbH) * 100
+      setSelectionBox({
+        x: (layout.pivotX / layout.vbW) * 100 - rPctW * 0.55,
+        y: ((layout.pivotY - layout.radius * 0.72) / layout.vbH) * 100,
+        w: rPctW * 1.1,
+        h: rPctH,
+        label: mapped.countPctDisplay,
+        showLabel: true,
+        fill: false,
+        thickness: 2.2,
+        visible: true,
+      })
+    } else {
+      setSelectionBox(null)
+    }
+    return () => setSelectionBox(null)
+  }, [sceneId, localTime, layout, mapped.countPctDisplay, setSelectionBox])
+
+  const hubR = Math.round(layout.radius * (110 / 520))
 
   return (
     <div
       data-testid="scene-gauge-2d"
-      className="absolute inset-0 overflow-hidden"
-      style={{ backgroundColor: COLORS.salmon }}
+      className="absolute inset-0 overflow-hidden select-none"
+      style={{ backgroundColor: PRINT_PALETTE.salmon }}
     >
       <svg
         viewBox={`0 0 ${layout.vbW} ${layout.vbH}`}
         preserveAspectRatio="xMidYMid meet"
         className="h-full w-full"
         style={{
-          transformOrigin: layout.zoomOrigin,
-          transform: `scale(${svgScale})`,
+          transformOrigin: zoomOrigin,
+          transform: `scale(${svgScale.toFixed(4)})`,
           willChange: 'transform',
         }}
       >
-        <rect width={layout.vbW} height={layout.vbH} fill={COLORS.salmon} />
+        <defs>
+          <filter id="gauge-print-filter" x="-4%" y="-4%" width="108%" height="108%">
+            <feGaussianBlur stdDeviation="0.4" />
+          </filter>
+          <filter id="gauge-card-shadow" x="-15%" y="-15%" width="130%" height="140%">
+            <feDropShadow dx="0" dy="14" stdDeviation="15" floodColor={PRINT_PALETTE.ink} floodOpacity="0.25" />
+          </filter>
+        </defs>
 
-        {/* Decorative Bauhaus flat shapes (§10.5) */}
-        <g aria-hidden="true">
-          {/* Yellow circle top-right */}
+        <rect width={layout.vbW} height={layout.vbH} fill={PRINT_PALETTE.salmon} />
+
+        {/* Main Bauhaus artwork with subtle print blur */}
+        <g filter="url(#gauge-print-filter)">
+          {/* Top-left Unbounded 300 blue headline */}
           <g
-            transform={`translate(${layout.vbW - 180}, 190) rotate(${mapped.shapeSeeds[0] * 0.4}) scale(${shapeEnter(0)})`}
+            transform={`translate(${layout.headX}, ${layout.headY + (1 - headSlideP) * 28})`}
+            opacity={headSlideP}
           >
-            <circle cx="0" cy="0" r="140" fill={COLORS.yellow} />
-          </g>
-
-          {/* Blue quarter circle bottom-left */}
-          <g transform={`translate(0, ${layout.vbH}) scale(${shapeEnter(1)})`}>
-            <path d="M 0 0 L 260 0 A 260 260 0 0 0 0 -260 Z" fill={COLORS.primaryBlue} />
-          </g>
-
-          {/* Red triangle mid-right */}
-          <g
-            transform={`translate(${layout.vbW - 210}, ${layout.vbH * 0.48}) rotate(${mapped.shapeSeeds[1]}) scale(${shapeEnter(2)})`}
-          >
-            <polygon points="-80,70 0,-80 80,70" fill={COLORS.red} />
-          </g>
-
-          {/* 3 White strips */}
-          <g
-            transform={`translate(${layout.vbW * 0.62}, ${layout.vbH * 0.24}) rotate(${mapped.shapeSeeds[2] * 0.5}) scale(${shapeEnter(3)})`}
-          >
-            <rect x="0" y="0" width="120" height="24" rx="4" fill={COLORS.paper} opacity="0.92" />
-            <rect x="24" y="42" width="120" height="24" rx="4" fill={COLORS.paper} opacity="0.72" />
-            <rect x="-14" y="84" width="120" height="24" rx="4" fill={COLORS.paper} opacity="0.52" />
-          </g>
-
-          {/* 6x4 Dot grid */}
-          <g
-            transform={`translate(${layout.vbW - 440}, 110) scale(${shapeEnter(4)})`}
-            opacity="0.25"
-          >
-            {Array.from({ length: 24 }, (_, idx) => (
-              <circle
-                key={idx}
-                cx={(idx % 6) * 26}
-                cy={Math.floor(idx / 6) * 26}
-                r="4"
-                fill={COLORS.ink}
-              />
-            ))}
-          </g>
-        </g>
-
-        {/* Left Headline with #FFFFFF highlight block wipe */}
-        <g transform={`translate(${layout.headX}, ${layout.headY})`}>
-          {mapped.variant === 'empty' ? (
             <text
-              x="0"
-              y="62"
-              fill={COLORS.ink}
+              x={0}
+              y={0}
+              fill={PRINT_PALETTE.headlineBlue}
+              fontFamily="var(--font-display)"
+              fontWeight={300}
               fontSize={layout.headFs}
-              fontWeight={800}
-              letterSpacing="-0.02em"
+              letterSpacing="-0.025em"
             >
-              No long tail. A tidy wallet.
+              {mapped.variant === 'empty'
+                ? 'Zero long-tail.'
+                : `${mapped.countPctDisplay} of assets`}
             </text>
-          ) : (
-            <>
-              <rect
-                x="-8"
-                y="6"
-                width={Math.round(layout.headFs * 2.75 * wipeP)}
-                height={layout.headFs * 1.18}
-                rx="6"
-                fill={COLORS.paper}
-              />
+            {mapped.variant !== 'empty' && (
               <text
-                x="0"
-                y={layout.headFs * 0.92}
-                fill={COLORS.ink}
+                x={0}
+                y={layout.headFs * 1.15}
+                fill={PRINT_PALETTE.headlineBlue}
+                fontFamily="var(--font-display)"
+                fontWeight={300}
                 fontSize={layout.headFs}
-                fontWeight={800}
-                letterSpacing="-0.02em"
+                letterSpacing="-0.025em"
               >
-                {mapped.countPctDisplay} of your tokens.
+                {`hold ${mapped.valuePctDisplay}.`}
               </text>
-
-              <rect
-                x="-8"
-                y={layout.headFs * 1.65}
-                width={Math.round(layout.headFs * 3.4 * wipeP)}
-                height={layout.headFs * 1.18}
-                rx="6"
-                fill={COLORS.paper}
-              />
-              <text
-                x="0"
-                y={layout.headFs * 2.52}
-                fill={COLORS.ink}
-                fontSize={layout.headFs}
-                fontWeight={800}
-                letterSpacing="-0.02em"
-              >
-                {mapped.valuePctDisplay} of your money.
-              </text>
-            </>
-          )}
-        </g>
-
-        {/* Slim vertical left indicator (references Cy2d8Vn63CnzCtonA1LSah step_125!) */}
-        {mapped.variant === 'normal' && (
-          <g transform={`translate(${Math.max(96, layout.pivotX - layout.radius - 230)}, ${layout.pivotY - 220})`}>
-            <rect x="0" y="0" width="16" height="200" rx="8" fill={COLORS.paper} opacity="0.45" />
-            <rect
-              x="0"
-              y={200 - Math.max(8, (mapped.valuePctRaw / 100) * 200 * arcBP)}
-              width="16"
-              height={Math.max(8, (mapped.valuePctRaw / 100) * 200 * arcBP)}
-              rx="8"
-              fill={COLORS.down}
-            />
-            <circle cx="8" cy="222" r="14" fill={COLORS.paper} />
-            <text x="34" y="28" fill={COLORS.ink} fontSize="22" fontWeight={700}>
-              {mapped.valuePctDisplay}
-            </text>
-            <text x="34" y="54" fill={COLORS.ink} fontSize="15" fontWeight={500} opacity="0.82">
-              {mapped.firstActivityLabel}
+            )}
+            <text
+              x={0}
+              y={layout.headFs * (mapped.variant === 'empty' ? 0.95 : 2.1)}
+              fill={PRINT_PALETTE.headlineBlue}
+              fontFamily="var(--font-sans)"
+              fontWeight={500}
+              fontSize={Math.round(layout.headFs * 0.28)}
+              opacity={0.78}
+            >
+              {`Long-tail concentration · ${mapped.firstActivityLabel} · ${mapped.todayLabel}`}
             </text>
           </g>
-        )}
 
-        {/* Fan Gauge */}
-        <g>
-          {/* Decorative dashed outer rim */}
+          {/* Left bold red exclamation mark bar */}
+          <g
+            transform={`translate(${layout.exclX}, ${layout.exclTop}) scale(${exclEnter})`}
+            opacity={exclEnter > 0.02 ? 1 : 0}
+          >
+            <rect
+              x={0}
+              y={0}
+              width={42}
+              height={layout.exclH}
+              rx={21}
+              fill={PRINT_PALETTE.red}
+            />
+            <circle cx={21} cy={layout.exclH + 54} r={22} fill={PRINT_PALETTE.red} />
+          </g>
+
+          {/* Dashed outer guide arc (14 / 10 dash pattern) */}
           <path
-            d={describeArc(layout.pivotX, layout.pivotY, layout.radius + 42, 180)}
+            d={describeArc(layout.pivotX, layout.pivotY, layout.radius + 44, 0, 180)}
             fill="none"
-            stroke={COLORS.ink}
-            strokeWidth="3"
-            strokeDasharray="10 10"
-            opacity="0.35"
+            stroke={PRINT_PALETTE.stripeBlueA}
+            strokeWidth={5}
+            strokeDasharray="14 10"
+            opacity={0.85}
           />
-
-          {/* Semicircle track */}
-          <path
-            d={describeArc(layout.pivotX, layout.pivotY, layout.radius, 180)}
-            fill="none"
-            stroke={COLORS.paper}
-            strokeOpacity="0.4"
-            strokeWidth="64"
-            strokeLinecap="butt"
-          />
-
-          {/* Wedge fill behind Arc A */}
-          {sweepA > 0.5 && (
-            <path
-              d={describeFanWedge(layout.pivotX, layout.pivotY, layout.radius - 32, sweepA)}
-              fill={COLORS.primaryBlue}
-              opacity="0.92"
-            />
-          )}
-          {fanSpokes.map((s, idx) => (
+          {outerGuideTicks.map((tk, i) => (
             <line
-              key={idx}
-              x1={layout.pivotX}
-              y1={layout.pivotY}
-              x2={s.x2}
-              y2={s.y2}
-              stroke="#FFFFFF"
-              strokeOpacity="0.16"
-              strokeWidth="2"
-            />
-          ))}
-
-          {/* Arc A (#2B66FA stroke 64) */}
-          {sweepA > 0.5 && (
-            <path
-              d={describeArc(layout.pivotX, layout.pivotY, layout.radius, sweepA)}
-              fill="none"
-              stroke={COLORS.primaryBlue}
-              strokeWidth="64"
-            />
-          )}
-
-          {/* Arc B (#FFC93C stroke 24, r = radius - 64) */}
-          {sweepB > 0.2 && (
-            <path
-              d={describeArc(layout.pivotX, layout.pivotY, layout.radius - 64, sweepB)}
-              fill="none"
-              stroke={COLORS.yellow}
-              strokeWidth="24"
-            />
-          )}
-
-          {/* 10% ticks */}
-          {ticks.map((tk, idx) => (
-            <line
-              key={idx}
+              key={i}
               x1={tk.x0}
               y1={tk.y0}
               x2={tk.x1}
               y2={tk.y1}
-              stroke={COLORS.ink}
-              strokeWidth="2.5"
+              stroke={PRINT_PALETTE.stripeBlueA}
+              strokeWidth={3.5}
+              opacity={0.75}
             />
           ))}
 
-          {/* Bold synced countPct readout centered inside fan */}
+          {/* Empty subtle track across full semicircle */}
+          <path
+            d={describeSlice(layout.pivotX, layout.pivotY, layout.radius, 0, 180)}
+            fill={PRINT_PALETTE.paper}
+            opacity={0.28}
+          />
+
+          {/* 24-stripe alternating cobalt/indigo Bauhaus fan */}
+          {stripes.map((s, idx) => (
+            <path key={idx} d={s.d} fill={s.fill} />
+          ))}
+
+          {/* Value inner red sweep highlight */}
+          {sweepB > 0.5 && (
+            <path
+              d={describeSlice(layout.pivotX, layout.pivotY, layout.radius * 0.34, 0, sweepB)}
+              fill={PRINT_PALETTE.yellow}
+              opacity={0.92}
+            />
+          )}
+
+          {/* 14px yellow outer rim over active sweep */}
+          {sweepA > 0.5 && (
+            <path
+              d={describeArc(layout.pivotX, layout.pivotY, layout.radius - 7, 0, sweepA)}
+              fill="none"
+              stroke={PRINT_PALETTE.yellow}
+              strokeWidth={14}
+              strokeLinecap="butt"
+            />
+          )}
+
+          {/* Red pivot hub r=110 with cream paper quarter-cutout */}
+          <g transform={`translate(${layout.pivotX}, ${layout.pivotY})`}>
+            <circle cx={0} cy={0} r={hubR} fill={PRINT_PALETTE.red} />
+            <path
+              d={`M 0 0 L ${hubR} 0 A ${hubR} ${hubR} 0 0 0 0 ${-hubR} Z`}
+              fill={PRINT_PALETTE.paper}
+            />
+            <circle cx={0} cy={0} r={Math.round(hubR * 0.24)} fill={PRINT_PALETTE.ink} />
+          </g>
+
+          {/* Huge Unbounded 800 150px paper cream percentage readout */}
           <text
             x={layout.pivotX}
-            y={layout.pivotY - layout.radius * 0.42}
+            y={layout.pivotY - layout.radius * 0.44}
             textAnchor="middle"
-            fill={COLORS.paper}
-            fontSize={aspect === '9:16' ? '74' : '88'}
+            dominantBaseline="middle"
+            fill={PRINT_PALETTE.paper}
+            fontFamily="var(--font-display)"
             fontWeight={800}
-            className="tabular-nums"
+            fontSize={layout.numberFs}
+            letterSpacing="-0.03em"
+            opacity={clamp01((localTime - 0.9) / 0.6)}
           >
-            {`${Math.round(curCountPct)}%`}
-          </text>
-
-          {/* Pivot circle (match cut from Snell window) */}
-          <circle cx={layout.pivotX} cy={layout.pivotY} r="46" fill={COLORS.ink} />
-          <circle cx={layout.pivotX} cy={layout.pivotY} r="20" fill={COLORS.red} />
-
-          {/* End date labels */}
-          <text
-            x={layout.pivotX - layout.radius - 10}
-            y={layout.pivotY + 42}
-            fill={COLORS.ink}
-            fontSize="16"
-            fontWeight={600}
-            fontFamily="var(--font-mono)"
-            textAnchor="middle"
-          >
-            {mapped.firstActivityLabel}
-          </text>
-          <text
-            x={layout.pivotX + layout.radius + 10}
-            y={layout.pivotY + 42}
-            fill={COLORS.ink}
-            fontSize="16"
-            fontWeight={600}
-            fontFamily="var(--font-mono)"
-            textAnchor="middle"
-          >
-            {mapped.todayLabel}
+            {mapped.variant === 'empty' ? '0%' : mapped.countPctDisplay}
           </text>
         </g>
 
-        {/* 2-swatch Legend */}
-        <g transform={`translate(${layout.legendX}, ${layout.legendY})`}>
-          <rect x="0" y="0" width="18" height="18" rx="4" fill={COLORS.primaryBlue} />
-          <text x="28" y="15" fill={COLORS.ink} fontSize="18" fontWeight={600}>
-            share of tokens (count)
-          </text>
-          <rect x="290" y="0" width="18" height="18" rx="4" fill={COLORS.yellow} />
-          <text x="318" y="15" fill={COLORS.ink} fontSize="18" fontWeight={600}>
-            share of value (USD)
-          </text>
-        </g>
+        {/* Bottom-right framed #gears preview card stack with live meshed gears */}
+        {cardEnter > 0.02 && (
+          <g
+            transform={`translate(${layout.cardX + layout.cardW * 0.5}, ${layout.cardY + layout.cardH * 0.5}) scale(${cardEnter}) translate(${-(layout.cardX + layout.cardW * 0.5)}, ${-(layout.cardY + layout.cardH * 0.5)})`}
+          >
+            {/* Fanned deck cards underneath */}
+            <rect
+              x={layout.cardX - 10}
+              y={layout.cardY + 10}
+              width={layout.cardW}
+              height={layout.cardH}
+              rx={16}
+              fill={PRINT_PALETTE.paper}
+              transform={`rotate(-4.2 ${layout.cardX + layout.cardW * 0.5} ${layout.cardY + layout.cardH * 0.5})`}
+              opacity={0.9}
+            />
+            <rect
+              x={layout.cardX + 8}
+              y={layout.cardY + 6}
+              width={layout.cardW}
+              height={layout.cardH}
+              rx={16}
+              fill={PRINT_PALETTE.yellow}
+              transform={`rotate(2.6 ${layout.cardX + layout.cardW * 0.5} ${layout.cardY + layout.cardH * 0.5})`}
+              opacity={0.92}
+            />
 
-        {/* Bottom-right Small Monitor Teaser with fanned deck (hidden on 9:16 per §13.3) */}
-        {layout.showMonitor && (
-          <g transform={`translate(${layout.monitorX - 110}, ${layout.monitorY - 75})`}>
-            {/* Fanned colourful cards behind monitor */}
-            <rect x="26" y="-22" width="170" height="110" rx="8" fill={COLORS.red} transform="rotate(-14 110 75)" />
-            <rect x="28" y="-20" width="170" height="110" rx="8" fill={COLORS.yellow} transform="rotate(-7 110 75)" />
-            <rect x="30" y="-18" width="170" height="110" rx="8" fill={COLORS.primaryBlue} transform="rotate(6 110 75)" />
-
-            {/* Bezel 220x150 */}
-            <rect x="0" y="0" width="220" height="150" rx="14" fill={COLORS.ink} />
-            <rect x="12" y="12" width="196" height="126" rx="8" fill={COLORS.mint} />
-
-            {/* Two live meshing mini gears */}
-            <g transform={`rotate(${miniRotA} 76 78)`}>
-              <path d={miniGearPath(76, 78, 36, 12)} fill={COLORS.ink} />
-              <circle cx="76" cy="78" r="10" fill={COLORS.red} />
-            </g>
-            <g transform={`rotate(${miniRotB} 142 78)`}>
-              <path d={miniGearPath(142, 78, 28, 10)} fill={COLORS.red} />
-              <circle cx="142" cy="78" r="8" fill={COLORS.yellow} />
+            {/* Main #gears preview card */}
+            <g filter="url(#gauge-card-shadow)">
+              <rect
+                x={layout.cardX}
+                y={layout.cardY}
+                width={layout.cardW}
+                height={layout.cardH}
+                rx={16}
+                fill={PRINT_PALETTE.mint}
+                stroke={PRINT_PALETTE.ink}
+                strokeWidth={5}
+              />
+              <g transform={`translate(${layout.cardX + layout.cardW * 0.36}, ${layout.cardY + layout.cardH * 0.55}) rotate(${miniRotA})`}>
+                <path d={miniGearPath(0, 0, layout.cardH * 0.31, 16)} fill={PRINT_PALETTE.ink} />
+                <circle cx={0} cy={0} r={layout.cardH * 0.14} fill={PRINT_PALETTE.red} />
+              </g>
+              <g transform={`translate(${layout.cardX + layout.cardW * 0.67}, ${layout.cardY + layout.cardH * 0.42}) rotate(${miniRotB})`}>
+                <path d={miniGearPath(0, 0, layout.cardH * 0.21, 11)} fill={PRINT_PALETTE.stripeBlueA} />
+                <circle cx={0} cy={0} r={layout.cardH * 0.08} fill={PRINT_PALETTE.yellow} />
+              </g>
+              <text
+                x={layout.cardX + 24}
+                y={layout.cardY + 38}
+                fill={PRINT_PALETTE.ink}
+                fontFamily="var(--font-mono)"
+                fontWeight={600}
+                fontSize={16}
+              >
+                NEXT · MACHINE
+              </text>
             </g>
           </g>
         )}
       </svg>
+
+      {/* Multiplied paper grain stock overlay */}
+      {grainUrl && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage: `url(${grainUrl})`,
+            backgroundRepeat: 'repeat',
+            backgroundSize: '512px 512px',
+            mixBlendMode: 'multiply',
+            opacity: 0.15,
+          }}
+        />
+      )}
     </div>
   )
 }
