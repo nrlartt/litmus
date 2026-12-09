@@ -37,3 +37,10 @@
 - **Live `/api/story/A8A9GoxfmcjY2QAQ8tYS98SqDBF6hUFDmxAKBsLw29sL` latency**:
   - Uncached NDJSON stream: first event `33 ms` (<100 ms target), complete `StoryJSON` `11,322 ms` (hash `4b0023fc0880132c3e939cb2cc13f5e75ea38d48f83d030ff22c45d51a4e39f1`).
   - Cached NDJSON stream: first event `20 ms`, total `21 ms` (<=300 ms target, matching hash).
+
+## M2 Player Shell, Scene 0 & Scene 8 Notes (2026-12-09)
+- **React 19 `react-hooks/immutability` + R3F**: `eslint-config-next@16.5.1` enforces React Compiler immutability rules against mutating `useMemo` values or hook-returned `camera`. In `00-report` and `08-signature`, Three.js `CanvasTexture` / `ShaderMaterial` references live in `useEffect`-managed refs (`texRef`, `skyMatRef`, `slideMatRef`), and `useFrame(state => ...)` mutates `state.camera` directly.
+- **`next/font/google` Canvas2D font resolution**: `next/font/google` registers hashed internal font-family names (`__Instrument_Serif_*`), not literal `"Instrument Serif"`. Added `resolveCssFontFamily` (`src/film/scenes/00-report/slideCanvas.ts`) reading computed CSS font-family strings after `document.fonts.ready` so Slide 2 (`#report`) and Signature (`#signature`) canvases match DOM typography identically.
+- **`#report` DOM→3D swap continuity**: Holding Slide 2's `SelectionBox` across `7.1 s` until `7.2 s` (when the 3D tumble begins) and rendering Slide 2 on a pixel-matched Canvas2D → unlit `MeshBasicMaterial` plane kept Playwright's measured `7.05 s` vs `7.15 s` stage diff at **`0.978%`** (`< 1.0%` target).
+- **`SelectionBox` scene-switch safety**: `setTimeState` clears `selectionBox` atomically on scene transitions and `SelectionBox` cancels active GSAP tweens via `gsap.killTweensOf(el)` so fast scrubbing or chapter jumps never leave orphaned selection rectangles across scenes.
+- **Landing route alert disambiguation**: Next.js injects `#__next-route-announcer__` with `role="alert"`; added `data-testid="landing-error"` on `LandingForm` error alerts.
