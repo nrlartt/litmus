@@ -10,6 +10,7 @@ import type { StoryJSON } from '@/src/story/types'
 import { aspectToNumber, fitCamera } from '../camera/fitCamera'
 import { ALGAE_FRAGMENT, ALGAE_VERTEX } from '../shaders/algae.glsl'
 import { CAUSTICS_FRAGMENT, CAUSTICS_VERTEX } from '../shaders/caustics.glsl'
+import { GOD_RAYS_FRAGMENT, GOD_RAYS_VERTEX } from '../shaders/godRays.glsl'
 import { OCEAN_SKY_FRAGMENT, OCEAN_SKY_VERTEX } from '../shaders/oceanSky.glsl'
 import {
   UNDERWATER_SURFACE_FRAGMENT,
@@ -18,6 +19,7 @@ import {
 import { useFilmStore } from '../store'
 import { clamp01, lerp, projectBoxToStagePct, projectWorldPointToStagePct } from '../utils/color'
 import { resolveCssFontFamily } from './00-report/slideCanvas'
+import { AnchorChain } from './02-boat/anchorChain'
 import {
   createBoatCreaseGeometry,
   createFoldedSquareGeometry,
@@ -164,6 +166,7 @@ export function OceanWorld({
   const underWaterMeshRef = useRef<THREE.Mesh>(null)
   const underwaterCurtainRef = useRef<THREE.Mesh>(null)
   const sunShaftsGroupRef = useRef<THREE.Group>(null)
+  const godRayMatRefs = useRef<Array<THREE.ShaderMaterial | null>>([])
   const bubblesMeshRef = useRef<THREE.InstancedMesh>(null)
   const buoysGroupRef = useRef<THREE.Group>(null)
 
@@ -215,6 +218,15 @@ export function OceanWorld({
     }),
     [sunDirVec],
   )
+  const godRayUniformsList = useMemo(
+    () =>
+      Array.from({ length: 8 }, (_, i) => ({
+        uTime: { value: i * 0.7 },
+        uOpacity: { value: 0.24 },
+        uColor: { value: new THREE.Color('#6AF2EE') },
+      })),
+    [],
+  )
 
   // 1. Setup Three.js procedural boat geometries, paper normal map, sail decal, and PMREM environment
   useEffect(() => {
@@ -232,8 +244,9 @@ export function OceanWorld({
 
     if (boatGroupRef.current) {
       boatGroupRef.current.traverse(obj => {
-        if ((obj as THREE.Mesh).isMesh && (obj as THREE.Mesh).name === 'hull') {
-          ;(obj as THREE.Mesh).geometry = boatGeo
+        const m = obj as THREE.Mesh
+        if (m.isMesh && (m.name === 'hull' || m.name === 'hull-reflection')) {
+          m.geometry = boatGeo
         }
       })
     }
@@ -638,14 +651,22 @@ export function OceanWorld({
       }
     }
 
-    // 4b. Volumetric sun shafts & ascending micro-bubbles underwater
+    // 4b. Volumetric feathered GLSL sun shafts & ascending micro-bubbles underwater
     const showShafts = tMaster >= 29.8
     if (sunShaftsGroupRef.current) {
       sunShaftsGroupRef.current.visible = showShafts
-      if (showShafts && !reducedMotion) {
-        sunShaftsGroupRef.current.children.forEach((child, idx) => {
-          child.rotation.z = Math.sin(tMaster * 0.35 + idx * 1.1) * 0.06 - 0.14
+      if (showShafts) {
+        const op = tMaster >= 42 ? 0.34 : 0.24
+        godRayMatRefs.current.forEach((mat, idx) => {
+          if (!mat) return
+          mat.uniforms.uTime.value = (reducedMotion ? 0 : tMaster) + idx * 0.7
+          mat.uniforms.uOpacity.value = op
         })
+        if (!reducedMotion) {
+          sunShaftsGroupRef.current.children.forEach((child, idx) => {
+            child.rotation.z = Math.sin(tMaster * 0.32 + idx * 1.1) * 0.04 - 0.16
+          })
+        }
       }
     }
 
@@ -957,6 +978,23 @@ export function OceanWorld({
             side={THREE.DoubleSide}
           />
         </mesh>
+
+        {/* Translucent inverted reflection under the waterline during #surface */}
+        <mesh
+          name="hull-reflection"
+          position={[0, -0.02, 0]}
+          scale={[1, -0.72, 1]}
+          visible={sceneId === 'surface'}
+        >
+          <bufferGeometry />
+          <meshBasicMaterial
+            color="#D9F3F5"
+            transparent
+            opacity={0.22}
+            depthWrite={false}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
         <lineSegments ref={creaseLineRef}>
           <bufferGeometry />
           <lineBasicMaterial color="#D8D2C4" />
@@ -1080,22 +1118,35 @@ export function OceanWorld({
         />
       </points>
 
-      {/* Volumetric Sun Shafts cleanly below y = 0 water surface */}
+      {/* Cast-iron Anchor & swaying stud chain descending from the hero boat during #surface / #deep */}
+      <AnchorChain
+        masterTimeRef={masterTimeRef}
+        reducedMotion={reducedMotion}
+        visible={sceneId === 'surface' || sceneId === 'deep'}
+      />
+
+      {/* Volumetric Feathered GLSL Sun Shafts cleanly below y = 0 */}
       <group ref={sunShaftsGroupRef} visible={false}>
         {[
-          [-3.4, -3.55, -2.5, 1.15],
-          [-1.5, -3.6, -4.0, 1.45],
-          [0.2, -3.55, -3.2, 1.7],
-          [2.1, -3.65, -5.0, 1.3],
-          [4.0, -3.55, -2.8, 1.15],
-          [-0.6, -3.6, -6.5, 1.5],
+          [-3.8, -3.4, -2.2, 1.8],
+          [-2.1, -3.5, -3.8, 2.3],
+          [-0.4, -3.45, -2.6, 2.6],
+          [1.3, -3.55, -4.6, 2.1],
+          [3.1, -3.45, -2.9, 1.9],
+          [4.6, -3.5, -5.2, 2.2],
+          [-1.2, -3.6, -6.2, 2.5],
+          [2.2, -3.55, -6.8, 2.3],
         ].map(([x, y, z, w], i) => (
-          <mesh key={`shaft-${i}`} position={[x, y, z]} rotation={[0, 0, -0.14]} renderOrder={1}>
-            <planeGeometry args={[w, 6.2]} />
-            <meshBasicMaterial
-              color={COLORS.foam}
+          <mesh key={`shaft-${i}`} position={[x, y, z]} rotation={[0, 0, -0.16]} renderOrder={1}>
+            <planeGeometry args={[w, 6.4]} />
+            <shaderMaterial
+              ref={el => {
+                godRayMatRefs.current[i] = el
+              }}
+              vertexShader={GOD_RAYS_VERTEX}
+              fragmentShader={GOD_RAYS_FRAGMENT}
+              uniforms={godRayUniformsList[i]}
               transparent
-              opacity={sceneId === 'deep' ? 0.14 : 0.09}
               blending={THREE.AdditiveBlending}
               depthWrite={false}
               side={THREE.DoubleSide}

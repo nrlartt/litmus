@@ -15,6 +15,7 @@ import { useFilmStore } from '../../store'
 import { clamp01, lerp, projectBoxToStagePct } from '../../utils/color'
 import { resolveCssFontFamily } from '../00-report/slideCanvas'
 import { mapTowerData } from './mapping'
+import { CityScape, CurveStaircase } from './cityscape'
 
 function easePower2InOut(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
@@ -72,11 +73,11 @@ function buildChartGeometries(
   const fillPositions: number[] = []
   const fillColors: number[] = []
 
-  const halfWidth = 0.032
+  const halfWidth = 0.036
   const baseBottom = -faceHeight * 0.45
-  const fillR = 0.898
-  const fillG = 0.282
-  const fillB = 0.302
+  const fillR = 0.761 // rich crimson fill on cream concrete
+  const fillG = 0.2
+  const fillB = 0.227
 
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i]
@@ -134,9 +135,9 @@ function createStudioGridTexture(): THREE.CanvasTexture {
   c.height = 512
   const ctx = c.getContext('2d')
   if (ctx) {
-    ctx.fillStyle = '#E4E9F2'
+    ctx.fillStyle = '#E3DED5'
     ctx.fillRect(0, 0, 512, 512)
-    ctx.strokeStyle = 'rgba(140, 155, 180, 0.28)'
+    ctx.strokeStyle = 'rgba(120, 110, 95, 0.22)'
     ctx.lineWidth = 2
     const step = 64
     for (let i = 0; i <= 512; i += step) {
@@ -153,8 +154,37 @@ function createStudioGridTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(c)
   tex.wrapS = THREE.RepeatWrapping
   tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(16, 16)
+  tex.repeat.set(48, 48)
   tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
+function createTowerPanelTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 256
+  const ctx = c.getContext('2d')
+  if (ctx) {
+    ctx.fillStyle = '#F1ECE4'
+    ctx.fillRect(0, 0, 256, 256)
+    ctx.strokeStyle = 'rgba(110, 100, 88, 0.16)'
+    ctx.lineWidth = 2
+    for (let i = 0; i <= 256; i += 32) {
+      ctx.beginPath()
+      ctx.moveTo(i, 0)
+      ctx.lineTo(i, 256)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(0, i)
+      ctx.lineTo(256, i)
+      ctx.stroke()
+    }
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 4
   return tex
 }
 
@@ -202,6 +232,10 @@ export function TowerScene3D({
 
   const mapped = useMemo(() => mapTowerData(story), [story])
   const H = mapped.heightMeters
+  const curveValues = useMemo(
+    () => (story.curve30d.points ?? []).map(p => p.usd),
+    [story.curve30d.points],
+  )
 
   useEffect(() => {
     setDebugMapping(mapped.debugText)
@@ -209,8 +243,8 @@ export function TowerScene3D({
 
   const skyUniforms = useMemo(
     () => ({
-      uZenithColor: { value: new THREE.Color(COLORS.skyZenith) },
-      uHorizonColor: { value: new THREE.Color(COLORS.skyHorizon) },
+      uZenithColor: { value: new THREE.Color('#B9C9D8') },
+      uHorizonColor: { value: new THREE.Color('#F3EDE3') },
       uOpacity: { value: 1 },
     }),
     [],
@@ -222,6 +256,7 @@ export function TowerScene3D({
   const fillMeshRef = useRef<THREE.Mesh>(null)
   const cloudMatRefs = useRef<Array<THREE.SpriteMaterial | null>>([])
   const groundMatRef = useRef<THREE.MeshStandardMaterial>(null)
+  const towerMatRef = useRef<THREE.MeshStandardMaterial>(null)
   const unavailMatRef = useRef<THREE.MeshBasicMaterial>(null)
   const chartCountsRef = useRef({ lineVerts: 0, fillVerts: 0, segCount: 0 })
   const lastBoxKeyRef = useRef('')
@@ -240,11 +275,18 @@ export function TowerScene3D({
       groundMatRef.current.map = gridTex
       groundMatRef.current.needsUpdate = true
     }
+    const panelTex = createTowerPanelTexture()
+    panelTex.repeat.set(1, Math.max(1, Math.round(H / 3)))
+    if (towerMatRef.current) {
+      towerMatRef.current.map = panelTex
+      towerMatRef.current.needsUpdate = true
+    }
     return () => {
       tex.dispose()
       gridTex.dispose()
+      panelTex.dispose()
     }
-  }, [])
+  }, [H])
 
   // Chart ribbon & gradient area-fill geometries
   useEffect(() => {
@@ -455,7 +497,8 @@ export function TowerScene3D({
 
   return (
     <>
-      <color attach="background" args={[COLORS.skyHorizon]} />
+      <color attach="background" args={['#F3EDE3']} />
+      <fog attach="fog" args={['#EFE9DF', 30, 150]} />
 
       {/* Sky dome */}
       <mesh renderOrder={-2}>
@@ -483,41 +526,44 @@ export function TowerScene3D({
         </sprite>
       ))}
 
-      {/* Lighting */}
-      <ambientLight intensity={0.35} />
-      <hemisphereLight args={['#D6E4FF', '#8C9099', 0.9]} />
-      <directionalLight color="#BFD6FF" intensity={0.95} position={[-6, 12, -10]} />
+      {/* Lighting: warm low sun raking across the city for long readable shadows */}
+      <ambientLight intensity={0.45} />
+      <hemisphereLight args={['#F4F1EA', '#B8B0A4', 0.85]} />
+      <directionalLight color="#DCE6F2" intensity={0.6} position={[-10, 8, -12]} />
       <directionalLight
-        color="#FFF3DF"
-        intensity={2.2}
-        position={[8, 14, 6]}
+        color="#FFF0DA"
+        intensity={2.4}
+        position={[-14, 12, 9]}
         castShadow={gpuTier !== 'low'}
         shadow-mapSize-width={gpuTier === 'high' ? 2048 : 1024}
         shadow-mapSize-height={gpuTier === 'high' ? 2048 : 1024}
-        shadow-camera-left={-10}
-        shadow-camera-right={10}
-        shadow-camera-top={16}
-        shadow-camera-bottom={-4}
+        shadow-camera-left={-24}
+        shadow-camera-right={24}
+        shadow-camera-top={24}
+        shadow-camera-bottom={-8}
+        shadow-camera-far={80}
+        shadow-bias={-0.0004}
       />
 
-      {/* Architectural studio tile ground */}
+      {/* Warm concrete plaza ground */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
-        <circleGeometry args={[60, 64]} />
-        <meshStandardMaterial ref={groundMatRef} color="#E6EBF3" roughness={0.92} metalness={0.05} />
+        <circleGeometry args={[160, 64]} />
+        <meshStandardMaterial ref={groundMatRef} color="#E8E3DA" roughness={0.95} metalness={0} />
       </mesh>
 
-      {/* Distant minimalist mist monoliths for horizon parallax */}
-      {[
-        { pos: [-11.5, 4.2, -18] as [number, number, number], args: [2.4, 8.4, 2.4] as [number, number, number] },
-        { pos: [12.5, 5.8, -22] as [number, number, number], args: [2.8, 11.6, 2.8] as [number, number, number] },
-        { pos: [-16.0, 2.6, -14] as [number, number, number], args: [1.8, 5.2, 1.8] as [number, number, number] },
-        { pos: [9.2, 3.0, -16] as [number, number, number], args: [2.0, 6.0, 2.0] as [number, number, number] },
-      ].map((m, i) => (
-        <mesh key={`mist-mono-${i}`} position={m.pos}>
-          <boxGeometry args={m.args} />
-          <meshStandardMaterial color="#C8D6EE" roughness={0.95} transparent opacity={0.45} />
-        </mesh>
-      ))}
+      {/* Low-poly white city, red accent blocks, faceted mountains */}
+      <CityScape seed={story.seed} towerH={H} lowTier={gpuTier === 'low'} />
+
+      {/* Domino staircase: one slab per day of the 30d curve */}
+      {mapped.variant === 'normal' && (
+        <CurveStaircase
+          values={curveValues}
+          towerH={H}
+          masterTimeRef={masterTimeRef}
+          reducedMotion={reducedMotion}
+          lowTier={gpuTier === 'low'}
+        />
+      )}
 
       {gpuTier !== 'low' && (
         <ContactShadows
@@ -529,25 +575,17 @@ export function TowerScene3D({
         />
       )}
 
-      {/* Monolith Tower + slim #2B66FA vertical bevel rim accent strips */}
+      {/* Monolith Tower: pale concrete panel slab like the reference hero building */}
       <RoundedBox
         args={[3, H, 3]}
-        radius={0.06}
+        radius={0.04}
         smoothness={3}
         position={[0, H / 2, 0]}
         castShadow={gpuTier !== 'low'}
         receiveShadow
       >
-        <meshStandardMaterial color="#1E222B" roughness={0.46} metalness={0.32} />
+        <meshStandardMaterial ref={towerMatRef} color="#ECE7DF" roughness={0.86} metalness={0} />
       </RoundedBox>
-      <mesh position={[-1.475, H / 2, 1.48]}>
-        <boxGeometry args={[0.022, Math.max(0.5, H - 0.12), 0.022]} />
-        <meshBasicMaterial color={COLORS.primaryBlue} transparent opacity={0.72} />
-      </mesh>
-      <mesh position={[1.475, H / 2, 1.48]}>
-        <boxGeometry args={[0.022, Math.max(0.5, H - 0.12), 0.022]} />
-        <meshBasicMaterial color={COLORS.primaryBlue} transparent opacity={0.72} />
-      </mesh>
 
       {/* Chart Face Group at z = 1.502 */}
       <group position={[0, mapped.faceCenterY, 1.502]}>
@@ -555,7 +593,7 @@ export function TowerScene3D({
         {gridYs.map((gy, idx) => (
           <mesh key={idx} position={[0, gy, 0]}>
             <planeGeometry args={[2.52, 0.008]} />
-            <meshBasicMaterial color="#2A2E36" />
+            <meshBasicMaterial color="#B9B2A7" />
           </mesh>
         ))}
 
@@ -573,7 +611,7 @@ export function TowerScene3D({
 
             <mesh ref={lineMeshRef}>
               <bufferGeometry />
-              <meshBasicMaterial color={COLORS.chartRed} toneMapped={false} side={THREE.DoubleSide} />
+              <meshBasicMaterial color={COLORS.down} toneMapped={false} side={THREE.DoubleSide} />
             </mesh>
           </>
         ) : (

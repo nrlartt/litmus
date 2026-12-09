@@ -18,38 +18,49 @@ vec2 hash22(vec2 p) {
   return fract(sin(p) * 43758.5453);
 }
 
-float voronoiF1(vec2 x) {
+// Returns vec2(f1, f2) so F2 - F1 traces crisp Voronoi cell ridges (natural water caustics)
+vec2 voronoiF1F2(vec2 x, float timeOffset) {
   vec2 n = floor(x);
   vec2 f = fract(x);
-  float m = 8.0;
+  float f1 = 8.0;
+  float f2 = 8.0;
   for (int j = -1; j <= 1; j++) {
     for (int i = -1; i <= 1; i++) {
       vec2 g = vec2(float(i), float(j));
       vec2 o = hash22(n + g);
-      o = 0.5 + 0.45 * sin(uTime * 0.7 + 6.2831 * o);
+      o = 0.5 + 0.44 * sin(uTime * 0.65 + timeOffset + 6.2831 * o);
       vec2 r = g - f + o;
-      float d = dot(r, r);
-      m = min(m, d);
+      float d = sqrt(dot(r, r));
+      if (d < f1) {
+        f2 = f1;
+        f1 = d;
+      } else if (d < f2) {
+        f2 = d;
+      }
     }
   }
-  return sqrt(m);
+  return vec2(f1, f2);
 }
 
 void main() {
-  vec2 uv = vWorldPos.xz * 0.22;
-  float c1 = voronoiF1(uv * 3.5 + vec2(uTime * 0.06, uTime * 0.04));
-  float c2 = voronoiF1(uv * 4.3 - vec2(uTime * 0.05, -uTime * 0.03) + 13.7);
-  float caustic = pow(1.0 - min(c1, c2), 6.0) * 0.9;
+  vec2 uv = vWorldPos.xz * 0.25;
+  vec2 layerA = voronoiF1F2(uv * 3.4 + vec2(uTime * 0.045, uTime * 0.03), 0.0);
+  vec2 layerB = voronoiF1F2(uv * 4.7 - vec2(uTime * 0.035, -uTime * 0.025) + 17.3, 2.1);
 
-  vec3 baseCol = vec3(0.169, 0.435, 0.451); // #2B6F73
-  vec3 col = baseCol + vec3(0.85, 0.98, 1.0) * caustic * uCausticIntensity;
+  float webA = pow(1.0 - clamp((layerA.y - layerA.x) * 1.45, 0.0, 1.0), 5.0);
+  float webB = pow(1.0 - clamp((layerB.y - layerB.x) * 1.35, 0.0, 1.0), 4.5);
+  float caustic = clamp(webA * 0.95 + webB * 0.72, 0.0, 1.35);
 
-  // Exponential underwater fog matching §10.3: mix(color, #0F5F68, 1 - exp(-0.12 * depth * viewDist))
+  vec3 baseCol = vec3(0.062, 0.255, 0.282); // Deep teal sand (#104148)
+  vec3 webCol = vec3(0.54, 0.96, 0.94);     // Bright cyan-turquoise filaments
+  vec3 col = baseCol + webCol * caustic * uCausticIntensity;
+
+  // Exponential underwater fog matching §10.3
   float viewDist = length(uCamPos - vWorldPos);
   float depthBelow = max(0.0, -vWorldPos.y);
-  float fogAmt = 1.0 - exp(-0.025 * depthBelow * viewDist);
-  vec3 fogCol = vec3(0.059, 0.373, 0.408); // #0F5F68
-  col = mix(col, fogCol, clamp(fogAmt, 0.0, 0.96));
+  float fogAmt = 1.0 - exp(-0.022 * depthBelow * viewDist);
+  vec3 fogCol = vec3(0.048, 0.325, 0.365); // Deep submerged teal
+  col = mix(col, fogCol, clamp(fogAmt, 0.0, 0.94));
 
   gl_FragColor = vec4(col, 1.0);
 }

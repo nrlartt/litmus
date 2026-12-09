@@ -39,20 +39,41 @@ export function SurfaceOverlay2D({ story }: { story: StoryJSON }) {
 
   return (
     <div data-testid="scene-surface-2d" className="pointer-events-none absolute inset-0 z-20">
-      {/* Waterline refracted meniscus strip (#BFE9F0 at alpha 0.8) */}
+      {/* Wavy glowing cyan-white waterline meniscus strip */}
       <div
         aria-hidden="true"
-        className="absolute inset-x-0"
+        className="pointer-events-none absolute inset-x-0"
         style={{
           top: `${hud.waterlinePct}%`,
-          height: '6px',
+          height: '22px',
           transform: 'translateY(-50%)',
-          background:
-            'linear-gradient(90deg, rgba(191,233,240,0.65) 0%, rgba(232,251,255,0.88) 50%, rgba(191,233,240,0.65) 100%)',
-          boxShadow: '0 0 18px rgba(191, 233, 240, 0.55)',
-          opacity: localTime > 10.6 ? Math.max(0, 1 - (localTime - 10.6) / 0.8) : 0.85,
+          opacity: localTime > 10.6 ? Math.max(0, 1 - (localTime - 10.6) / 0.8) : 0.92,
         }}
-      />
+      >
+        <svg viewBox="0 0 1200 22" preserveAspectRatio="none" className="h-full w-full">
+          <defs>
+            <linearGradient id="surface-meniscus-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#94EFF2" stopOpacity="0.6" />
+              <stop offset="50%" stopColor="#ECFCFF" stopOpacity="0.95" />
+              <stop offset="100%" stopColor="#94EFF2" stopOpacity="0.6" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M0,11 Q150,3 300,11 T600,11 T900,11 T1200,11"
+            fill="none"
+            stroke="url(#surface-meniscus-grad)"
+            strokeWidth="7"
+            strokeLinecap="round"
+          />
+          <path
+            d="M0,13 Q150,6 300,13 T600,13 T900,13 T1200,13"
+            fill="none"
+            stroke="#1BA3AB"
+            strokeOpacity="0.5"
+            strokeWidth="2"
+          />
+        </svg>
+      </div>
 
       {/* Top-left above-surface headline with sunset contrast scrim */}
       <div
