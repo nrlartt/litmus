@@ -14,8 +14,10 @@ import { TowerOverlay2D } from './scenes/01-tower'
 import { BoatOverlay2D } from './scenes/02-boat'
 import { SurfaceOverlay2D } from './scenes/03-surface'
 import { DeepOverlay2D } from './scenes/04-deep'
+import { GaugeScene2D } from './scenes/05-gauge'
+import { GearsScene2D } from './scenes/06-gears'
+import { SwarmScene2D } from './scenes/07-swarm'
 import { evalSignaturePhase } from './scenes/08-signature/timeline'
-import { InterimScene } from './scenes/InterimScene'
 import {
   type AspectRatio,
   detectDefaultAspect,
@@ -377,9 +379,9 @@ export function Player({ story }: { story: StoryJSON }) {
         {sceneId === 'boat' && <BoatOverlay2D story={story} />}
         {sceneId === 'surface' && <SurfaceOverlay2D story={story} />}
         {sceneId === 'deep' && <DeepOverlay2D story={story} />}
-        {(sceneId === 'gauge' || sceneId === 'gears' || sceneId === 'swarm') && (
-          <InterimScene story={story} />
-        )}
+        {sceneId === 'gauge' && <GaugeScene2D story={story} />}
+        {sceneId === 'gears' && <GearsScene2D story={story} />}
+        {sceneId === 'swarm' && <SwarmScene2D story={story} />}
 
         {/* Single persistent WebGL <Canvas> */}
         <Stage3D story={story} masterTimeRef={masterTimeRef} />

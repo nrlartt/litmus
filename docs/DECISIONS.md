@@ -55,3 +55,10 @@
   - `#boat`: `1–17` draw calls, `12–3,886` triangles
   - `#surface`: `14–34` draw calls, `1,720–9,896` triangles
   - `#deep`: `9–31` draw calls, `1,694–8,856` triangles (well under `<= 80` Low budget)
+
+## M4 2D Kinetic SVG Scenes (`#gauge`, `#gears`, `#swarm`) Notes (2026-12-09)
+- **Three Hand-Authored SVG Aspect Layouts**: `05-gauge`, `06-gears`, and `07-swarm` define explicit viewBox layouts per stage ratio (`1920x1080` `16:9`, `1080x1080` `1:1`, `1080x1920` `9:16`) instead of scaling a single desktop artboard, keeping headlines, counters, legends, and bottom safe areas free of collisions across portrait and square frames.
+- **Meshed Spur Gear Phase Solver (`src/film/scenes/06-gears/gearPath.ts`)**: Generates trapezoid tooth profiles (`toothHeight = 0.12r`, `rootRadius = 0.88r`) with centre spacing `(rA + rB) * 0.96` (`355.2 px` / `249.6 px`) and computes contact-angle rotation phase `thetaAB + PI - PI/N_B - (N_A/N_B)*(rotA - thetaAB)` deterministically from `masterTime` (`log10(txPerDay)` velocity mapping).
+- **WCAG AA Belt Palette**: Conveyor belt token badges use `#2B66FA` (`primaryBlue`) + `#FFFFFF`, `#C2333A` (`down`) + `#FFFFFF`, `#FFC93C` (`yellow`) + `#111111`, and `#FFFFFF` (with `2px #111111` border) + `#111111` so every symbol pill exceeds WCAG AA 4.5:1 contrast.
+- **Concentric Rings & 3-Segment IK Arms (`src/film/scenes/07-swarm/`)**: `solveThreeSegmentArm` solves analytic 2-bone IK (`L1=180`, `L2=140`) behind a `90 px` forearm/2-finger gripper targeting ring label anchors every `2.2 s`. Concentric notched rings draw center-out (`0.07 s` stagger, `expo.out`), with left/right leader anchors ordered monotonically so leader lines never cross.
+- **Standalone Static Asset Parity**: With `output: "standalone"` in `next.config.ts`, running `node .next/standalone/server.js` directly requires `.next/static` (and `public` if present) copied into `.next/standalone/.next/static` so client chunks hydrate (`window.__WP_DEBUG__`).
