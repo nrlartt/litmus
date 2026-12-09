@@ -40,6 +40,7 @@ export interface FilmState {
   helpOpen: boolean
   sealedSig: string | null
   selectionBox: SelectionBoxRect | null
+  debugMapping: string
   perfStats: PerfStats
   setTimeState: (sceneId: SceneId, sceneIndex: number, masterTime: number, sceneLocalTime: number) => void
   setPlaying: (playing: boolean) => void
@@ -54,6 +55,7 @@ export interface FilmState {
   setHelpOpen: (open: boolean) => void
   setSealedSig: (sig: string | null) => void
   setSelectionBox: (box: SelectionBoxRect | null) => void
+  setDebugMapping: (msg: string) => void
   setPerfStats: (stats: PerfStats) => void
 }
 
@@ -83,6 +85,7 @@ export const useFilmStore = create<FilmState>(set => ({
   helpOpen: false,
   sealedSig: null,
   selectionBox: null,
+  debugMapping: '',
   perfStats: { fps: 60, drawCalls: 0, triangles: 0, textures: 0 },
 
   setTimeState: (sceneId, sceneIndex, masterTime, sceneLocalTime) =>
@@ -118,6 +121,7 @@ export const useFilmStore = create<FilmState>(set => ({
   setHelpOpen: helpOpen => set({ helpOpen }),
   setSealedSig: sealedSig => set({ sealedSig }),
   setSelectionBox: selectionBox => set({ selectionBox }),
+  setDebugMapping: debugMapping => set({ debugMapping }),
   setPerfStats: perfStats => set({ perfStats }),
 }))
 

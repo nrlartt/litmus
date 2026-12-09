@@ -6,61 +6,34 @@ import type { StoryJSON } from '@/src/story/types'
 import { useFilmStore } from '../store'
 
 /**
- * Clean StoryJSON-driven placeholders for scenes 1-7 until M3 (3D ocean/tower)
- * and M4 (2D gauge/gears/swarm) replace each module cleanly.
+ * Clean StoryJSON-driven placeholders for scenes 5-7 (gauge, gears, swarm) until M4.
  */
 export function InterimScene({ story }: { story: StoryJSON }) {
   const sceneId = useFilmStore(s => s.sceneId)
   const setSelectionBox = useFilmStore(s => s.setSelectionBox)
+  const setDebugMapping = useFilmStore(s => s.setDebugMapping)
 
   useEffect(() => {
     setSelectionBox(null)
-  }, [sceneId, setSelectionBox])
+    if (sceneId === 'gauge') {
+      setDebugMapping(
+        `gauge (M4 placeholder): ${story.longTail.under1kLiquidityCount} <$1k liq | count=${story.longTail.countPct.display}`,
+      )
+    } else if (sceneId === 'gears') {
+      setDebugMapping(
+        `gears (M4 placeholder): ${story.activity.txPerDay.display} tx/d | ${story.activity.tx30d.display} tx30d`,
+      )
+    } else if (sceneId === 'swarm') {
+      setDebugMapping(
+        `swarm (M4 placeholder): ${story.activity.distinctSwapped30d.display} swapped | ${story.rings.length} rings`,
+      )
+    }
+  }, [sceneId, setSelectionBox, setDebugMapping, story])
 
   const cards: Record<
     string,
     { bg: string; fg: string; sub: string; title: string; stat: string; detail: string; badge: string }
   > = {
-    tower: {
-      bg: COLORS.sunsetZenith,
-      fg: '#FFF7EC',
-      sub: '#BFD6FF',
-      title: 'Total Value',
-      stat: story.totals.totalUsd.display,
-      detail: `30d change ${story.totals.change30dPct.display} \u00B7 ${story.totals.tokenCount} visible tokens`,
-      badge: 'Scene 2 (M3 3D Tower)',
-    },
-    boat: {
-      bg: COLORS.ocean,
-      fg: '#FFF7EC',
-      sub: COLORS.foam,
-      title: 'Anchor Holding',
-      stat: story.anchor ? `${story.anchor.symbol} \u00B7 ${story.anchor.valueUsd.display}` : 'Empty sea',
-      detail: story.anchor
-        ? `${story.anchor.sharePct.display} share \u00B7 7d vol ${story.anchor.vol7dPct.display}`
-        : 'No anchor position found',
-      badge: 'Scene 3 (M3 3D Paper Boat)',
-    },
-    surface: {
-      bg: COLORS.tealDeep,
-      fg: '#FFFFFF',
-      sub: '#E6FAFA',
-      title: 'Above & Below the Waterline',
-      stat: `${story.longTail.countPct.display} long tail`,
-      detail: `${story.tierCounts.surface + story.tierCounts.shallows} above surface \u00B7 ${story.longTail.count} below`,
-      badge: 'Scene 4 (M3 3D Ocean)',
-    },
-    deep: {
-      bg: '#06282E',
-      fg: '#FFFFFF',
-      sub: '#E6FAFA',
-      title: 'Looking Up from the Seabed',
-      stat: `${story.longTail.count} tokens \u00B7 ${story.longTail.valuePctDisplay}`,
-      detail: story.longTail.deadest
-        ? `Thinest pool: ${story.longTail.deadest.symbol} (${story.longTail.deadest.liquidityUsd.display})`
-        : 'All holdings sit in deep pools',
-      badge: 'Scene 5 (M3 3D Abyss)',
-    },
     gauge: {
       bg: COLORS.salmon,
       fg: COLORS.ink,

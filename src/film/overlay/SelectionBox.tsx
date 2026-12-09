@@ -107,10 +107,33 @@ export function SelectionBox() {
           {box.label}
         </div>
       )}
+      {/* Top-center Keynote rotation lollipop handle */}
+      <span
+        aria-hidden="true"
+        className="absolute left-1/2 block"
+        style={{
+          width: '1.5px',
+          height: '14px',
+          top: '-14px',
+          transform: 'translateX(-50%)',
+          backgroundColor: COLORS.select,
+        }}
+      />
+      <span
+        aria-hidden="true"
+        className="absolute left-1/2 block rounded-full bg-white"
+        style={{
+          width: '8px',
+          height: '8px',
+          top: '-17px',
+          transform: 'translateX(-50%)',
+          border: `1.5px solid ${COLORS.select}`,
+        }}
+      />
       {HANDLES.map((pos, i) => (
         <span
           key={i}
-          className="absolute block bg-white"
+          className="absolute block rounded-full bg-white"
           style={{
             width: '8px',
             height: '8px',

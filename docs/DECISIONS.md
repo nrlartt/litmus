@@ -44,3 +44,14 @@
 - **`#report` DOM→3D swap continuity**: Holding Slide 2's `SelectionBox` across `7.1 s` until `7.2 s` (when the 3D tumble begins) and rendering Slide 2 on a pixel-matched Canvas2D → unlit `MeshBasicMaterial` plane kept Playwright's measured `7.05 s` vs `7.15 s` stage diff at **`0.978%`** (`< 1.0%` target).
 - **`SelectionBox` scene-switch safety**: `setTimeState` clears `selectionBox` atomically on scene transitions and `SelectionBox` cancels active GSAP tweens via `gsap.killTweensOf(el)` so fast scrubbing or chapter jumps never leave orphaned selection rectangles across scenes.
 - **Landing route alert disambiguation**: Next.js injects `#__next-route-announcer__` with `role="alert"`; added `data-testid="landing-error"` on `LandingForm` error alerts.
+
+## M3 3D World, OceanWorld & Continuous Cutaway Notes (2026-12-09)
+- **Continuous `OceanWorld` (`src/film/scenes/OceanWorld.tsx`)**: `#boat`, `#surface`, and `#deep` share one persistent world inside `Stage3D` (`showOcean3D`) with zero scene cuts. `Water` (`three/examples/jsm/objects/Water.js`) render targets, paper normal map, sail decal texture, procedural geometries, and the single `PMREMGenerator` environment target are disposed cleanly on unmount or GPU tier change.
+- **Cutaway waterline split in `#surface`**: During `#surface` (`t = 29.5–41.0 s`), the `Water` plane slides smoothly to `z = -999.45` (placing its front edge at `z = +0.55` right alongside the hero boat) while underwater depth fog (`#0F5F68` exponential attenuation in `algae.glsl.ts` & `caustics.glsl.ts`), Voronoi seabed caustics, red authority buoys, and the DOM `#BFE9F0` refracted meniscus strip render cleanly below `y = 0`.
+- **Snell's window & `#deep` contrast**: `underwaterSurface.glsl.ts` renders an overhead `DoubleSide` portal (`smoothstep(0.84, 0.92, upDot)`) visible from the seabed (`y = -5.5..-5.0`), paired with a `#06282E` (`opacity 0.72`) glass backdrop behind the staggered `#FFFFFF` headline so text stays >12:1 contrast against the luminous sky portal.
+- **OKLab GT color scale (`src/film/utils/color.ts`)**: Piecewise-linear interpolation in OKLab across `0 (#5B6168) -> 40 (#8C8A5A) -> 70 (#3FBF7F) -> 100 (#34E39B)` (`null -> #6F7A80`), darkening seabed rocks by 25% and blooming `gtScore >= 70` algae tips.
+- **M3 Telemetry (`?debug=1`, headless Chromium SwiftShader Low tier)**:
+  - `#tower`: `17` draw calls, `3,886` triangles, `2` textures
+  - `#boat`: `1–17` draw calls, `12–3,886` triangles
+  - `#surface`: `14–34` draw calls, `1,720–9,896` triangles
+  - `#deep`: `9–31` draw calls, `1,694–8,856` triangles (well under `<= 80` Low budget)

@@ -6,7 +6,9 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { StoryJSON } from '@/src/story/types'
 import { ReportFall3D } from './scenes/00-report'
+import { TowerScene3D } from './scenes/01-tower'
 import { SignatureScene3D } from './scenes/08-signature'
+import { OceanWorld } from './scenes/OceanWorld'
 import { useFilmStore } from './store'
 
 function PerfMonitorBridge() {
@@ -45,12 +47,16 @@ function SceneMount({
   const sceneId = useFilmStore(s => s.sceneId)
   const sceneLocalTime = useFilmStore(s => s.sceneLocalTime)
   const showReport3D = sceneId === 'report' && sceneLocalTime >= 7.1
+  const showTower3D = sceneId === 'tower'
+  const showOcean3D = sceneId === 'boat' || sceneId === 'surface' || sceneId === 'deep'
   const showSignature3D = sceneId === 'signature'
 
   return (
     <>
       <PerfMonitorBridge />
       {showReport3D && <ReportFall3D masterTimeRef={masterTimeRef} />}
+      {showTower3D && <TowerScene3D story={story} masterTimeRef={masterTimeRef} />}
+      {showOcean3D && <OceanWorld story={story} masterTimeRef={masterTimeRef} />}
       {showSignature3D && <SignatureScene3D story={story} masterTimeRef={masterTimeRef} />}
     </>
   )
@@ -77,7 +83,12 @@ export default function Stage3D({
   }, [])
 
   const is3DSceneActive =
-    (sceneId === 'report' && sceneLocalTime >= 7.1) || sceneId === 'signature'
+    (sceneId === 'report' && sceneLocalTime >= 7.1) ||
+    sceneId === 'tower' ||
+    sceneId === 'boat' ||
+    sceneId === 'surface' ||
+    sceneId === 'deep' ||
+    sceneId === 'signature'
 
   const dpr: [number, number] | number =
     gpuTier === 'high' ? [1, 2] : gpuTier === 'medium' ? [1, 1.5] : 1

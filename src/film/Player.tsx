@@ -10,6 +10,10 @@ import { Counter } from './overlay/Counter'
 import { Footer } from './overlay/Footer'
 import { SelectionBox } from './overlay/SelectionBox'
 import { ReportScene2D } from './scenes/00-report'
+import { TowerOverlay2D } from './scenes/01-tower'
+import { BoatOverlay2D } from './scenes/02-boat'
+import { SurfaceOverlay2D } from './scenes/03-surface'
+import { DeepOverlay2D } from './scenes/04-deep'
 import { evalSignaturePhase } from './scenes/08-signature/timeline'
 import { InterimScene } from './scenes/InterimScene'
 import {
@@ -64,6 +68,7 @@ export function Player({ story }: { story: StoryJSON }) {
   const reducedMotion = useFilmStore(s => s.reducedMotion)
   const chromeVisible = useFilmStore(s => s.chromeVisible)
   const debug = useFilmStore(s => s.debug)
+  const debugMapping = useFilmStore(s => s.debugMapping)
   const helpOpen = useFilmStore(s => s.helpOpen)
   const perfStats = useFilmStore(s => s.perfStats)
 
@@ -366,9 +371,15 @@ export function Player({ story }: { story: StoryJSON }) {
           }
         }}
       >
-        {/* Scene 2D layers */}
+        {/* Scene 2D layers & M3 Overlays */}
         {sceneId === 'report' && <ReportScene2D story={story} masterTimeRef={masterTimeRef} />}
-        {sceneId !== 'report' && sceneId !== 'signature' && <InterimScene story={story} />}
+        {sceneId === 'tower' && <TowerOverlay2D story={story} />}
+        {sceneId === 'boat' && <BoatOverlay2D story={story} />}
+        {sceneId === 'surface' && <SurfaceOverlay2D story={story} />}
+        {sceneId === 'deep' && <DeepOverlay2D story={story} />}
+        {(sceneId === 'gauge' || sceneId === 'gears' || sceneId === 'swarm') && (
+          <InterimScene story={story} />
+        )}
 
         {/* Single persistent WebGL <Canvas> */}
         <Stage3D story={story} masterTimeRef={masterTimeRef} />
@@ -396,7 +407,7 @@ export function Player({ story }: { story: StoryJSON }) {
         {debug && (
           <div
             data-testid="debug-hud"
-            className="pointer-events-none absolute left-3 top-3 z-40 rounded-md bg-black/80 px-3 py-2 font-mono text-[11px] text-[#A8E6CF]"
+            className="pointer-events-none absolute left-1/2 top-2 z-40 -translate-x-1/2 whitespace-nowrap rounded-md bg-black/80 px-3 py-1.5 text-center font-mono text-[10px] text-[#A8E6CF]"
           >
             <div>
               scene={sceneId} ({sceneIndex + 1}/9) t={masterTime.toFixed(2)}s local=
@@ -406,6 +417,7 @@ export function Player({ story }: { story: StoryJSON }) {
               aspect={aspect} tier={gpuTier} fps={perfStats.fps} calls={perfStats.drawCalls} tris=
               {perfStats.triangles} tex={perfStats.textures}
             </div>
+            {debugMapping && <div className="mt-0.5 text-[#FFC93C]">{debugMapping}</div>}
           </div>
         )}
       </div>
