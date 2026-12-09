@@ -1,13 +1,14 @@
 'use client'
 
 import { useFrame, useThree } from '@react-three/fiber'
-import { Bloom, ChromaticAberration, EffectComposer, Noise, Vignette } from '@react-three/postprocessing'
+import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Water } from 'three/examples/jsm/objects/Water.js'
 import { COLORS } from '@/src/config/constants'
 import type { StoryJSON } from '@/src/story/types'
 import { aspectToNumber, fitCamera } from '../camera/fitCamera'
+import { FilmGrade, GRADES } from '../post/FilmGrade'
 import { ALGAE_FRAGMENT, ALGAE_VERTEX } from '../shaders/algae.glsl'
 import { CAUSTICS_FRAGMENT, CAUSTICS_VERTEX } from '../shaders/caustics.glsl'
 import { GOD_RAYS_FRAGMENT, GOD_RAYS_VERTEX } from '../shaders/godRays.glsl'
@@ -1165,22 +1166,21 @@ export function OceanWorld({
         <meshBasicMaterial color={COLORS.caustic} transparent opacity={0.48} />
       </instancedMesh>
 
-      {gpuTier !== 'low' && (
-        <EffectComposer multisampling={gpuTier === 'high' ? 2 : 0}>
-          <Bloom
-            intensity={sceneId === 'boat' ? 0.9 : 0.75}
-            luminanceThreshold={sceneId === 'boat' ? 0.7 : 0.65}
-            mipmapBlur
-          />
-          <Vignette offset={0.28} darkness={sceneId === 'deep' ? 0.6 : 0.48} />
-          <Noise opacity={sceneId === 'deep' ? 0.045 : 0.038} premultiply />
-          {gpuTier === 'high' && sceneId === 'deep' ? (
-            <ChromaticAberration offset={new THREE.Vector2(0.0008, 0.0008)} />
-          ) : (
-            <Bloom intensity={0} luminanceThreshold={1} />
-          )}
-        </EffectComposer>
-      )}
+      <EffectComposer multisampling={gpuTier === 'high' ? 4 : 0}>
+        <Bloom
+          intensity={gpuTier === 'low' ? 0 : sceneId === 'boat' ? 0.42 : 0.35}
+          luminanceThreshold={1.1}
+          luminanceSmoothing={0.3}
+          mipmapBlur
+        />
+        <FilmGrade
+          {...(sceneId === 'deep'
+            ? GRADES.deep
+            : sceneId === 'surface'
+              ? GRADES.surface
+              : GRADES.boat)}
+        />
+      </EffectComposer>
     </>
   )
 }

@@ -34,7 +34,9 @@
   --gt-70: #3FBF7F;
   --gt-100: #34E39B;
   --gt-null: #6F7A80;
-  --select: #2B66FA;
+  --select: #2B5CFF;
+  --font-inter: var(--font-sans);
+  --font-boring: Arial, Helvetica, sans-serif;
 }
 
 html,
@@ -43,7 +45,7 @@ body {
   padding: 0;
   background-color: var(--stage-black);
   color: #F5F5F5;
-  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 

@@ -2,13 +2,14 @@
 
 import { MeshReflectorMaterial } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { Bloom, DepthOfField, EffectComposer, Noise, Vignette } from '@react-three/postprocessing'
+import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
 import { COLORS } from '@/src/config/constants'
 import type { StoryJSON } from '@/src/story/types'
 import { aspectToNumber, fitCamera } from '../../camera/fitCamera'
+import { FilmGrade, GRADES } from '../../post/FilmGrade'
 import { useFilmStore } from '../../store'
 import { resolveCssFontFamily } from '../00-report/slideCanvas'
 import { mapSignatureData } from './mapping'
@@ -130,7 +131,7 @@ export function SignatureScene3D({
   }, [aspect, slideW, slideH])
 
   useFrame(state => {
-    const localTime = Math.max(0, Math.min(10, masterTimeRef.current - 80))
+    const localTime = Math.max(0, Math.min(16, masterTimeRef.current - 96))
     const phase = evalSignaturePhase(localTime, mapped.verdictLine.length, reducedMotion)
 
     // Redraw Slide CanvasTexture only when typed chars, blink state, seal, or aspect changes
@@ -242,21 +243,15 @@ export function SignatureScene3D({
         </mesh>
       </group>
 
-      {gpuTier === 'high' && (
-        <EffectComposer multisampling={2}>
-          <Bloom intensity={0.35} luminanceThreshold={0.9} mipmapBlur />
-          <Vignette offset={0.25} darkness={0.75} />
-          <Noise opacity={0.03} premultiply />
-          <DepthOfField target={[0, 1.55, 0]} focusRange={2.5} bokehScale={1.5} />
-        </EffectComposer>
-      )}
-      {gpuTier === 'medium' && (
-        <EffectComposer multisampling={0}>
-          <Bloom intensity={0.35} luminanceThreshold={0.9} mipmapBlur />
-          <Vignette offset={0.25} darkness={0.75} />
-          <Noise opacity={0.03} premultiply />
-        </EffectComposer>
-      )}
+      <EffectComposer multisampling={gpuTier === 'high' ? 4 : 0}>
+        <Bloom
+          intensity={gpuTier === 'low' ? 0 : 0.38}
+          luminanceThreshold={1.1}
+          luminanceSmoothing={0.3}
+          mipmapBlur
+        />
+        <FilmGrade {...GRADES.signature} />
+      </EffectComposer>
     </>
   )
 }

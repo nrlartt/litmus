@@ -13,6 +13,10 @@ export interface SelectionBoxRect {
   w: number // percentage of stage width (0..100)
   h: number // percentage of stage height (0..100)
   label: string
+  showLabel?: boolean
+  fill?: boolean
+  thickness?: number
+  rotationDeg?: number
   visible: boolean
 }
 

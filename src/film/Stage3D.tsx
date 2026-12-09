@@ -63,7 +63,7 @@ function SceneMount({
 }) {
   const sceneId = useFilmStore(s => s.sceneId)
   const sceneLocalTime = useFilmStore(s => s.sceneLocalTime)
-  const showReport3D = sceneId === 'report' && sceneLocalTime >= 7.1
+  const showReport3D = sceneId === 'report' && sceneLocalTime >= 10.6
   const showTower3D = sceneId === 'tower'
   const showOcean3D = sceneId === 'boat' || sceneId === 'surface' || sceneId === 'deep'
   const showSignature3D = sceneId === 'signature'
@@ -100,7 +100,7 @@ export default function Stage3D({
   }, [])
 
   const is3DSceneActive =
-    (sceneId === 'report' && sceneLocalTime >= 7.1) ||
+    (sceneId === 'report' && sceneLocalTime >= 10.6) ||
     sceneId === 'tower' ||
     sceneId === 'boat' ||
     sceneId === 'surface' ||

@@ -14,8 +14,7 @@ export function Counter({ story }: { story: StoryJSON }) {
 
   const entry = story.counters[sceneId]
   const sceneDef = getSceneById(sceneId)
-  // Report becomes dark sky after 7.2s fall
-  const isDarkSurface = sceneDef.isDark || (sceneId === 'report' && sceneLocalTime >= 7.2)
+  const isDarkSurface = sceneDef.isDark || (sceneId === 'report' && sceneLocalTime >= 10.5)
 
   const [displayNum, setDisplayNum] = useState<string>(
     entry.value !== null ? Math.round(entry.value).toLocaleString('en-US') : '\u2014',
@@ -51,7 +50,7 @@ export function Counter({ story }: { story: StoryJSON }) {
   const posStyle =
     aspect === '9:16'
       ? { top: 'var(--safe-top)', right: 'var(--safe-x)' }
-      : { bottom: 'calc(var(--safe-bottom) * 0.45)', right: 'var(--safe-x)' }
+      : { bottom: '5.5%', right: '6.25%' }
 
   return (
     <div
@@ -59,38 +58,22 @@ export function Counter({ story }: { story: StoryJSON }) {
       className="pointer-events-none absolute z-30 text-right transition-colors duration-400"
       style={{
         ...posStyle,
-        color: isDarkSurface ? '#F5F5F5' : '#111111',
+        color: isDarkSurface ? 'rgba(255,255,255,0.55)' : 'rgba(20,22,28,0.55)',
       }}
     >
       <div
-        className={`inline-block rounded-lg px-2.5 py-1.5 transition-colors duration-400 ${
-          isDarkSurface ? 'bg-[#0A0A0C]/65 backdrop-blur-sm' : 'bg-transparent'
-        }`}
+        className="tabular-nums"
+        style={{
+          fontFamily: 'var(--font-mono)',
+          fontWeight: 500,
+          fontSize:
+            aspect === '9:16'
+              ? 'clamp(12px, calc(20 / 1080 * 100cqw), 20px)'
+              : 'clamp(12px, calc(17 / 1920 * 100cqw), 20px)',
+          lineHeight: 1,
+        }}
       >
-        <div
-          className="tabular-nums font-semibold tracking-tight"
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize:
-              aspect === '9:16'
-                ? 'clamp(16px, calc(26 / 1080 * 100cqw), 28px)'
-                : 'clamp(14px, calc(28 / 1920 * 100cqw), 30px)',
-            lineHeight: 1,
-          }}
-        >
-          {renderedNum}
-        </div>
-        <div
-          className="mt-1 font-medium uppercase"
-          style={{
-            fontSize: 'clamp(11px, calc(13 / 1920 * 100cqw), 13px)',
-            letterSpacing: '0.06em',
-            lineHeight: 1.2,
-            opacity: isDarkSurface ? 0.92 : 0.78,
-          }}
-        >
-          {entry.caption}
-        </div>
+        {renderedNum}
       </div>
     </div>
   )

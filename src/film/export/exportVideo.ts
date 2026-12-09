@@ -29,18 +29,18 @@ export interface VideoExportResult {
   durationSec: number
 }
 
-// 30 s Short Cut highlight windows across 5 signature scenes (§15.2)
+// 30 s Short Cut highlight windows across 5 signature scenes (112 s timeline)
 const SHORT_SEGMENTS: Array<[number, number]> = [
-  [3.2, 6.2], // report: 3s
-  [12.0, 17.0], // tower: 5s
-  [31.0, 38.0], // surface: 7s
-  [52.5, 58.5], // gauge: 6s
-  [81.0, 90.0], // signature: 9s
+  [5.0, 8.0], // report: 3s
+  [18.0, 23.0], // tower: 5s
+  [44.0, 51.0], // surface: 7s
+  [65.5, 71.5], // gauge: 6s
+  [102.0, 111.0], // signature: 9s
 ]
 
 function mapCutFrameToMasterTime(frameIdx: number, fps: number, cut: ExportCutMode): number {
   const t = frameIdx / fps
-  if (cut === 'full') return Math.min(89.99, t)
+  if (cut === 'full') return Math.min(111.99, t)
 
   let acc = 0
   for (const [start, end] of SHORT_SEGMENTS) {
@@ -50,7 +50,7 @@ function mapCutFrameToMasterTime(frameIdx: number, fps: number, cut: ExportCutMo
     }
     acc += segDur
   }
-  return 89.95
+  return 111.95
 }
 
 async function detectSupportedCodec(): Promise<{
@@ -112,7 +112,7 @@ export async function exportFilmVideo(params: {
   const { width, height, bitrate } = getVideoExportSize(aspect)
 
   const fps = 30
-  const bodyDuration = cut === 'short' ? 30 : 90
+  const bodyDuration = cut === 'short' ? 30 : 112
   const endCardDuration = 2
   const bodyFrames = bodyDuration * fps
   const totalFrames = (bodyDuration + endCardDuration) * fps

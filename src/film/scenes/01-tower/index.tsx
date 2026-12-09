@@ -2,7 +2,7 @@
 
 import { ContactShadows, RoundedBox } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { Bloom, EffectComposer, Noise, Vignette } from '@react-three/postprocessing'
+import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import gsap from 'gsap'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -15,6 +15,7 @@ import { useFilmStore } from '../../store'
 import { clamp01, lerp, projectBoxToStagePct } from '../../utils/color'
 import { resolveCssFontFamily } from '../00-report/slideCanvas'
 import { mapTowerData } from './mapping'
+import { FilmGrade, GRADES } from '../../post/FilmGrade'
 import { CityScape, CurveStaircase } from './cityscape'
 
 function easePower2InOut(t: number): number {
@@ -378,7 +379,7 @@ export function TowerScene3D({
   const _dotTarget = useMemo(() => new THREE.Vector3(), [])
 
   useFrame(state => {
-    const localTime = Math.max(0, Math.min(10, masterTimeRef.current - 9))
+    const localTime = Math.max(0, Math.min(16, masterTimeRef.current - 12))
     const cam = state.camera as THREE.PerspectiveCamera
 
     // 1. Camera choreography (§10.1 + §13.3)
@@ -650,13 +651,15 @@ export function TowerScene3D({
         </mesh>
       </group>
 
-      {gpuTier !== 'low' && (
-        <EffectComposer multisampling={gpuTier === 'high' ? 2 : 0}>
-          <Bloom intensity={0.6} luminanceThreshold={0.85} luminanceSmoothing={0.2} mipmapBlur />
-          <Vignette offset={0.3} darkness={0.45} />
-          <Noise opacity={0.035} premultiply />
-        </EffectComposer>
-      )}
+      <EffectComposer multisampling={gpuTier === 'high' ? 4 : 0}>
+        <Bloom
+          intensity={gpuTier === 'low' ? 0 : 0.38}
+          luminanceThreshold={1.1}
+          luminanceSmoothing={0.3}
+          mipmapBlur
+        />
+        <FilmGrade {...GRADES.tower} />
+      </EffectComposer>
     </>
   )
 }

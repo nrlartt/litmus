@@ -6,6 +6,7 @@ import { COLORS } from '@/src/config/constants'
 import type { SceneId, StoryJSON } from '@/src/story/types'
 import { EndScreen } from '@/src/ui/EndScreen'
 import { getInitialMutedState, WalletSoundEngine } from './audio/soundEngine'
+import { filmMouse } from './ease'
 import { exportStagePng } from './export/exportPng'
 import { Caption } from './overlay/Caption'
 import { Counter } from './overlay/Counter'
@@ -385,7 +386,13 @@ export function Player({ story }: { story: StoryJSON }) {
   return (
     <div
       ref={containerRef}
-      onMouseMove={revealChrome}
+      onMouseMove={e => {
+        revealChrome()
+        const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1
+        const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1
+        filmMouse.x = nx
+        filmMouse.y = -ny
+      }}
       className="relative flex h-screen w-screen select-none items-center justify-center overflow-hidden bg-[#0A0A0A]"
     >
       {/* Letterboxed Aspect Stage */}

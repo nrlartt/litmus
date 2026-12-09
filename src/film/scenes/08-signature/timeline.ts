@@ -19,11 +19,11 @@ export function evalSignaturePhase(
   verdictLength: number,
   reducedMotion: boolean,
 ): SignaturePhase {
-  const camT = clamp01(localTime / 6.0)
+  const camT = clamp01(localTime / 8.0)
   const camProgress = reducedMotion ? 1 : easePower2InOut(camT)
 
-  const typingStart = 2.6
-  const charDuration = 0.055
+  const typingStart = 3.2
+  const charDuration = 0.06
   let typedCount = verdictLength
   let typingActive = false
 
@@ -37,12 +37,12 @@ export function evalSignaturePhase(
     }
   }
 
-  const endScreenOpacity = clamp01((localTime - 8.5) / 0.6)
+  const endScreenOpacity = clamp01((localTime - 13.5) / 0.8)
   return {
     camProgress,
     typedCount,
     typingActive,
     endScreenOpacity,
-    endScreenVisible: localTime >= 8.5,
+    endScreenVisible: localTime >= 13.5,
   }
 }

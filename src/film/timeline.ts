@@ -13,18 +13,18 @@ export interface SceneDef {
 }
 
 export const SCENES: SceneDef[] = [
-  { id: 'report', index: 0, title: 'Report', kind: '2d-3d', start: 0, duration: 9, isDark: false },
-  { id: 'tower', index: 1, title: 'Tower', kind: '3d', start: 9, duration: 10, isDark: true },
-  { id: 'boat', index: 2, title: 'Boat', kind: '3d', start: 19, duration: 11, isDark: true },
-  { id: 'surface', index: 3, title: 'Surface', kind: '3d', start: 30, duration: 12, isDark: true },
-  { id: 'deep', index: 4, title: 'Deep', kind: '3d', start: 42, duration: 9, isDark: true },
-  { id: 'gauge', index: 5, title: 'Gauge', kind: '2d', start: 51, duration: 10, isDark: false },
-  { id: 'gears', index: 6, title: 'Gears', kind: '2d', start: 61, duration: 10, isDark: false },
-  { id: 'swarm', index: 7, title: 'Swarm', kind: '2d-3d', start: 71, duration: 9, isDark: false },
-  { id: 'signature', index: 8, title: 'Signature', kind: '3d', start: 80, duration: 10, isDark: true },
+  { id: 'report', index: 0, title: 'Report', kind: '2d-3d', start: 0, duration: 12, isDark: false },
+  { id: 'tower', index: 1, title: 'Tower', kind: '3d', start: 12, duration: 16, isDark: true },
+  { id: 'boat', index: 2, title: 'Boat', kind: '3d', start: 28, duration: 14, isDark: true },
+  { id: 'surface', index: 3, title: 'Surface', kind: '3d', start: 42, duration: 12, isDark: true },
+  { id: 'deep', index: 4, title: 'Deep', kind: '3d', start: 54, duration: 9, isDark: true },
+  { id: 'gauge', index: 5, title: 'Gauge', kind: '2d', start: 63, duration: 12, isDark: false },
+  { id: 'gears', index: 6, title: 'Gears', kind: '2d', start: 75, duration: 11, isDark: false },
+  { id: 'swarm', index: 7, title: 'Swarm', kind: '2d-3d', start: 86, duration: 10, isDark: false },
+  { id: 'signature', index: 8, title: 'Signature', kind: '3d', start: 96, duration: 16, isDark: true },
 ]
 
-export const TOTAL_DURATION = 90
+export const TOTAL_DURATION = 112
 
 let easesRegistered = false
 

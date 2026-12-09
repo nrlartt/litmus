@@ -194,7 +194,7 @@ export function CurveStaircase({
     const mesh = meshRef.current
     if (!mesh || slabs.length === 0) return
     const dummy = dummyRef.current
-    const local = masterTimeRef.current - 9
+    const local = masterTimeRef.current - 12
     const n = slabs.length
     for (let i = 0; i < n; i++) {
       const s = slabs[i]

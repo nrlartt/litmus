@@ -1,15 +1,30 @@
 import type { Metadata } from 'next'
-import { Instrument_Serif, Inter, JetBrains_Mono } from 'next/font/google'
+import { Geist, Geist_Mono } from 'next/font/google'
+import { Newsreader, Unbounded } from 'next/font/google'
 import './globals.css'
 
-const inter = Inter({
+const unbounded = Unbounded({
   subsets: ['latin', 'latin-ext'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-inter',
+  weight: ['300', '400', '800'],
+  variable: '--font-display',
   display: 'swap',
 })
 
-const instrumentSerif = Instrument_Serif({
+const geistSans = Geist({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans',
+  display: 'swap',
+})
+
+const geistMono = Geist_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500'],
+  variable: '--font-mono',
+  display: 'swap',
+})
+
+const newsreader = Newsreader({
   subsets: ['latin', 'latin-ext'],
   weight: ['400'],
   style: ['normal', 'italic'],
@@ -17,24 +32,17 @@ const instrumentSerif = Instrument_Serif({
   display: 'swap',
 })
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin', 'latin-ext'],
-  weight: ['400', '600'],
-  variable: '--font-mono',
-  display: 'swap',
-})
-
 export const metadata: Metadata = {
   title: 'Wallet Portrait · The Last Boring Wallet Report',
   description:
-    'Paste any Solana address. Get a 90-second film about what you hold, what you forgot, and how you trade, made from real on-chain data.',
+    'Paste any Solana address. Get a film about what you hold, what you forgot, and how you trade, made from real on-chain data.',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable}`}
+      className={`${unbounded.variable} ${geistSans.variable} ${geistMono.variable} ${newsreader.variable}`}
     >
       <body>{children}</body>
     </html>

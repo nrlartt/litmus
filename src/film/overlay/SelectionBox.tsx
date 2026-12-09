@@ -2,9 +2,10 @@
 
 import gsap from 'gsap'
 import { useEffect, useRef } from 'react'
-import { COLORS } from '@/src/config/constants'
 import { useFilmStore } from '../store'
 import { registerFilmEases } from '../timeline'
+
+const SELECT_BLUE = '#2B5CFF'
 
 const HANDLES: Array<{ left: string; top: string }> = [
   { left: '0%', top: '0%' },
@@ -59,15 +60,16 @@ export function SelectionBox() {
         top: `${box.y}%`,
         width: `${box.w}%`,
         height: `${box.h}%`,
+        rotate: box.rotationDeg ?? 0,
       })
       gsap.fromTo(
         el,
-        { opacity: 0, scale: reducedMotion ? 1 : 0.96 },
+        { opacity: 0, scale: reducedMotion ? 1 : 0.94 },
         {
           opacity: 1,
           scale: 1,
           duration: reducedMotion ? 0.05 : 0.35,
-          ease: 'power3.out',
+          ease: reducedMotion ? 'none' : 'back.out(2.2)',
         },
       )
     } else {
@@ -76,12 +78,15 @@ export function SelectionBox() {
         top: `${box.y}%`,
         width: `${box.w}%`,
         height: `${box.h}%`,
+        rotate: box.rotationDeg ?? 0,
         opacity: 1,
-        duration: reducedMotion ? 0.05 : 0.6,
+        duration: reducedMotion ? 0.05 : 0.55,
         ease: reducedMotion ? 'none' : 'editor',
       })
     }
   }, [box, sceneId, reducedMotion])
+
+  const borderPx = box?.thickness ?? 2.4
 
   return (
     <div
@@ -89,16 +94,17 @@ export function SelectionBox() {
       aria-hidden="true"
       className="pointer-events-none absolute z-30 opacity-0"
       style={{
-        border: `1.5px solid ${COLORS.select}`,
+        border: `${borderPx}px solid ${SELECT_BLUE}`,
+        backgroundColor: box?.fill ? 'rgba(43, 92, 255, 0.10)' : 'transparent',
         transformOrigin: 'center center',
       }}
     >
-      {box?.label && (
+      {box?.showLabel && box.label && (
         <div
           className="absolute -top-6 left-0 whitespace-nowrap font-semibold text-white"
           style={{
-            backgroundColor: COLORS.select,
-            fontSize: 'clamp(11px, calc(18 / 1920 * 100cqw), 14px)',
+            backgroundColor: SELECT_BLUE,
+            fontSize: 'clamp(11px, calc(16 / 1920 * 100cqw), 14px)',
             lineHeight: 1.2,
             padding: '2px 6px',
             borderRadius: '3px',
@@ -107,40 +113,40 @@ export function SelectionBox() {
           {box.label}
         </div>
       )}
-      {/* Top-center Keynote rotation lollipop handle */}
+      {/* Top-center Keynote rotation lollipop handle (60 px scaled cleanly on stage) */}
       <span
         aria-hidden="true"
         className="absolute left-1/2 block"
         style={{
-          width: '1.5px',
-          height: '14px',
-          top: '-14px',
+          width: `${Math.max(2, borderPx * 0.85)}px`,
+          height: 'clamp(22px, calc(60 / 1080 * 100cqh), 60px)',
+          bottom: '100%',
           transform: 'translateX(-50%)',
-          backgroundColor: COLORS.select,
+          backgroundColor: SELECT_BLUE,
         }}
       />
       <span
         aria-hidden="true"
         className="absolute left-1/2 block rounded-full bg-white"
         style={{
-          width: '8px',
-          height: '8px',
-          top: '-17px',
-          transform: 'translateX(-50%)',
-          border: `1.5px solid ${COLORS.select}`,
+          width: 'clamp(8px, calc(11 / 1920 * 100cqw), 12px)',
+          height: 'clamp(8px, calc(11 / 1920 * 100cqw), 12px)',
+          bottom: 'calc(100% + clamp(22px, calc(60 / 1080 * 100cqh), 60px))',
+          transform: 'translate(-50%, 50%)',
+          border: `2px solid ${SELECT_BLUE}`,
         }}
       />
       {HANDLES.map((pos, i) => (
         <span
           key={i}
-          className="absolute block rounded-full bg-white"
+          className="absolute block bg-white"
           style={{
-            width: '8px',
-            height: '8px',
+            width: 'clamp(8px, calc(10 / 1920 * 100cqw), 11px)',
+            height: 'clamp(8px, calc(10 / 1920 * 100cqw), 11px)',
             left: pos.left,
             top: pos.top,
             transform: 'translate(-50%, -50%)',
-            border: `1.5px solid ${COLORS.select}`,
+            border: `2px solid ${SELECT_BLUE}`,
           }}
         />
       ))}
