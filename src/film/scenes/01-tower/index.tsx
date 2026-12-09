@@ -158,8 +158,13 @@ export function TowerScene3D({
   const aspect = useFilmStore(s => s.aspect)
   const reducedMotion = useFilmStore(s => s.reducedMotion)
   const setSelectionBox = useFilmStore(s => s.setSelectionBox)
+  const setDebugMapping = useFilmStore(s => s.setDebugMapping)
 
   const mapped = useMemo(() => mapTowerData(story), [story])
+
+  useEffect(() => {
+    setDebugMapping(mapped.debugText)
+  }, [mapped.debugText, setDebugMapping])
   const pages = useMemo(
     () => buildPageConfigs(mapped.heightMeters, story, story.seed || 1),
     [mapped.heightMeters, story],

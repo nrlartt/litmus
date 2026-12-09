@@ -111,6 +111,7 @@ export function drawSignatureSlide(
     pattern: StoryJSON['signaturePattern']
     interFamily: string
     serifFamily: string
+    monoFamily?: string
   },
 ) {
   const { width, height } = getSignatureCanvasDims(opts.aspect)
@@ -120,62 +121,79 @@ export function drawSignatureSlide(
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
-  // White paper background
-  ctx.fillStyle = COLORS.paper
+  // Warm paper stock ground (#F3EEE2)
+  ctx.fillStyle = '#F3EEE2'
   ctx.fillRect(0, 0, width, height)
 
+  const scale = width / 1600
   const padX = Math.round(width * 0.075)
-  const padY = Math.round(height * 0.085)
+  const padY = Math.round(height * 0.08)
+  const mono = opts.monoFamily ?? 'monospace'
 
-  // Top-left metadata
-  ctx.font = `500 ${opts.aspect === '9:16' ? 34 : 40}px ${opts.interFamily}`
-  ctx.fillStyle = COLORS.ink3
+  // Top-left header metadata
+  ctx.font = `500 ${Math.round((opts.aspect === '9:16' ? 28 : 30) * scale)}px ${opts.interFamily}`
+  ctx.fillStyle = '#3A4456'
   ctx.textBaseline = 'top'
   ctx.textAlign = 'left'
-  ctx.fillText(`Wallet Portrait \u00B7 ${opts.addressShort}`, padX, padY)
+  ctx.fillText(`WALLET PORTRAIT · ${opts.addressShort}`, padX, padY)
 
-  // Top-right generative signature stamp
-  const stampSize = opts.aspect === '9:16' ? 190 : 220
-  drawSignaturePatternStamp(ctx, opts.pattern, width - padX - stampSize, padY - 12, stampSize)
+  // Top-right Bauhaus signature stamp
+  const stampSize = Math.round((opts.aspect === '9:16' ? 165 : 195) * scale)
+  drawSignaturePatternStamp(ctx, opts.pattern, width - padX - stampSize, padY - 6, stampSize)
 
-  // Centre-left verdict typography + selection box + cursor
+  // Geist Mono #2B5CFF code lines above the Newsreader verdict
+  const codePx = Math.round((opts.aspect === '9:16' ? 24 : 28) * scale)
+  const codeLineH = codePx * 1.45
+  const codeTop = Math.round(height * (opts.aspect === '9:16' ? 0.24 : 0.25))
+  const codeLines = [
+    `const portrait = verify("${opts.addressShort}");`,
+    `portrait.seal({ signature: "8x8", date: "${opts.dateDisplay}" });`,
+    `// status: ${opts.sealed ? 'sealed_on_chain' : 'ready_to_seal'}`,
+  ]
+  ctx.font = `500 ${codePx}px ${mono}`
+  ctx.fillStyle = '#2B5CFF'
+  codeLines.forEach((cl, i) => {
+    ctx.fillText(cl, padX, codeTop + i * codeLineH)
+  })
+  const lastCodeW = ctx.measureText(codeLines[codeLines.length - 1]).width
+  if (opts.cursorVisible) {
+    ctx.fillRect(
+      padX + lastCodeW + 8,
+      codeTop + (codeLines.length - 1) * codeLineH + 2,
+      Math.max(3, Math.round(3 * scale)),
+      codePx * 0.95,
+    )
+  }
+
+  // Newsreader 64px (@1600 -> 68-82px legible at distance) #14161C typed verdict
   const maxLines = opts.aspect === '9:16' ? 3 : 2
-  const verdictFontPx = opts.aspect === '9:16' ? 102 : 120
+  const verdictFontPx = Math.round((opts.aspect === '9:16' ? 62 : 76) * scale)
   ctx.font = `400 ${verdictFontPx}px ${opts.serifFamily}`
-  const maxTextW = width - padX * 2 - (opts.aspect === '9:16' ? 0 : 120)
+  const maxTextW = width - padX * 2 - (opts.aspect === '9:16' ? 0 : Math.round(140 * scale))
   const fullLines = wrapWords(ctx, opts.verdictLine, maxTextW, maxLines)
-  const lineH = verdictFontPx * 1.12
+  const lineH = verdictFontPx * 1.15
 
-  const blockHeight = Math.max(1, fullLines.length) * lineH
-  const textTop = Math.round(height * (opts.aspect === '9:16' ? 0.38 : 0.41) - blockHeight / 2)
+  const textTop = Math.round(height * (opts.aspect === '9:16' ? 0.5 : 0.53))
 
-  // Draw blue selection box sized around the full verdict bounding box
+  // #2B5CFF Figma selection box framing verdict
   const longestFull = Math.max(
-    maxTextW * 0.52,
+    maxTextW * 0.48,
     ...fullLines.map(l => ctx.measureText(l).width),
   )
-  const boxPadX = 34
-  const boxPadY = 26
+  const boxPadX = Math.round(28 * scale)
+  const boxPadY = Math.round(22 * scale)
   const bx = padX - boxPadX
   const by = textTop - boxPadY
-  const bw = Math.min(width - padX - bx + 18, longestFull + boxPadX * 2)
-  const bh = blockHeight + boxPadY * 2
+  const bw = Math.min(width - padX - bx + 16, longestFull + boxPadX * 2)
+  const bh = Math.max(1, fullLines.length) * lineH + boxPadY * 2
 
   ctx.save()
-  ctx.strokeStyle = COLORS.primaryBlue
-  ctx.lineWidth = 4
+  ctx.strokeStyle = '#2B5CFF'
+  ctx.lineWidth = Math.max(2, Math.round(3.5 * scale))
   ctx.strokeRect(bx, by, bw, bh)
 
-  // Chip "Verdict"
-  ctx.fillStyle = COLORS.primaryBlue
-  ctx.fillRect(bx, by - 40, 128, 36)
-  ctx.font = `600 22px ${opts.interFamily}`
-  ctx.fillStyle = COLORS.paper
-  ctx.textBaseline = 'middle'
-  ctx.fillText('Verdict', bx + 16, by - 22)
-
   // 8 handles
-  const hs = 14
+  const hs = Math.max(8, Math.round(12 * scale))
   const pts: Array<[number, number]> = [
     [bx, by],
     [bx + bw / 2, by],
@@ -187,15 +205,15 @@ export function drawSignatureSlide(
     [bx, by + bh / 2],
   ]
   for (const [hx, hy] of pts) {
-    ctx.fillStyle = COLORS.paper
+    ctx.fillStyle = '#FFFFFF'
     ctx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs)
     ctx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs)
   }
   ctx.restore()
 
-  // Typed text characters across wrapped lines
+  // Typed verdict characters (#14161C ink)
   ctx.font = `400 ${verdictFontPx}px ${opts.serifFamily}`
-  ctx.fillStyle = COLORS.ink
+  ctx.fillStyle = '#14161C'
   ctx.textBaseline = 'top'
   let remaining = Math.max(0, opts.typedCount)
   let cursorX = padX
@@ -218,15 +236,15 @@ export function drawSignatureSlide(
   })
 
   if (opts.cursorVisible) {
-    ctx.fillStyle = COLORS.primaryBlue
-    ctx.fillRect(cursorX, cursorY + verdictFontPx * 0.06, 5, verdictFontPx * 0.88)
+    ctx.fillStyle = '#2B5CFF'
+    ctx.fillRect(cursorX, cursorY + verdictFontPx * 0.08, Math.max(3, Math.round(4 * scale)), verdictFontPx * 0.86)
   }
 
-  // Bottom-right seal status
-  ctx.font = `500 ${opts.aspect === '9:16' ? 30 : 34}px ${opts.interFamily}`
-  ctx.fillStyle = COLORS.ink3
+  // Bottom-right seal footer
+  ctx.font = `500 ${Math.round((opts.aspect === '9:16' ? 24 : 26) * scale)}px ${mono}`
+  ctx.fillStyle = '#3A4456'
   ctx.textAlign = 'right'
   ctx.textBaseline = 'bottom'
-  const sealText = opts.sealed ? '\u2713' : 'not yet'
-  ctx.fillText(`${opts.dateDisplay} \u00B7 sealed: ${sealText}`, width - padX, height - padY + 10)
+  const sealText = opts.sealed ? 'sealed' : 'awaiting seal'
+  ctx.fillText(`${opts.dateDisplay} · ${sealText}`, width - padX, height - padY + 6)
 }
