@@ -1,10 +1,11 @@
 export interface ReportPhase {
-  slide2Push: number // 0 = slide 1 visible, 1 = slide 2 settled
-  underlineProgress: number // 0..1 from 6.0s to 6.5s
-  is3dTakeover: boolean // true >= 7.1s
-  fallProgress: number // 0..1 from 7.2s to 8.8s
-  skyOpacity: number // 0..1 from 7.2s to 8.2s
-  camPitchRad: number // 0 -> +18 deg from 7.2s to 8.8s
+  slideIndex: 0 | 1 | 2
+  slide2Push: number // 0 -> 1 around t=3.4..4.0
+  slide3Push: number // 0 -> 1 around t=7.6..8.2
+  is3dTakeover: boolean // true >= 10.6s
+  foldProgress: number // 0 -> 1 from 10.6s to 12.0s (matches tower start pull-back)
+  skyOpacity: number // 0 -> 1 from 10.6s to 11.7s
+  camPitchRad: number
 }
 
 function clamp01(v: number): number {
@@ -17,36 +18,36 @@ function easeExpoInOut(t: number): number {
   return t < 0.5 ? Math.pow(2, 20 * t - 10) / 2 : (2 - Math.pow(2, -20 * t + 10)) / 2
 }
 
-function easePower2InOut(t: number): number {
-  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
-}
-
-function easePower3In(t: number): number {
-  return t * t * t
+function easeSmoother(t: number): number {
+  const x = clamp01(t)
+  return x * x * x * (x * (x * 6 - 15) + 10)
 }
 
 export function evalReportPhase(localTime: number, reducedMotion: boolean): ReportPhase {
-  const pushT = clamp01((localTime - 4.4) / 0.7)
-  const slide2Push = reducedMotion ? (localTime >= 4.4 ? 1 : 0) : easeExpoInOut(pushT)
+  const push2 = reducedMotion
+    ? localTime >= 3.6
+      ? 1
+      : 0
+    : easeExpoInOut(clamp01((localTime - 3.4) / 0.65))
+  const push3 = reducedMotion
+    ? localTime >= 7.8
+      ? 1
+      : 0
+    : easeExpoInOut(clamp01((localTime - 7.6) / 0.65))
 
-  const ulT = clamp01((localTime - 6.0) / 0.5)
-  const underlineProgress = reducedMotion ? (localTime >= 6.0 ? 1 : 0) : easePower2InOut(ulT)
-
-  const is3dTakeover = localTime >= 7.1
-  const fallRaw = clamp01((localTime - 7.2) / 1.6)
-  const fallProgress = reducedMotion ? clamp01((localTime - 7.2) / 0.8) : easePower3In(fallRaw)
-
-  const skyRaw = clamp01((localTime - 7.2) / 1.0)
-  const skyOpacity = reducedMotion ? (localTime >= 7.2 ? 1 : 0) : skyRaw
-
-  const pitchDeg = 18 * easePower2InOut(fallRaw)
-  const camPitchRad = reducedMotion ? 0 : (pitchDeg * Math.PI) / 180
+  const slideIndex: 0 | 1 | 2 = localTime < 3.6 ? 0 : localTime < 7.8 ? 1 : 2
+  const is3dTakeover = localTime >= 10.6
+  const foldRaw = clamp01((localTime - 10.6) / 1.4)
+  const foldProgress = reducedMotion ? clamp01((localTime - 10.6) / 0.5) : easeSmoother(foldRaw)
+  const skyOpacity = reducedMotion ? (localTime >= 10.6 ? 1 : 0) : clamp01((localTime - 10.6) / 0.9)
+  const camPitchRad = reducedMotion ? 0 : (14 * Math.PI * easeSmoother(foldRaw)) / 180
 
   return {
-    slide2Push,
-    underlineProgress,
+    slideIndex,
+    slide2Push: push2,
+    slide3Push: push3,
     is3dTakeover,
-    fallProgress,
+    foldProgress,
     skyOpacity,
     camPitchRad,
   }

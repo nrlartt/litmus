@@ -1,6 +1,5 @@
 'use client'
 
-import { COLORS } from '@/src/config/constants'
 import type { AspectRatio } from '../../store'
 
 export function getSlide2Dimensions(aspect: AspectRatio): { width: number; height: number } {
@@ -29,9 +28,8 @@ export interface Slide2BoxNorm {
 }
 
 /**
- * Renders Slide 2 ("This slide is boring.") onto a 2D canvas and returns the
- * normalized percentage bounding box around the headline so SelectionBox aligns
- * accurately across 16:9, 1:1, and 9:16.
+ * Renders the Slide 3 punchline slide ("Boring." in 330px Newsreader italic on pale #CFE0EE with
+ * navy #0C2447 rules matching ref `office_b2_end`) onto canvas and returns SelectionBox coords.
  */
 export function drawReportSlide2(
   canvas: HTMLCanvasElement,
@@ -39,76 +37,121 @@ export function drawReportSlide2(
   underlineProgress: number,
   serifFamily: string,
 ): Slide2BoxNorm {
+  void underlineProgress
   const { width, height } = getSlide2Dimensions(aspect)
   if (canvas.width !== width) canvas.width = width
   if (canvas.height !== height) canvas.height = height
 
   const ctx = canvas.getContext('2d')
-  if (!ctx) return { x: 18, y: 40, w: 64, h: 20 }
+  if (!ctx) return { x: 22, y: 28, w: 56, h: 44 }
 
-  ctx.fillStyle = COLORS.paper
+  // Ref office_b2 pale blue background #CFE0EE + navy #0C2447 rules
+  ctx.fillStyle = '#CFE0EE'
   ctx.fillRect(0, 0, width, height)
 
   const scale = width / 1920
-  const basePx = aspect === '9:16' ? 96 : aspect === '1:1' ? 112 : 132
-  const fontPx = Math.round(basePx * scale * (aspect === '9:16' ? 1920 / 1152 * 0.72 : 1))
+  const padX = Math.round(120 * scale)
+  const ruleY1 = Math.round(height * 0.16)
+  const ruleY2 = Math.round(height * 0.84)
 
-  ctx.font = `400 ${fontPx}px ${serifFamily}`
-  ctx.fillStyle = COLORS.ink
+  ctx.strokeStyle = '#0C2447'
+  ctx.lineWidth = Math.max(2, Math.round(3 * scale))
+  ctx.beginPath()
+  ctx.moveTo(padX, ruleY1)
+  ctx.lineTo(width - padX, ruleY1)
+  ctx.moveTo(padX, ruleY2)
+  ctx.lineTo(width - padX, ruleY2)
+  ctx.stroke()
+
+  const basePx = aspect === '9:16' ? 210 : aspect === '1:1' ? 250 : 330
+  const fontPx = Math.round(basePx * scale)
+  ctx.font = `italic 400 ${fontPx}px ${serifFamily}`
+  ctx.fillStyle = '#0C2447'
   ctx.textBaseline = 'middle'
-  ctx.textAlign = 'left'
+  ctx.textAlign = 'center'
 
-  const partBefore = 'This slide is '
-  const targetWord = 'boring.'
-  const fullText = `${partBefore}${targetWord}`
+  const word = 'Boring.'
+  const cx = width * 0.5
+  const cy = height * 0.5
+  ctx.fillText(word, cx, cy)
 
-  const totalW = ctx.measureText(fullText).width
-  const beforeW = ctx.measureText(partBefore).width
-  const wordW = ctx.measureText('boring').width
-
-  const cx = width / 2
-  const cy = height / 2 - fontPx * 0.04
-  const startX = cx - totalW / 2
-
-  ctx.fillText(fullText, startX, cy)
-
-  // Hand-drawn slight arc red #E5484D underline beneath "boring"
-  const ulP = Math.max(0, Math.min(1, underlineProgress))
-  if (ulP > 0) {
-    const ux0 = startX + beforeW - fontPx * 0.03
-    const ux2 = startX + beforeW + wordW + fontPx * 0.04
-    const ux1 = (ux0 + ux2) * 0.5
-    const uy0 = cy + fontPx * 0.56
-    const uy1 = uy0 - fontPx * 0.055
-    const uy2 = uy0 + fontPx * 0.02
-
-    ctx.save()
-    ctx.strokeStyle = COLORS.red
-    ctx.lineWidth = Math.max(4, fontPx * 0.06)
-    ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
-    ctx.beginPath()
-
-    const steps = 28
-    const maxStep = Math.max(1, Math.floor(steps * ulP))
-    for (let i = 0; i <= maxStep; i++) {
-      const u = Math.min(ulP, (i / steps))
-      const omt = 1 - u
-      const px = omt * omt * ux0 + 2 * omt * u * ux1 + u * u * ux2
-      const py = omt * omt * uy0 + 2 * omt * u * uy1 + u * u * uy2
-      if (i === 0) ctx.moveTo(px, py)
-      else ctx.lineTo(px, py)
-    }
-    ctx.stroke()
-    ctx.restore()
-  }
-
-  const padX = fontPx * 0.32
-  const padY = fontPx * 0.42
+  const wordW = ctx.measureText(word).width
+  const boxPadX = fontPx * 0.18
+  const boxPadY = fontPx * 0.22
   return {
-    x: ((startX - padX) / width) * 100,
-    y: ((cy - fontPx * 0.5 - padY) / height) * 100,
-    w: ((totalW + padX * 2) / width) * 100,
-    h: ((fontPx + padY * 2) / height) * 100,
+    x: ((cx - wordW * 0.5 - boxPadX) / width) * 100,
+    y: ((cy - fontPx * 0.5 - boxPadY) / height) * 100,
+    w: ((wordW + boxPadX * 2) / width) * 100,
+    h: ((fontPx + boxPadY * 2) / height) * 100,
   }
+}
+
+/**
+ * Renders the Excel-style Slide 2 Agenda/Chart texture reused by both Slide 2 and the
+ * base paper sheet in #tower so the chart physically continues across the scene transition.
+ */
+export function drawAgendaChartSlide(
+  canvas: HTMLCanvasElement,
+  curvePoints: Array<{ usd: number }>,
+  sansFamily: string,
+): void {
+  canvas.width = 1600
+  canvas.height = 900
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  ctx.fillStyle = '#FFFFFF'
+  ctx.fillRect(0, 0, 1600, 900)
+
+  // Bottom PowerPoint corporate bar (#2F5597)
+  ctx.fillStyle = '#2F5597'
+  ctx.fillRect(0, 888, 1600, 12)
+
+  // Header
+  ctx.fillStyle = '#111111'
+  ctx.font = `700 48px Arial, ${sansFamily}, sans-serif`
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  ctx.fillText('30-Day Portfolio Projection', 100, 74)
+
+  // Excel plot area
+  const px = 140
+  const py = 180
+  const pw = 1320
+  const ph = 580
+
+  ctx.strokeStyle = '#D9D9D9'
+  ctx.lineWidth = 2
+  for (let i = 0; i <= 4; i++) {
+    const gy = py + (i / 4) * ph
+    ctx.beginPath()
+    ctx.moveTo(px, gy)
+    ctx.lineTo(px + pw, gy)
+    ctx.stroke()
+  }
+
+  // Axis labels (Arial 18 px on 1600w ≈ 11 px @1000)
+  ctx.fillStyle = '#595959'
+  ctx.font = '400 20px Arial, sans-serif'
+  ctx.textAlign = 'right'
+  ctx.fillText('100%', px - 18, py - 10)
+  ctx.fillText('50%', px - 18, py + ph * 0.5 - 10)
+  ctx.fillText('0%', px - 18, py + ph - 10)
+
+  const pts = curvePoints.length >= 2 ? curvePoints : [{ usd: 1 }, { usd: 1 }]
+  const minV = Math.min(...pts.map(p => p.usd))
+  const maxV = Math.max(...pts.map(p => p.usd), minV + 1)
+
+  ctx.strokeStyle = '#4472C4'
+  ctx.lineWidth = 7
+  ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  pts.forEach((p, i) => {
+    const x = px + (i / (pts.length - 1)) * pw
+    const y = py + ph - ((p.usd - minV) / (maxV - minV)) * ph * 0.85 - ph * 0.06
+    if (i === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  })
+  ctx.stroke()
 }

@@ -1,11 +1,12 @@
 'use client'
 
 import { useFrame } from '@react-three/fiber'
+import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { COLORS } from '@/src/config/constants'
 import type { StoryJSON } from '@/src/story/types'
 import { TextCursor } from '../../overlay/TextCursor'
+import { FilmGrade, GRADES } from '../../post/FilmGrade'
 import { GRADIENT_SKY_FRAGMENT, GRADIENT_SKY_VERTEX } from '../../shaders/gradientSky.glsl'
 import { useFilmStore } from '../../store'
 import { mapReportData } from './mapping'
@@ -13,11 +14,11 @@ import { drawReportSlide2, getSlide2Dimensions, resolveCssFontFamily } from './s
 import { evalReportPhase } from './timeline'
 
 const AGENDA_ITEMS = [
-  '1. Total value',
-  '2. Biggest holding',
-  '3. The long tail',
-  '4. Activity',
-  '5. Conclusions',
+  '1. Total value & valuation history',
+  '2. Primary anchor concentration',
+  '3. Long-tail illiquidity breakdown',
+  '4. 30-day transaction cadence',
+  '5. Portfolio verdict',
 ]
 
 export function ReportScene2D({
@@ -34,14 +35,14 @@ export function ReportScene2D({
   const setSelectionBox = useFilmStore(s => s.setSelectionBox)
 
   const stageRef = useRef<HTMLDivElement | null>(null)
-  const titleRef = useRef<HTMLHeadingElement | null>(null)
-  const agendaRef = useRef<HTMLDivElement | null>(null)
-  const slide2CanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const slide2TitleRef = useRef<HTMLHeadingElement | null>(null)
+  const slide3CanvasRef = useRef<HTMLCanvasElement | null>(null)
   const [fontsReady, setFontsReady] = useState(false)
-  const slide2BoxRef = useRef({ x: 18, y: 40, w: 64, h: 20 })
+  const slide3BoxRef = useRef({ x: 22, y: 28, w: 56, h: 44 })
 
   const data = useMemo(() => mapReportData(story), [story])
   const phase = evalReportPhase(localTime, reducedMotion)
+  void masterTimeRef
 
   useEffect(() => {
     let alive = true
@@ -61,63 +62,61 @@ export function ReportScene2D({
     }
   }, [])
 
-  // Draw pixel-identical Slide 2 onto DOM canvas
+  // Render Slide 3 ("Boring.") onto canvas cleanly
   useEffect(() => {
-    const canvas = slide2CanvasRef.current
+    const canvas = slide3CanvasRef.current
     if (!canvas || !fontsReady) return
     const serif = resolveCssFontFamily('--font-serif', 'Georgia, serif')
-    slide2BoxRef.current = drawReportSlide2(canvas, aspect, phase.underlineProgress, serif)
-  }, [aspect, phase.underlineProgress, fontsReady])
+    slide3BoxRef.current = drawReportSlide2(canvas, aspect, 1, serif)
+  }, [aspect, fontsReady])
 
-  // Drive SelectionBox targets per §10.0 timing
+  // SelectionBox progression across editing Slide 2 (Agenda) -> Slide 3 ("Boring.")
   useEffect(() => {
     if (sceneId !== 'report') return
-    if (localTime >= 7.2 || localTime < 1.0) {
+    if (localTime >= 10.6 || localTime < 4.2) {
       setSelectionBox(null)
       return
     }
 
-    const measureEl = (el: HTMLElement | null) => {
-      const parent = stageRef.current
-      if (!el || !parent) return null
-      const pr = parent.getBoundingClientRect()
-      const er = el.getBoundingClientRect()
-      if (pr.width <= 0 || pr.height <= 0) return null
-      return {
-        x: ((er.left - pr.left - 8) / pr.width) * 100,
-        y: ((er.top - pr.top - 8) / pr.height) * 100,
-        w: ((er.width + 16) / pr.width) * 100,
-        h: ((er.height + 16) / pr.height) * 100,
+    if (localTime < 7.5 && slide2TitleRef.current && stageRef.current) {
+      const pr = stageRef.current.getBoundingClientRect()
+      const er = slide2TitleRef.current.getBoundingClientRect()
+      if (pr.width > 0 && pr.height > 0) {
+        setSelectionBox({
+          x: ((er.left - pr.left - 8) / pr.width) * 100,
+          y: ((er.top - pr.top - 6) / pr.height) * 100,
+          w: ((er.width + 16) / pr.width) * 100,
+          h: ((er.height + 12) / pr.height) * 100,
+          label: '',
+          showLabel: false,
+          fill: true,
+          visible: true,
+        })
       }
-    }
-
-    if (localTime < 3.2) {
-      const r = measureEl(titleRef.current)
-      if (r) setSelectionBox({ ...r, label: 'Text 1', visible: true })
-    } else if (localTime < 4.4) {
-      const r = measureEl(agendaRef.current)
-      if (r) setSelectionBox({ ...r, label: 'Agenda', visible: true })
-    } else if (localTime >= 5.4) {
-      setSelectionBox({ ...slide2BoxRef.current, label: 'Text 1', visible: true })
+    } else if (localTime >= 8.3) {
+      setSelectionBox({
+        ...slide3BoxRef.current,
+        label: '',
+        showLabel: false,
+        thickness: 3.4,
+        visible: true,
+      })
     } else {
       setSelectionBox(null)
     }
   }, [sceneId, localTime, aspect, setSelectionBox])
 
-  void masterTimeRef
+  const curvePts = story.curve30d.points ?? []
+  const minUsd = curvePts.length > 0 ? Math.min(...curvePts.map(p => p.usd)) : 0
+  const maxUsd = curvePts.length > 0 ? Math.max(...curvePts.map(p => p.usd), minUsd + 1) : 1
+  const chartPath = curvePts
+    .map((p, i) => {
+      const x = 55 + (i / Math.max(1, curvePts.length - 1)) * 375
+      const y = 215 - ((p.usd - minUsd) / (maxUsd - minUsd)) * 165
+      return `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`
+    })
+    .join(' ')
 
-  const lineOpacity = (idx: number) => {
-    if (reducedMotion) return 1
-    const t = Math.max(0, Math.min(1, (localTime - idx * 0.12) / 0.35))
-    return t
-  }
-  const lineTranslate = (idx: number) => {
-    if (reducedMotion) return 0
-    const t = Math.max(0, Math.min(1, (localTime - idx * 0.12) / 0.35))
-    return 8 * (1 - t)
-  }
-
-  // Once 3D canvas takes over at 7.1s, hide the 2D white DOM slide cleanly
   if (phase.is3dTakeover) {
     return <div ref={stageRef} className="pointer-events-none absolute inset-0" />
   }
@@ -126,142 +125,146 @@ export function ReportScene2D({
     <div
       ref={stageRef}
       data-testid="scene-report-2d"
-      className="absolute inset-0 overflow-hidden bg-white text-[#111111]"
+      className="absolute inset-0 overflow-hidden bg-white text-black"
+      style={{ fontFamily: 'var(--font-boring)' }}
     >
-      {/* Slide 1 */}
+      {/* Slide 1 — Deliberately boring default PowerPoint title slide (Arial) */}
       <div
-        className="absolute inset-0 bg-white"
+        className="absolute inset-0 flex flex-col items-center justify-center bg-white text-center"
         style={{
           transform: `translateX(${-phase.slide2Push * 100}%)`,
           willChange: 'transform',
         }}
       >
-        {/* Top-right static clip-art 3-bar chart (#C9CED6) */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 120 100"
-          className="absolute"
+        <h1
           style={{
-            top: aspect === '9:16' ? '14%' : '18%',
-            right: aspect === '9:16' ? '6%' : '8%',
-            width: aspect === '9:16' ? '14cqw' : 'clamp(48px, calc(120 / 1920 * 100cqw), 120px)',
-            height: 'auto',
-            opacity: lineOpacity(1),
+            fontFamily: 'Arial, Helvetica, sans-serif',
+            fontSize: aspect === '9:16' ? 'clamp(28px, 6cqw, 48px)' : 'clamp(32px, calc(54 / 1920 * 100cqw), 54px)',
+            fontWeight: 400,
+            color: '#000000',
+            letterSpacing: '-0.01em',
           }}
         >
-          <rect x="6" y="46" width="24" height="46" rx="2" fill={COLORS.clip} />
-          <rect x="44" y="22" width="24" height="70" rx="2" fill={COLORS.clip} />
-          <rect x="82" y="8" width="24" height="84" rx="2" fill={COLORS.clip} />
-          <line x1="0" y1="96" x2="114" y2="96" stroke={COLORS.rule} strokeWidth="2" />
-        </svg>
+          Wallet Report
+        </h1>
+        <p
+          style={{
+            marginTop: '14px',
+            fontFamily: 'Arial, Helvetica, sans-serif',
+            fontSize: aspect === '9:16' ? 'clamp(14px, 3cqw, 22px)' : 'clamp(14px, calc(22 / 1920 * 100cqw), 22px)',
+            color: '#595959',
+          }}
+        >
+          An Overview of {data.addressShort}
+        </p>
 
         <div
-          className="absolute"
-          style={{
-            left: aspect === '9:16' ? '6%' : '8%',
-            right: aspect === '9:16' ? '6%' : '12%',
-            top: aspect === '9:16' ? '22%' : '22%',
-          }}
+          className="absolute bottom-4 right-8"
+          style={{ fontSize: '12px', color: '#595959', fontFamily: 'Arial, sans-serif' }}
         >
-          <h1
-            ref={titleRef}
-            className="inline-block font-bold tracking-[-0.02em] text-[#111111]"
-            style={{
-              fontSize:
-                aspect === '9:16'
-                  ? 'clamp(28px, calc(56 / 1080 * 100cqw), 56px)'
-                  : 'clamp(28px, calc(76 / 1920 * 100cqw), 76px)',
-              lineHeight: 1.05,
-              opacity: lineOpacity(0),
-              transform: `translateY(${lineTranslate(0)}px)`,
-            }}
-          >
-            Wallet Report
-          </h1>
-
-          <p
-            className="mt-3 text-[#3D3D3D]"
-            style={{
-              fontSize:
-                aspect === '9:16'
-                  ? 'clamp(14px, calc(22 / 1080 * 100cqw), 24px)'
-                  : 'clamp(14px, calc(30 / 1920 * 100cqw), 30px)',
-              lineHeight: 1.4,
-              opacity: lineOpacity(1),
-              transform: `translateY(${lineTranslate(1)}px)`,
-            }}
-          >
-            An overview
-            {localTime >= 1.8 && <TextCursor tone="light" typing={false} />} of{' '}
-            <span style={{ fontFamily: 'var(--font-mono)' }}>{data.addressShort}</span>
-          </p>
-
-          <hr
-            className="my-6 border-0"
-            style={{
-              height: '1px',
-              backgroundColor: COLORS.rule,
-              opacity: lineOpacity(2),
-            }}
-          />
-
-          <div
-            ref={agendaRef}
-            className="inline-flex flex-wrap gap-x-5 gap-y-2 text-[#222222]"
-            style={{
-              fontSize:
-                aspect === '9:16'
-                  ? 'clamp(12px, calc(20 / 1080 * 100cqw), 22px)'
-                  : 'clamp(12px, calc(24 / 1920 * 100cqw), 24px)',
-              lineHeight: 1.7,
-              opacity: lineOpacity(3),
-              transform: `translateY(${lineTranslate(3)}px)`,
-            }}
-          >
-            {AGENDA_ITEMS.map((item, idx) => (
-              <span key={item}>
-                {item}
-                {idx < AGENDA_ITEMS.length - 1 && (
-                  <span aria-hidden="true" className="ml-5 text-[#C9CED6]">
-                    &middot;
-                  </span>
-                )}
-              </span>
-            ))}
-          </div>
+          1
         </div>
-
-        {/* Slide 1 corporate metadata row */}
-        <div
-          className="absolute flex items-center justify-between text-[#595959]"
-          style={{
-            left: aspect === '9:16' ? '6%' : '8%',
-            right: aspect === '9:16' ? '6%' : '8%',
-            bottom: aspect === '9:16' ? '22%' : '16%',
-            fontSize: 'clamp(11px, calc(16 / 1920 * 100cqw), 15px)',
-            opacity: lineOpacity(4),
-          }}
-        >
-          <span>
-            <span style={{ fontFamily: 'var(--font-mono)' }}>1</span>
-            <span className="mx-3 text-[#E3E5E8]">|</span>
-            Confidential &middot; Generated {data.generatedDate}
-            {data.staleNote ? ` · ${data.staleNote}` : ''}
-          </span>
-        </div>
+        <div className="absolute inset-x-0 bottom-0 h-[6px] bg-[#2F5597]" />
       </div>
 
-      {/* Slide 2 ("This slide is boring.") pushed in from right at 4.4s */}
+      {/* Slide 2 — Agenda + Excel-style #4472C4 chart */}
       <div
         className="absolute inset-0 bg-white"
         style={{
-          transform: `translateX(${(1 - phase.slide2Push) * 100}%)`,
+          transform: `translateX(${((1 - phase.slide2Push - phase.slide3Push) * 100).toFixed(2)}%)`,
+          willChange: 'transform',
+        }}
+      >
+        <div
+          className="absolute"
+          style={{
+            top: aspect === '9:16' ? '14%' : '14%',
+            left: '8%',
+            right: '8%',
+          }}
+        >
+          <h2
+            ref={slide2TitleRef}
+            className="inline-block"
+            style={{
+              fontFamily: 'Arial, Helvetica, sans-serif',
+              fontSize: aspect === '9:16' ? 'clamp(22px, 4.5cqw, 36px)' : 'clamp(24px, calc(36 / 1920 * 100cqw), 36px)',
+              fontWeight: 400,
+              color: '#000000',
+            }}
+          >
+            Agenda{localTime >= 4.4 && localTime < 7.2 && <TextCursor tone="light" typing={false} />}
+          </h2>
+
+          <div className={aspect === '9:16' ? 'mt-6 flex flex-col gap-6' : 'mt-8 grid grid-cols-2 items-center gap-10'}>
+            <ul
+              className="list-disc pl-6 text-[#222222]"
+              style={{
+                fontFamily: 'Arial, Helvetica, sans-serif',
+                fontSize: 'clamp(13px, calc(18 / 1920 * 100cqw), 19px)',
+                lineHeight: 2.1,
+              }}
+            >
+              {AGENDA_ITEMS.map(item => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+
+            {/* Excel-style chart preview */}
+            <div className="rounded border border-[#E3E5E8] bg-white p-3">
+              <div
+                className="mb-1 text-center text-[#595959]"
+                style={{ fontFamily: 'Arial, sans-serif', fontSize: '12px' }}
+              >
+                30-Day Portfolio Value
+              </div>
+              <svg viewBox="0 0 450 245" className="h-auto w-full">
+                {[45, 90, 135, 180, 220].map((y, idx) => (
+                  <line key={idx} x1={50} y1={y} x2={435} y2={y} stroke="#E5E5E5" strokeWidth={1} />
+                ))}
+                <text x={42} y={48} textAnchor="end" fill="#595959" fontSize="11" fontFamily="Arial, sans-serif">
+                  High
+                </text>
+                <text x={42} y={138} textAnchor="end" fill="#595959" fontSize="11" fontFamily="Arial, sans-serif">
+                  Mid
+                </text>
+                <text x={42} y={222} textAnchor="end" fill="#595959" fontSize="11" fontFamily="Arial, sans-serif">
+                  Low
+                </text>
+                {chartPath && (
+                  <path
+                    d={chartPath}
+                    fill="none"
+                    stroke="#4472C4"
+                    strokeWidth={3.2}
+                    strokeLinejoin="round"
+                  />
+                )}
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div
+          className="absolute bottom-4 right-8"
+          style={{ fontSize: '12px', color: '#595959', fontFamily: 'Arial, sans-serif' }}
+        >
+          2
+        </div>
+        <div className="absolute inset-x-0 bottom-0 h-[6px] bg-[#2F5597]" />
+      </div>
+
+      {/* Slide 3 — "Boring." punchline (pale blue #CFE0EE, Newsreader italic 330px navy) */}
+      <div
+        className="absolute inset-0 bg-[#CFE0EE]"
+        style={{
+          transform: `translateX(${((1 - phase.slide3Push) * 100).toFixed(2)}%)`,
           willChange: 'transform',
         }}
       >
         <canvas
-          ref={slide2CanvasRef}
-          aria-label="This slide is boring."
+          ref={slide3CanvasRef}
+          aria-label="Boring."
           className="block h-full w-full"
         />
       </div>
@@ -275,6 +278,7 @@ export function ReportFall3D({
   masterTimeRef: React.MutableRefObject<number>
 }) {
   const aspect = useFilmStore(s => s.aspect)
+  const gpuTier = useFilmStore(s => s.gpuTier)
   const reducedMotion = useFilmStore(s => s.reducedMotion)
 
   const planeRef = useRef<THREE.Mesh>(null)
@@ -283,8 +287,8 @@ export function ReportFall3D({
   const texRef = useRef<{ canvas: HTMLCanvasElement; tex: THREE.CanvasTexture } | null>(null)
   const skyUniforms = useMemo(
     () => ({
-      uZenithColor: { value: new THREE.Color(COLORS.skyZenith) },
-      uHorizonColor: { value: new THREE.Color(COLORS.skyHorizon) },
+      uZenithColor: { value: new THREE.Color('#2F6BAD') },
+      uHorizonColor: { value: new THREE.Color('#BECAD5') },
       uOpacity: { value: 0 },
     }),
     [],
@@ -326,12 +330,11 @@ export function ReportFall3D({
   }, [aspect])
 
   useFrame(state => {
-    const t = Math.max(0, Math.min(9, masterTimeRef.current))
+    const t = Math.max(0, Math.min(12, masterTimeRef.current))
     const phase = evalReportPhase(t, reducedMotion)
     const cam = state.camera as THREE.PerspectiveCamera
     const viewAspect = state.size.width / Math.max(1, state.size.height)
 
-    // Keep exact pixel framing at t = 7.1s before fall starts at 7.2s
     const camZ = 5
     const vFov = 40
     if (Math.abs(cam.fov - vFov) > 0.01) {
@@ -346,8 +349,8 @@ export function ReportFall3D({
 
     if (planeRef.current) {
       planeRef.current.scale.set(visW, visH, 1)
-      planeRef.current.position.set(0, -4.5 * phase.fallProgress, -3.0 * phase.fallProgress)
-      planeRef.current.rotation.set(-1.35 * phase.fallProgress, 0, 0.18 * phase.fallProgress)
+      planeRef.current.position.set(0, -3.2 * phase.foldProgress, -2.6 * phase.foldProgress)
+      planeRef.current.rotation.set(-1.35 * phase.foldProgress, 0, 0.14 * phase.foldProgress)
     }
     if (skyMatRef.current) {
       skyMatRef.current.uniforms.uOpacity.value = phase.skyOpacity
@@ -356,8 +359,7 @@ export function ReportFall3D({
 
   return (
     <>
-      <color attach="background" args={['#FFFFFF']} />
-      {/* Sky gradient sphere fading in behind falling slide */}
+      <color attach="background" args={['#CFE0EE']} />
       <mesh renderOrder={-1}>
         <sphereGeometry args={[500, 32, 24]} />
         <shaderMaterial
@@ -371,11 +373,15 @@ export function ReportFall3D({
         />
       </mesh>
 
-      {/* Unlit pixel-matched Slide 2 plane */}
       <mesh ref={planeRef}>
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial ref={planeMatRef} toneMapped={false} side={THREE.DoubleSide} />
       </mesh>
+
+      <EffectComposer multisampling={gpuTier === 'high' ? 4 : 0}>
+        <Bloom intensity={0} luminanceThreshold={1.1} />
+        <FilmGrade {...GRADES.report3d} />
+      </EffectComposer>
     </>
   )
 }

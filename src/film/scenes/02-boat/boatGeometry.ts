@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { COLORS } from '@/src/config/constants'
 
 /**
  * Classic folded-newspaper origami boat geometry:
@@ -163,6 +162,8 @@ export function drawSailDecal(
   interFamily: string,
   serifFamily: string,
 ) {
+  void shareDisplay
+  void interFamily
   canvas.width = 1024
   canvas.height = 1024
   const ctx = canvas.getContext('2d')
@@ -175,21 +176,9 @@ export function drawSailDecal(
 
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillStyle = 'rgba(17, 17, 17, 0.88)'
-  ctx.font = `800 138px ${interFamily}`
-  ctx.fillText(symbol.slice(0, 8), 0, -68)
-
-  ctx.fillStyle = 'rgba(17, 17, 17, 0.72)'
-  ctx.font = `400 116px ${serifFamily}`
-  ctx.fillText(shareDisplay, 0, 74)
-
-  // Faint printed stamp line
-  ctx.strokeStyle = COLORS.rule
-  ctx.lineWidth = 4
-  ctx.beginPath()
-  ctx.moveTo(-180, 14)
-  ctx.lineTo(180, 14)
-  ctx.stroke()
+  ctx.fillStyle = 'rgba(43, 42, 40, 0.70)'
+  ctx.font = `italic 400 120px ${serifFamily}`
+  ctx.fillText(symbol.slice(0, 8), 0, 0)
 
   ctx.restore()
 }

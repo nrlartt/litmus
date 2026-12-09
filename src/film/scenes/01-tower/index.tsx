@@ -1,37 +1,28 @@
 'use client'
 
-import { ContactShadows, RoundedBox } from '@react-three/drei'
+import { MeshReflectorMaterial } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
-import gsap from 'gsap'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { COLORS } from '@/src/config/constants'
 import { formatUsd } from '@/src/story/format'
 import type { StoryJSON } from '@/src/story/types'
-import { aspectToNumber, fitCamera } from '../../camera/fitCamera'
+import { aspectToNumber } from '../../camera/fitCamera'
+import { applyCameraLife, clamp, lerp, smoother } from '../../ease'
+import { FilmGrade, GRADES } from '../../post/FilmGrade'
 import { GRADIENT_SKY_FRAGMENT, GRADIENT_SKY_VERTEX } from '../../shaders/gradientSky.glsl'
 import { useFilmStore } from '../../store'
-import { clamp01, lerp, projectBoxToStagePct } from '../../utils/color'
-import { resolveCssFontFamily } from '../00-report/slideCanvas'
+import { SCENES } from '../../timeline'
+import { clamp01, projectBoxToStagePct } from '../../utils/color'
+import { drawAgendaChartSlide, resolveCssFontFamily } from '../00-report/slideCanvas'
 import { mapTowerData } from './mapping'
-import { FilmGrade, GRADES } from '../../post/FilmGrade'
-import { CityScape, CurveStaircase } from './cityscape'
 
-function easePower2InOut(t: number): number {
-  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
-}
-
-function easeSineInOut(t: number): number {
-  return -(Math.cos(Math.PI * t) - 1) / 2
-}
-
-function easeExpoIn(t: number): number {
-  return t === 0 ? 0 : Math.pow(2, 10 * t - 10)
-}
+const PAGE_COUNT = 28
+const TOWER_SCENE = SCENES[1]
 
 /**
- * Generates a soft procedural billboard cloud alpha texture on an offscreen 512² canvas.
+ * Generates a soft procedural billboard cloud alpha texture on a 512² canvas.
  */
 function createCloudTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas')
@@ -41,15 +32,15 @@ function createCloudTexture(): THREE.CanvasTexture {
   if (ctx) {
     ctx.clearRect(0, 0, 512, 512)
     const puffs = [
-      [180, 270, 120],
-      [260, 230, 145],
-      [345, 275, 115],
-      [250, 290, 130],
+      [175, 275, 125],
+      [258, 225, 148],
+      [345, 275, 118],
+      [252, 295, 134],
     ]
     for (const [x, y, r] of puffs) {
       const g = ctx.createRadialGradient(x, y, r * 0.1, x, y, r)
-      g.addColorStop(0, 'rgba(255, 255, 255, 0.92)')
-      g.addColorStop(0.55, 'rgba(255, 255, 255, 0.45)')
+      g.addColorStop(0, 'rgba(255, 255, 255, 0.9)')
+      g.addColorStop(0.55, 'rgba(244, 247, 252, 0.42)')
       g.addColorStop(1, 'rgba(255, 255, 255, 0)')
       ctx.fillStyle = g
       ctx.beginPath()
@@ -63,159 +54,97 @@ function createCloudTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Builds a thick ribbon + gradient area-fill BufferGeometry for the 30d equity curve
- * so draw-on animates cleanly via `setDrawRange` with zero per-frame allocations.
+ * Creates a crisp paper page front-edge / face strip texture showing "Day N · $val".
  */
-function buildChartGeometries(
-  pts: Array<{ x: number; y: number }>,
-  faceHeight: number,
-): { lineGeo: THREE.BufferGeometry; fillGeo: THREE.BufferGeometry; totalLineVerts: number; totalFillVerts: number } {
-  const linePositions: number[] = []
-  const fillPositions: number[] = []
-  const fillColors: number[] = []
-
-  const halfWidth = 0.036
-  const baseBottom = -faceHeight * 0.45
-  const fillR = 0.761 // rich crimson fill on cream concrete
-  const fillG = 0.2
-  const fillB = 0.227
-
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i]
-    const b = pts[i + 1]
-    const dx = b.x - a.x
-    const dy = b.y - a.y
-    const len = Math.hypot(dx, dy) || 1
-    const nx = (-dy / len) * halfWidth
-    const ny = (dx / len) * halfWidth
-
-    // Quad (2 triangles) for thick crisp line
-    linePositions.push(
-      a.x - nx, a.y - ny, 0.008,
-      b.x - nx, b.y - ny, 0.008,
-      b.x + nx, b.y + ny, 0.008,
-      a.x - nx, a.y - ny, 0.008,
-      b.x + nx, b.y + ny, 0.008,
-      a.x + nx, a.y + ny, 0.008,
-    )
-
-    // Quad (2 triangles) for shaded gradient area under line down to bottom
-    fillPositions.push(
-      a.x, baseBottom, 0.002,
-      b.x, baseBottom, 0.002,
-      b.x, b.y, 0.002,
-      a.x, baseBottom, 0.002,
-      b.x, b.y, 0.002,
-      a.x, a.y, 0.002,
-    )
-    fillColors.push(
-      fillR, fillG, fillB, 0.0,
-      fillR, fillG, fillB, 0.0,
-      fillR, fillG, fillB, 0.28,
-      fillR, fillG, fillB, 0.0,
-      fillR, fillG, fillB, 0.28,
-      fillR, fillG, fillB, 0.28,
-    )
-  }
-
-  const lineGeo = new THREE.BufferGeometry()
-  lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3))
-  const totalLineVerts = linePositions.length / 3
-
-  const fillGeo = new THREE.BufferGeometry()
-  fillGeo.setAttribute('position', new THREE.Float32BufferAttribute(fillPositions, 3))
-  fillGeo.setAttribute('color', new THREE.Float32BufferAttribute(fillColors, 4))
-  const totalFillVerts = fillPositions.length / 3
-
-  return { lineGeo, fillGeo, totalLineVerts, totalFillVerts }
-}
-
-function createStudioGridTexture(): THREE.CanvasTexture {
+function createPageLabelTexture(label: string, sansFamily: string): THREE.CanvasTexture {
   const c = document.createElement('canvas')
-  c.width = 512
-  c.height = 512
+  c.width = 1024
+  c.height = 128
   const ctx = c.getContext('2d')
   if (ctx) {
-    ctx.fillStyle = '#E3DED5'
-    ctx.fillRect(0, 0, 512, 512)
-    ctx.strokeStyle = 'rgba(120, 110, 95, 0.22)'
-    ctx.lineWidth = 2
-    const step = 64
-    for (let i = 0; i <= 512; i += step) {
-      ctx.beginPath()
-      ctx.moveTo(i, 0)
-      ctx.lineTo(i, 512)
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.moveTo(0, i)
-      ctx.lineTo(512, i)
-      ctx.stroke()
-    }
-  }
-  const tex = new THREE.CanvasTexture(c)
-  tex.wrapS = THREE.RepeatWrapping
-  tex.wrapT = THREE.RepeatWrapping
-  tex.repeat.set(48, 48)
-  tex.colorSpace = THREE.SRGBColorSpace
-  return tex
-}
+    ctx.fillStyle = '#F7F4EC'
+    ctx.fillRect(0, 0, 1024, 128)
+    ctx.strokeStyle = 'rgba(58, 68, 86, 0.22)'
+    ctx.lineWidth = 3
+    ctx.strokeRect(2, 2, 1020, 124)
 
-function createTowerPanelTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas')
-  c.width = 256
-  c.height = 256
-  const ctx = c.getContext('2d')
-  if (ctx) {
-    ctx.fillStyle = '#F1ECE4'
-    ctx.fillRect(0, 0, 256, 256)
-    ctx.strokeStyle = 'rgba(110, 100, 88, 0.16)'
-    ctx.lineWidth = 2
-    for (let i = 0; i <= 256; i += 32) {
-      ctx.beginPath()
-      ctx.moveTo(i, 0)
-      ctx.lineTo(i, 256)
-      ctx.stroke()
-      ctx.beginPath()
-      ctx.moveTo(0, i)
-      ctx.lineTo(256, i)
-      ctx.stroke()
-    }
+    ctx.fillStyle = '#3A4456'
+    ctx.font = `500 38px ${sansFamily}`
+    ctx.textBaseline = 'middle'
+    ctx.textAlign = 'left'
+    ctx.fillText(label, 38, 66)
+
+    // Subtle right-aligned rule accent
+    ctx.fillStyle = '#D9DEE7'
+    ctx.fillRect(720, 58, 250, 10)
   }
   const tex = new THREE.CanvasTexture(c)
-  tex.wrapS = THREE.RepeatWrapping
-  tex.wrapT = THREE.RepeatWrapping
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 4
   return tex
 }
 
-function drawUnavailableFace(canvas: HTMLCanvasElement, text: string, serifFamily: string) {
-  canvas.width = 1024
-  canvas.height = 1024
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return
-  ctx.clearRect(0, 0, 1024, 1024)
-  ctx.fillStyle = '#8A8F98'
-  ctx.font = `400 72px ${serifFamily}`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-
-  const words = text.split(' ')
-  const lines: string[] = []
-  let line = ''
-  for (const w of words) {
-    const test = line ? `${line} ${w}` : w
-    if (ctx.measureText(test).width > 820 && line) {
-      lines.push(line)
-      line = w
-    } else {
-      line = test
-    }
+function createUnavailablePaperTexture(text: string, serifFamily: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas')
+  c.width = 1024
+  c.height = 576
+  const ctx = c.getContext('2d')
+  if (ctx) {
+    ctx.fillStyle = '#F7F4EC'
+    ctx.fillRect(0, 0, 1024, 576)
+    ctx.strokeStyle = 'rgba(58, 68, 86, 0.18)'
+    ctx.lineWidth = 4
+    ctx.strokeRect(8, 8, 1008, 560)
+    ctx.fillStyle = '#6A7485'
+    ctx.font = `400 44px ${serifFamily}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(text, 512, 288)
   }
-  if (line) lines.push(line)
-  const lh = 92
-  const startY = 512 - ((lines.length - 1) * lh) / 2
-  lines.forEach((l, i) => ctx.fillText(l, 512, startY + i * lh))
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
+/**
+ * Computes stack page twist & position deterministically so pages look physically stacked.
+ */
+function buildPageConfigs(
+  heightMeters: number,
+  story: StoryJSON,
+  seed: number,
+): Array<{ y: number; rotY: number; offsetX: number; label: string; labelSlot: number }> {
+  const pts = story.curve30d.points
+  const configs: Array<{ y: number; rotY: number; offsetX: number; label: string; labelSlot: number }> = []
+  const maxTwist = (4 * Math.PI) / 180
+  const yStart = 0.08
+  const ySpan = Math.max(2.4, heightMeters - yStart)
+
+  for (let i = 0; i < PAGE_COUNT; i++) {
+    const t = i / (PAGE_COUNT - 1)
+    const h = Math.sin((i + 1) * 12.9898 + seed * 0.13) * 43758.5453
+    const frac = h - Math.floor(h)
+    const rotY = (frac * 2 - 1) * maxTwist
+    const offsetX = Math.sin(i * 0.65 + seed * 0.05) * 0.055
+
+    const dayNum = Math.max(1, Math.min(30, Math.round(lerp(1, 30, t))))
+    let label = `Day ${dayNum}`
+    if (pts && pts.length > 0) {
+      const ptIdx = Math.min(pts.length - 1, Math.round(t * (pts.length - 1)))
+      label = `Day ${dayNum} · ${formatUsd(pts[ptIdx].usd)}`
+    } else if (story.totals.totalUsd.raw === 0) {
+      label = `Day ${dayNum} · $0`
+    }
+
+    configs.push({
+      y: yStart + t * ySpan,
+      rotY,
+      offsetX,
+      label,
+      labelSlot: i % 7,
+    })
+  }
+  return configs
 }
 
 export function TowerScene3D({
@@ -225,437 +154,380 @@ export function TowerScene3D({
   story: StoryJSON
   masterTimeRef: React.MutableRefObject<number>
 }) {
-  const aspect = useFilmStore(s => s.aspect)
   const gpuTier = useFilmStore(s => s.gpuTier)
+  const aspect = useFilmStore(s => s.aspect)
   const reducedMotion = useFilmStore(s => s.reducedMotion)
   const setSelectionBox = useFilmStore(s => s.setSelectionBox)
-  const setDebugMapping = useFilmStore(s => s.setDebugMapping)
 
   const mapped = useMemo(() => mapTowerData(story), [story])
-  const H = mapped.heightMeters
-  const curveValues = useMemo(
-    () => (story.curve30d.points ?? []).map(p => p.usd),
-    [story.curve30d.points],
+  const pages = useMemo(
+    () => buildPageConfigs(mapped.heightMeters, story, story.seed || 1),
+    [mapped.heightMeters, story],
   )
 
-  useEffect(() => {
-    setDebugMapping(mapped.debugText)
-  }, [mapped.debugText, setDebugMapping])
+  const tubeRef = useRef<THREE.Mesh>(null)
+  const tipDotRef = useRef<THREE.Mesh>(null)
+  const cloudGroupRef = useRef<THREE.Group>(null)
+  const dirLightRef = useRef<THREE.DirectionalLight>(null)
 
-  const skyUniforms = useMemo(
-    () => ({
-      uZenithColor: { value: new THREE.Color('#B9C9D8') },
-      uHorizonColor: { value: new THREE.Color('#F3EDE3') },
-      uOpacity: { value: 1 },
-    }),
-    [],
-  )
+  // Sky uniforms held cleanly via state so useFrame never mutates a useMemo output
+  const [skyUniforms] = useState(() => ({
+    uTopColor: { value: new THREE.Color('#2F6BAD') },
+    uMidColor: { value: new THREE.Color('#8FB0D0') },
+    uHorizonColor: { value: new THREE.Color('#BECAD5') },
+  }))
 
-  const dotRef = useRef<THREE.Mesh>(null)
-  const figureHeadRef = useRef<THREE.Mesh>(null)
-  const lineMeshRef = useRef<THREE.Mesh>(null)
-  const fillMeshRef = useRef<THREE.Mesh>(null)
-  const cloudMatRefs = useRef<Array<THREE.SpriteMaterial | null>>([])
-  const groundMatRef = useRef<THREE.MeshStandardMaterial>(null)
-  const towerMatRef = useRef<THREE.MeshStandardMaterial>(null)
-  const unavailMatRef = useRef<THREE.MeshBasicMaterial>(null)
-  const chartCountsRef = useRef({ lineVerts: 0, fillVerts: 0, segCount: 0 })
-  const lastBoxKeyRef = useRef('')
+  // Reusable camera look target & scratch Box3 (zero per-frame allocations)
+  const lookTargetRef = useRef(new THREE.Vector3(0, 1.4, 0))
+  const scratchBoxRef = useRef(new THREE.Box3())
+  const scratchMinRef = useRef(new THREE.Vector3())
+  const scratchMaxRef = useRef(new THREE.Vector3())
+  const boxActiveRef = useRef(false)
 
-  // Procedural cloud billboard & architectural ground grid textures (disposed cleanly)
-  useEffect(() => {
-    const tex = createCloudTexture()
-    const gridTex = createStudioGridTexture()
-    cloudMatRefs.current.forEach(mat => {
-      if (mat) {
-        mat.map = tex
-        mat.needsUpdate = true
-      }
+  // Build standing Agenda/Excel base slide CanvasTexture (continuity with #report Slide 2)
+  const baseSlideTex = useMemo(() => {
+    if (typeof document === 'undefined') return null
+    const sans = resolveCssFontFamily('--font-sans', 'sans-serif')
+    const c = document.createElement('canvas')
+    const pts = story.curve30d.points ?? [{ usd: 100 }, { usd: 140 }, { usd: 210 }]
+    drawAgendaChartSlide(c, pts, sans)
+    const tex = new THREE.CanvasTexture(c)
+    tex.colorSpace = THREE.SRGBColorSpace
+    tex.anisotropy = 4
+    return tex
+  }, [story.curve30d.points])
+
+  // Build 7 sampled "Day N · $val" strip textures reused across the 28 sheets
+  const labelTextures = useMemo(() => {
+    if (typeof document === 'undefined') return []
+    const sans = resolveCssFontFamily('--font-sans', 'sans-serif')
+    const indices = [0, 4, 9, 14, 18, 23, 27]
+    return indices.map(idx => {
+      const cfg = pages[Math.min(pages.length - 1, idx)]
+      return createPageLabelTexture(cfg?.label ?? 'Day 1', sans)
     })
-    if (groundMatRef.current) {
-      groundMatRef.current.map = gridTex
-      groundMatRef.current.needsUpdate = true
-    }
-    const panelTex = createTowerPanelTexture()
-    panelTex.repeat.set(1, Math.max(1, Math.round(H / 3)))
-    if (towerMatRef.current) {
-      towerMatRef.current.map = panelTex
-      towerMatRef.current.needsUpdate = true
-    }
-    return () => {
-      tex.dispose()
-      gridTex.dispose()
-      panelTex.dispose()
-    }
-  }, [H])
+  }, [pages])
 
-  // Chart ribbon & gradient area-fill geometries
-  useEffect(() => {
-    if (mapped.variant !== 'normal' || mapped.chartLocalPoints.length < 2) {
-      chartCountsRef.current = { lineVerts: 0, fillVerts: 0, segCount: 0 }
-      return
-    }
-    const { lineGeo, fillGeo, totalLineVerts, totalFillVerts } = buildChartGeometries(
-      mapped.chartLocalPoints,
-      mapped.faceHeight,
+  const unavailableTex = useMemo(() => {
+    if (typeof document === 'undefined' || mapped.variant === 'normal') return null
+    const serif = resolveCssFontFamily('--font-serif', 'Georgia, serif')
+    return createUnavailablePaperTexture(
+      mapped.curveNote ?? 'History unavailable',
+      serif,
     )
-    chartCountsRef.current = {
-      lineVerts: totalLineVerts,
-      fillVerts: totalFillVerts,
-      segCount: Math.max(1, mapped.chartLocalPoints.length - 1),
-    }
+  }, [mapped.variant, mapped.curveNote])
 
-    if (lineMeshRef.current) {
-      lineMeshRef.current.geometry.dispose()
-      lineMeshRef.current.geometry = lineGeo
-    }
-    if (fillMeshRef.current) {
-      fillMeshRef.current.geometry.dispose()
-      fillMeshRef.current.geometry = fillGeo
-    }
+  const cloudTex = useMemo(() => {
+    if (typeof document === 'undefined') return null
+    return createCloudTexture()
+  }, [])
 
-    return () => {
-      lineGeo.dispose()
-      fillGeo.dispose()
+  // Build glowing crimson 3D curve TubeGeometry along front face of stacked pages
+  const curveResources = useMemo(() => {
+    if (mapped.chartLocalPoints.length < 2) return null
+    const worldPts = mapped.chartLocalPoints.map(pt => {
+      // chartLocalPoints x is in [-1.2, 1.2], y is in [-halfH, halfH]
+      const wx = clamp((pt.x / 1.2) * 0.72, -0.74, 0.74)
+      const wy =
+        mapped.faceCenterY +
+        pt.y * 0.92 +
+        0.18
+      const wz = 0.52
+      return new THREE.Vector3(wx, Math.max(0.25, Math.min(mapped.heightMeters - 0.12, wy)), wz)
+    })
+
+    const spline = new THREE.CatmullRomCurve3(worldPts)
+    const tubularSegments = 96
+    const geo = new THREE.TubeGeometry(spline, tubularSegments, 0.014, 10, false)
+    const indexCount = geo.index ? geo.index.count : geo.attributes.position.count
+    return {
+      geo,
+      spline,
+      indexCount,
+      endPoint: worldPts[worldPts.length - 1],
     }
   }, [mapped])
 
-  // Unavailable / Empty face text texture
   useEffect(() => {
-    if (mapped.variant === 'normal') return
-    let alive = true
-    const c = document.createElement('canvas')
-    const tex = new THREE.CanvasTexture(c)
-    tex.colorSpace = THREE.SRGBColorSpace
-    const text =
-      mapped.variant === 'empty'
-        ? '$0. The tower stands anyway.'
-        : 'Price history unavailable'
-
-    const draw = () => {
-      if (!alive) return
-      const serif = resolveCssFontFamily('--font-serif', 'Georgia, serif')
-      drawUnavailableFace(c, text, serif)
-      tex.needsUpdate = true
-      if (unavailMatRef.current) {
-        unavailMatRef.current.map = tex
-        unavailMatRef.current.needsUpdate = true
-      }
-    }
-    if (typeof document !== 'undefined' && document.fonts) {
-      document.fonts.ready.then(draw)
-    } else {
-      draw()
-    }
     return () => {
-      alive = false
-      tex.dispose()
+      baseSlideTex?.dispose()
+      for (const t of labelTextures) t.dispose()
+      unavailableTex?.dispose()
+      cloudTex?.dispose()
+      curveResources?.geo.dispose()
     }
-  }, [mapped.variant])
+  }, [baseSlideTex, labelTextures, unavailableTex, cloudTex, curveResources])
 
-  const camFit = useMemo(() => {
-    const box = new THREE.Box3(
-      new THREE.Vector3(-2.1, 0, -2.0),
-      new THREE.Vector3(2.5, H + 0.6, 2.6),
-    )
-    return fitCamera(box, aspectToNumber(aspect), 35, aspect === '9:16' ? 1.25 : 1.15)
-  }, [aspect, H])
+  // Pre-seed soft billboard clouds encircling middle/upper stack
+  const cloudNodes = useMemo(() => {
+    const seeds = mapped.cloudSeeds
+    const items: Array<{ pos: [number, number, number]; scale: number; opacity: number; speed: number }> = []
+    const baseY = mapped.heightMeters * 0.56
+    for (let i = 0; i < 16; i++) {
+      const angle = (i / 16) * Math.PI * 2 + seeds[i % 3] * 1.1
+      const radius = 2.6 + (i % 4) * 1.45
+      const y = baseY + ((i % 5) - 2) * 0.65
+      items.push({
+        pos: [Math.cos(angle) * radius, y, Math.sin(angle) * radius - 1.2],
+        scale: 3.4 + (i % 3) * 1.5,
+        opacity: 0.36 + (i % 3) * 0.14,
+        speed: (i % 2 === 0 ? 1 : -1) * (0.04 + (i % 4) * 0.015),
+      })
+    }
+    return items
+  }, [mapped.heightMeters, mapped.cloudSeeds])
 
-  const faceBox = useMemo(
-    () =>
-      new THREE.Box3(
-        new THREE.Vector3(-mapped.faceWidth / 2, mapped.faceCenterY - mapped.faceHeight / 2, 1.48),
-        new THREE.Vector3(mapped.faceWidth / 2, mapped.faceCenterY + mapped.faceHeight / 2, 1.56),
-      ),
-    [mapped.faceWidth, mapped.faceCenterY, mapped.faceHeight],
-  )
+  useFrame(({ camera, clock }) => {
+    const cam = camera as THREE.PerspectiveCamera
+    const t = clamp(masterTimeRef.current - TOWER_SCENE.start, 0, TOWER_SCENE.duration)
+    const aspectRatio = aspectToNumber(aspect)
+    const portraitZoom = aspectRatio < 0.7 ? 1.45 : aspectRatio < 1.1 ? 1.18 : 1.0
+    const H = mapped.heightMeters
 
-  const gridYs = useMemo(() => {
-    const half = mapped.faceHeight * 0.45
-    return [-half, -half * 0.5, 0, half * 0.5, half]
-  }, [mapped.faceHeight])
-
-  const _camTarget = useMemo(() => new THREE.Vector3(), [])
-  const _dotTarget = useMemo(() => new THREE.Vector3(), [])
-
-  useFrame(state => {
-    const localTime = Math.max(0, Math.min(16, masterTimeRef.current - 12))
-    const cam = state.camera as THREE.PerspectiveCamera
-
-    // 1. Camera choreography (§10.1 + §13.3)
-    let posX = 5.0
-    let posY = H * 0.62
-    let posZ = Math.max(12.5, camFit.distance)
+    // 3-beat choreography over 16s:
+    // 0..3s: Pullback from standing Agenda/Excel slide & bottom sheets
+    // 3..11s: Smoother crane-up following the page stack and crimson 3D tube
+    // 11..16s: Cloud-sea summit hold above the horizon
+    let camX = 0
+    let camY = 1.1
+    let camZ = 4.2
     let lookX = 0
-    let lookY = mapped.faceCenterY
-    let lookZ = 0
-    let targetFov = camFit.fov
+    let lookY = 1.0
+    let fov = 38
 
-    if (reducedMotion) {
-      posX = aspect === '9:16' ? 0.8 : 4.5
-      posY = H * 0.62
-      posZ = Math.max(12.5, camFit.distance)
-    } else if (localTime < 5.0) {
-      const p = easePower2InOut(clamp01(localTime / 5.0))
-      const endX = aspect === '9:16' ? 0.9 : 5.0
-      const endY = aspect === '9:16' ? H * 0.65 : H * 0.62
-      const endZ = Math.max(12.5, camFit.distance)
-      posX = lerp(0.6, endX, p)
-      posY = lerp(0.9, endY, p)
-      posZ = lerp(6.5, endZ, p)
-      lookX = lerp(2.2, 0, p)
-      lookY = lerp(0.4, mapped.faceCenterY, p)
-      lookZ = lerp(2.4, 0, p)
-    } else if (localTime < 8.8) {
-      const p = easeSineInOut(clamp01((localTime - 5.0) / 3.8))
-      const baseAngle = Math.atan2(aspect === '9:16' ? 0.9 : 5.0, Math.max(12.5, camFit.distance))
-      const radius = Math.hypot(aspect === '9:16' ? 0.9 : 5.0, Math.max(12.5, camFit.distance))
-      const angle = baseAngle + (8 * Math.PI) / 180 * p
-      posX = Math.sin(angle) * radius
-      posZ = Math.cos(angle) * radius
-      posY = aspect === '9:16' ? H * 0.65 : H * 0.62
+    if (t < 3.0) {
+      const k0 = smoother(t / 3.0)
+      camX = lerp(-0.85, -1.55, k0)
+      camY = lerp(0.95, 1.55, k0)
+      camZ = lerp(2.8, 4.65, k0) * portraitZoom
+      lookX = lerp(-0.45, 0.0, k0)
+      lookY = lerp(0.75, 1.5, k0)
+      fov = lerp(35, 39, k0)
+    } else if (t < 11.0) {
+      const k1 = smoother((t - 3.0) / 8.0)
+      camX = lerp(-1.55, 1.65, k1)
+      camY = lerp(1.55, H * 0.92 + 0.4, k1)
+      camZ = lerp(4.65, 4.45, k1) * portraitZoom
+      lookX = lerp(0.0, 0.05, k1)
+      lookY = lerp(1.5, H * 0.82, k1)
+      fov = lerp(39, 43, k1)
     } else {
-      const p = easeExpoIn(clamp01((localTime - 8.8) / 1.0))
-      const startAngle =
-        Math.atan2(aspect === '9:16' ? 0.9 : 5.0, Math.max(12.5, camFit.distance)) +
-        (8 * Math.PI) / 180
-      const radius = Math.hypot(aspect === '9:16' ? 0.9 : 5.0, Math.max(12.5, camFit.distance))
-      const sx = Math.sin(startAngle) * radius
-      const sz = Math.cos(startAngle) * radius
-      const sy = aspect === '9:16' ? H * 0.65 : H * 0.62
-
-      posX = lerp(sx, mapped.endDotLocal.x + 0.12, p)
-      posY = lerp(sy, mapped.endDotLocal.y, p)
-      posZ = lerp(sz, mapped.endDotLocal.z + 1.3, p)
-      _dotTarget.set(mapped.endDotLocal.x, mapped.endDotLocal.y, mapped.endDotLocal.z)
-      _camTarget.set(0, mapped.faceCenterY, 0).lerp(_dotTarget, p)
-      lookX = _camTarget.x
-      lookY = _camTarget.y
-      lookZ = _camTarget.z
-      targetFov = lerp(camFit.fov, Math.min(28, camFit.fov), p)
+      const k2 = smoother((t - 11.0) / 5.0)
+      camX = lerp(1.65, 2.15, k2)
+      camY = lerp(H * 0.92 + 0.4, H + 0.65, k2)
+      camZ = lerp(4.45, 4.85, k2) * portraitZoom
+      lookX = lerp(0.05, 0.0, k2)
+      lookY = lerp(H * 0.82, H * 0.9, k2)
+      fov = lerp(43, 44, k2)
     }
 
-    if (Math.abs(cam.fov - targetFov) > 0.05) {
-      cam.fov = targetFov
+    cam.position.set(camX, camY, camZ)
+    if (cam instanceof THREE.PerspectiveCamera) {
+      cam.fov = fov
       cam.updateProjectionMatrix()
     }
-    cam.position.set(posX, posY, posZ)
-    cam.lookAt(lookX, lookY, lookZ)
-    cam.updateMatrixWorld()
-
-    // 2. Chart draw-on 2.2s -> 5.0s
-    const drawP = reducedMotion ? 1 : easePower2InOut(clamp01((localTime - 2.2) / 2.8))
-    const segsDone = Math.max(1, Math.floor(chartCountsRef.current.segCount * drawP))
-    if (lineMeshRef.current && chartCountsRef.current.lineVerts > 0) {
-      lineMeshRef.current.geometry.setDrawRange(
-        0,
-        drawP <= 0 ? 0 : Math.min(chartCountsRef.current.lineVerts, segsDone * 6),
-      )
-    }
-    if (fillMeshRef.current && chartCountsRef.current.fillVerts > 0) {
-      fillMeshRef.current.geometry.setDrawRange(
-        0,
-        drawP <= 0 ? 0 : Math.min(chartCountsRef.current.fillVerts, segsDone * 6),
-      )
+    lookTargetRef.current.set(lookX, lookY, 0)
+    cam.lookAt(lookTargetRef.current)
+    if (cam instanceof THREE.PerspectiveCamera) {
+      applyCameraLife(cam, clock.getElapsedTime(), reducedMotion)
     }
 
-    // 3. End dot pulse (1 <-> 1.25 over 1.2s)
-    if (dotRef.current) {
-      const pulse = reducedMotion ? 1 : 1.125 + 0.125 * Math.sin((localTime / 1.2) * Math.PI * 2)
-      dotRef.current.visible = drawP > 0.02
-      dotRef.current.scale.setScalar(pulse * Math.min(1, drawP * 4))
-    }
+    // Progressive curve reveal via setDrawRange (t = 1.6s -> 10.6s)
+    if (tubeRef.current && curveResources) {
+      const curveK = smoother((t - 1.6) / 9.0)
+      const count = Math.max(0, Math.floor(curveResources.indexCount * curveK))
+      curveResources.geo.setDrawRange(0, count)
 
-    // 4. Figure head turns toward tower at 6.0s
-    if (figureHeadRef.current) {
-      const turnP = reducedMotion ? 1 : easePower2InOut(clamp01((localTime - 6.0) / 0.8))
-      figureHeadRef.current.rotation.y = 0.4 * turnP
-    }
-
-    // 5. SelectionBox on Chart Face from 3.0s -> 6.5s
-    if (localTime >= 3.0 && localTime < 6.45) {
-      const projected = projectBoxToStagePct(faceBox, cam, 1.2)
-      if (projected) {
-        const key = `${projected.x.toFixed(1)},${projected.y.toFixed(1)}`
-        if (key !== lastBoxKeyRef.current) {
-          lastBoxKeyRef.current = key
-          setSelectionBox({ ...projected, label: 'Chart 1', visible: true })
+      if (tipDotRef.current) {
+        if (curveK > 0.02) {
+          const tipPos = curveResources.spline.getPointAt(Math.min(1, curveK))
+          tipDotRef.current.position.copy(tipPos)
+          tipDotRef.current.visible = true
+        } else {
+          tipDotRef.current.visible = false
         }
       }
-    } else if (lastBoxKeyRef.current !== '') {
-      lastBoxKeyRef.current = ''
+    }
+
+    // Slow horizontal drift on billboard clouds
+    if (cloudGroupRef.current && !reducedMotion) {
+      const children = cloudGroupRef.current.children
+      for (let i = 0; i < children.length; i++) {
+        const node = cloudNodes[i]
+        if (node) {
+          children[i].position.x = node.pos[0] + Math.sin(t * node.speed * 4.0 + i) * 0.45
+          children[i].lookAt(cam.position)
+        }
+      }
+    }
+
+    // Project summit selection box during 9.6s..12.8s
+    if (t >= 9.6 && t <= 12.8) {
+      const targetPt = curveResources
+        ? curveResources.endPoint
+        : new THREE.Vector3(0, H * 0.88, 0.5)
+      scratchMinRef.current.set(targetPt.x - 0.35, targetPt.y - 0.22, targetPt.z - 0.1)
+      scratchMaxRef.current.set(targetPt.x + 0.35, targetPt.y + 0.22, targetPt.z + 0.1)
+      scratchBoxRef.current.set(scratchMinRef.current, scratchMaxRef.current)
+      const box = projectBoxToStagePct(scratchBoxRef.current, cam, 1.5)
+      if (box) {
+        boxActiveRef.current = true
+        setSelectionBox({
+          ...box,
+          label: mapped.totalUsdDisplay,
+          showLabel: true,
+          fill: false,
+          thickness: 2.2,
+          visible: true,
+        })
+      }
+    } else if (boxActiveRef.current) {
+      boxActiveRef.current = false
+      setSelectionBox(null)
     }
   })
 
-  const cloudPositions: Array<[number, number, number]> = useMemo(
-    () => [
-      [-14 + mapped.cloudSeeds[0] * 6, H * 0.8 + 4, -22],
-      [10 + mapped.cloudSeeds[1] * 8, H * 1.1 + 6, -28],
-      [-4 + mapped.cloudSeeds[2] * 10, H * 0.55 + 8, -36],
-    ],
-    [mapped.cloudSeeds, H],
-  )
+  const skyGeo = useMemo(() => new THREE.SphereGeometry(68, 28, 20), [])
+  const pageGeo = useMemo(() => new THREE.BoxGeometry(1.6, 0.036, 0.9), [])
+
+  useEffect(() => {
+    return () => {
+      skyGeo.dispose()
+      pageGeo.dispose()
+    }
+  }, [skyGeo, pageGeo])
 
   return (
     <>
-      <color attach="background" args={['#F3EDE3']} />
-      <fog attach="fog" args={['#EFE9DF', 30, 150]} />
+      <fog attach="fog" args={['#BECAD5', 14, 52]} />
 
-      {/* Sky dome */}
-      <mesh renderOrder={-2}>
-        <sphereGeometry args={[500, 32, 24]} />
+      {/* Sky dome: zenith #2F6BAD -> horizon #BECAD5 */}
+      <mesh geometry={skyGeo}>
         <shaderMaterial
           side={THREE.BackSide}
           depthWrite={false}
-          uniforms={skyUniforms}
           vertexShader={GRADIENT_SKY_VERTEX}
           fragmentShader={GRADIENT_SKY_FRAGMENT}
+          uniforms={skyUniforms}
         />
       </mesh>
 
-      {/* 3 soft cloud billboards */}
-      {cloudPositions.map((pos, idx) => (
-        <sprite key={idx} position={pos} scale={[16 + idx * 3, 9 + idx * 1.5, 1]}>
-          <spriteMaterial
-            ref={el => {
-              cloudMatRefs.current[idx] = el
-            }}
-            transparent
-            opacity={0.35}
-            depthWrite={false}
-          />
-        </sprite>
-      ))}
-
-      {/* Lighting: warm low sun raking across the city for long readable shadows */}
-      <ambientLight intensity={0.45} />
-      <hemisphereLight args={['#F4F1EA', '#B8B0A4', 0.85]} />
-      <directionalLight color="#DCE6F2" intensity={0.6} position={[-10, 8, -12]} />
+      {/* Sunrise illumination */}
+      <ambientLight intensity={0.48} color="#DCE7F3" />
+      <hemisphereLight args={['#B9D3EE', '#9D968B', 0.62]} />
       <directionalLight
-        color="#FFF0DA"
-        intensity={2.4}
-        position={[-14, 12, 9]}
+        ref={dirLightRef}
+        position={[7, mapped.heightMeters + 6, 8]}
+        intensity={2.1}
+        color="#FFF0D6"
         castShadow={gpuTier !== 'low'}
-        shadow-mapSize-width={gpuTier === 'high' ? 2048 : 1024}
-        shadow-mapSize-height={gpuTier === 'high' ? 2048 : 1024}
-        shadow-camera-left={-24}
-        shadow-camera-right={24}
-        shadow-camera-top={24}
-        shadow-camera-bottom={-8}
-        shadow-camera-far={80}
-        shadow-bias={-0.0004}
+        shadow-mapSize={[1024, 1024]}
       />
 
-      {/* Warm concrete plaza ground */}
+      {/* Wet reflective sunrise ground */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]} receiveShadow>
-        <circleGeometry args={[160, 64]} />
-        <meshStandardMaterial ref={groundMatRef} color="#E8E3DA" roughness={0.95} metalness={0} />
+        <planeGeometry args={[90, 90]} />
+        {gpuTier === 'low' ? (
+          <meshStandardMaterial color="#B8B2A8" roughness={0.45} metalness={0.15} />
+        ) : (
+          <MeshReflectorMaterial
+            blur={[400, 100]}
+            resolution={gpuTier === 'high' ? 1024 : 512}
+            mixBlur={0.9}
+            mixStrength={1.4}
+            roughness={0.15}
+            depthScale={0.5}
+            minDepthThreshold={0.4}
+            maxDepthThreshold={1.4}
+            color="#B8B2A8"
+            metalness={0.35}
+            mirror={0.45}
+          />
+        )}
       </mesh>
 
-      {/* Low-poly white city, red accent blocks, faceted mountains */}
-      <CityScape seed={story.seed} towerH={H} lowTier={gpuTier === 'low'} />
-
-      {/* Domino staircase: one slab per day of the 30d curve */}
-      {mapped.variant === 'normal' && (
-        <CurveStaircase
-          values={curveValues}
-          towerH={H}
-          masterTimeRef={masterTimeRef}
-          reducedMotion={reducedMotion}
-          lowTier={gpuTier === 'low'}
-        />
+      {/* Standing base chart slide from #report Slide 2 (1.6 x 0.9 m) */}
+      {baseSlideTex && (
+        <mesh position={[-1.25, 0.46, 0.52]} rotation={[-0.14, 0.26, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.6, 0.9, 0.024]} />
+          <meshStandardMaterial map={baseSlideTex} roughness={0.62} metalness={0.04} />
+        </mesh>
       )}
 
-      {gpuTier !== 'low' && (
-        <ContactShadows
-          position={[0, 0.005, 0]}
-          opacity={0.35}
-          blur={2.4}
-          far={20}
-          resolution={gpuTier === 'high' ? 1024 : 512}
-        />
-      )}
+      {/* Vertical stack of 28 physical slide sheets (1.6 x 0.9 m, +/-4 deg twist, 2 cm gaps) */}
+      <group>
+        {pages.map((p, idx) => {
+          const isTop = idx === pages.length - 1
+          const edgeTex = labelTextures[p.labelSlot]
+          return (
+            <group key={idx} position={[p.offsetX, p.y, 0]} rotation={[0, p.rotY, 0]}>
+              <mesh geometry={pageGeo} castShadow={idx % 3 === 0} receiveShadow>
+                <meshStandardMaterial color="#F5F2EA" roughness={0.78} metalness={0.02} />
+              </mesh>
+              {/* Crisp front edge label plate ("Day N · $val" in Geist 500 #3A4456) */}
+              {edgeTex && idx % 2 === 0 && (
+                <mesh position={[0, 0.002, 0.452]}>
+                  <planeGeometry args={[1.56, 0.095]} />
+                  <meshBasicMaterial map={edgeTex} />
+                </mesh>
+              )}
+              {isTop && unavailableTex && (
+                <mesh position={[0, 0.019, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                  <planeGeometry args={[1.56, 0.86]} />
+                  <meshStandardMaterial map={unavailableTex} roughness={0.82} />
+                </mesh>
+              )}
+            </group>
+          )
+        })}
+      </group>
 
-      {/* Monolith Tower: pale concrete panel slab like the reference hero building */}
-      <RoundedBox
-        args={[3, H, 3]}
-        radius={0.04}
-        smoothness={3}
-        position={[0, H / 2, 0]}
-        castShadow={gpuTier !== 'low'}
-        receiveShadow
-      >
-        <meshStandardMaterial ref={towerMatRef} color="#ECE7DF" roughness={0.86} metalness={0} />
-      </RoundedBox>
-
-      {/* Chart Face Group at z = 1.502 */}
-      <group position={[0, mapped.faceCenterY, 1.502]}>
-        {/* 5 faint horizontal grid lines */}
-        {gridYs.map((gy, idx) => (
-          <mesh key={idx} position={[0, gy, 0]}>
-            <planeGeometry args={[2.52, 0.008]} />
-            <meshBasicMaterial color="#B9B2A7" />
+      {/* Glowing crimson 3D curve climbing the stack */}
+      {curveResources && (
+        <group>
+          <mesh ref={tubeRef} geometry={curveResources.geo}>
+            <meshStandardMaterial
+              color="#E5372A"
+              emissive="#E5372A"
+              emissiveIntensity={1.6}
+              roughness={0.28}
+              toneMapped={false}
+            />
           </mesh>
-        ))}
+          <mesh ref={tipDotRef} visible={false}>
+            <sphereGeometry args={[0.048, 16, 16]} />
+            <meshStandardMaterial
+              color="#FF6B5B"
+              emissive="#E5372A"
+              emissiveIntensity={2.1}
+              toneMapped={false}
+            />
+          </mesh>
+        </group>
+      )}
 
-        {mapped.variant === 'normal' ? (
-          <>
-            <mesh ref={fillMeshRef}>
-              <bufferGeometry />
+      {/* Billboard cloud sea encircling mid/upper stack */}
+      {cloudTex && (
+        <group ref={cloudGroupRef}>
+          {cloudNodes.map((c, idx) => (
+            <mesh key={idx} position={c.pos}>
+              <planeGeometry args={[c.scale, c.scale * 0.62]} />
               <meshBasicMaterial
-                vertexColors
+                map={cloudTex}
                 transparent
+                opacity={c.opacity}
                 depthWrite={false}
-                side={THREE.DoubleSide}
               />
             </mesh>
-
-            <mesh ref={lineMeshRef}>
-              <bufferGeometry />
-              <meshBasicMaterial color={COLORS.down} toneMapped={false} side={THREE.DoubleSide} />
-            </mesh>
-          </>
-        ) : (
-          <mesh position={[0, 0, 0.006]}>
-            <planeGeometry args={[2.45, Math.min(2.45, mapped.faceHeight)]} />
-            <meshBasicMaterial ref={unavailMatRef} transparent />
-          </mesh>
-        )}
-      </group>
-
-      {/* Pulsing glowing endpoint sphere */}
-      {mapped.variant === 'normal' && (
-        <mesh
-          ref={dotRef}
-          position={[mapped.endDotLocal.x, mapped.endDotLocal.y, mapped.endDotLocal.z]}
-        >
-          <sphereGeometry args={[0.07, 16, 16]} />
-          <meshStandardMaterial
-            color={COLORS.chartRed}
-            emissive={COLORS.chartRed}
-            emissiveIntensity={3}
-            toneMapped={false}
-          />
-        </mesh>
+          ))}
+        </group>
       )}
 
-      {/* Human silhouette figure at (2.2, 0, 2.4), 0.55m tall */}
-      <group position={[2.2, 0, 2.4]}>
-        <mesh position={[0, 0.22, 0]} castShadow={gpuTier !== 'low'}>
-          <capsuleGeometry args={[0.06, 0.3, 6, 12]} />
-          <meshStandardMaterial color={COLORS.ink} roughness={0.8} />
-        </mesh>
-        <mesh ref={figureHeadRef} position={[0, 0.48, 0]} castShadow={gpuTier !== 'low'}>
-          <sphereGeometry args={[0.07, 14, 14]} />
-          <meshStandardMaterial color={COLORS.ink} roughness={0.8} />
-        </mesh>
-      </group>
-
-      <EffectComposer multisampling={gpuTier === 'high' ? 4 : 0}>
+      <EffectComposer multisampling={0}>
         <Bloom
           intensity={gpuTier === 'low' ? 0 : 0.38}
           luminanceThreshold={1.1}
-          luminanceSmoothing={0.3}
+          luminanceSmoothing={0.25}
           mipmapBlur
         />
         <FilmGrade {...GRADES.tower} />
@@ -664,139 +536,97 @@ export function TowerScene3D({
   )
 }
 
+/**
+ * Pure G2 Unbounded 300 white headline + concise subline overlay over the rising stack,
+ * with zero blurred cards or translucent dark scrims.
+ */
 export function TowerOverlay2D({ story }: { story: StoryJSON }) {
   const localTime = useFilmStore(s => s.sceneLocalTime)
-  const sceneId = useFilmStore(s => s.sceneId)
   const aspect = useFilmStore(s => s.aspect)
-  const reducedMotion = useFilmStore(s => s.reducedMotion)
   const setSelectionBox = useFilmStore(s => s.setSelectionBox)
 
   const mapped = useMemo(() => mapTowerData(story), [story])
-  const pillRef = useRef<HTMLDivElement | null>(null)
-  const countRef = useRef({ n: 0 })
-  const [animatedUsd, setAnimatedUsd] = useState(
-    reducedMotion || mapped.totalUsdRaw === 0 ? mapped.totalUsdDisplay : '$0',
-  )
 
-  useEffect(() => {
-    if (reducedMotion || mapped.totalUsdRaw <= 0) return
-    const target = mapped.totalUsdRaw
-    countRef.current.n = 0
-    const tween = gsap.to(countRef.current, {
-      n: target,
-      duration: 1.6,
-      ease: 'power3.out',
-      onUpdate: () => {
-        setAnimatedUsd(formatUsd(Math.round(countRef.current.n)))
-      },
-      onComplete: () => {
-        setAnimatedUsd(mapped.totalUsdDisplay)
-      },
-    })
-    return () => {
-      tween.kill()
-    }
-  }, [mapped.totalUsdRaw, mapped.totalUsdDisplay, reducedMotion])
-
-  // Move selection box to Value Pill at 6.5s (§10.1)
-  useEffect(() => {
-    if (sceneId !== 'tower') return
-    if (localTime >= 6.5 && localTime < 9.0 && pillRef.current) {
-      const stage = pillRef.current.closest('.stage-frame')
-      if (!stage) return
-      const sr = stage.getBoundingClientRect()
-      const pr = pillRef.current.getBoundingClientRect()
-      if (sr.width > 0 && sr.height > 0) {
-        setSelectionBox({
-          x: ((pr.left - sr.left - 6) / sr.width) * 100,
-          y: ((pr.top - sr.top - 6) / sr.height) * 100,
-          w: ((pr.width + 12) / sr.width) * 100,
-          h: ((pr.height + 12) / sr.height) * 100,
-          label: 'Value 1',
-          visible: true,
-        })
-      }
-    } else if (localTime >= 9.0) {
-      setSelectionBox(null)
-    }
-  }, [sceneId, localTime, aspect, setSelectionBox])
-
+  // Format rolling USD counter up during climb (2.5s..10.5s)
+  const countK = smoother((localTime - 2.2) / 8.0)
   const shownUsd =
-    reducedMotion || mapped.totalUsdRaw <= 0 ? mapped.totalUsdDisplay : animatedUsd
+    mapped.variant === 'empty'
+      ? '$0'
+      : mapped.totalUsdRaw > 0
+        ? formatUsd(mapped.totalUsdRaw * lerp(0.18, 1.0, countK))
+        : mapped.totalUsdDisplay
 
-  const isUp = (mapped.change30dRaw ?? 0) >= 0
-  const flashAlpha =
-    !reducedMotion && localTime >= 9.6 ? clamp01((localTime - 9.6) / 0.35) : 0
+  const sceneDuration = TOWER_SCENE.duration
+  const headlineOpacity = clamp01((localTime - 1.4) / 0.9) * (1 - clamp01((localTime - (sceneDuration - 0.9)) / 0.7))
+  const flashAlpha = clamp01((localTime - (sceneDuration - 0.65)) / 0.65)
+
+  useEffect(() => {
+    return () => setSelectionBox(null)
+  }, [setSelectionBox])
+
+  const secondaryLine =
+    mapped.variant === 'normal' && mapped.change30dRaw !== null
+      ? `30d ${mapped.change30dDisplay}.`
+      : mapped.curveNote
+        ? `${mapped.curveNote}.`
+        : 'Current net balance.'
 
   return (
-    <div data-testid="scene-tower-2d" className="pointer-events-none absolute inset-0 z-20">
-      {/* Top-left frosted value pill (§10.1 + §13.3) */}
+    <div className="pointer-events-none absolute inset-0 select-none overflow-hidden">
+      {/* Pure G2 top-left headline directly on sky/cloud plate — zero backdrop-blur or card box */}
       <div
-        ref={pillRef}
-        className="absolute shadow-lg"
+        className="absolute"
         style={{
-          top: 'var(--safe-top)',
-          left: 'var(--safe-x)',
-          right: aspect === '9:16' ? 'var(--safe-x)' : 'auto',
-          maxWidth: aspect === '9:16' ? 'none' : aspect === '1:1' ? '66%' : '46%',
-          backgroundColor: 'rgba(255, 255, 255, 0.78)',
-          backdropFilter: 'blur(12px)',
-          borderRadius: '14px',
-          padding: aspect === '9:16' ? '14px 18px' : '20px 24px',
+          left: aspect === '9:16' ? '7%' : '6%',
+          top: aspect === '9:16' ? '8%' : '9%',
+          maxWidth: aspect === '9:16' ? '84%' : '52%',
+          opacity: headlineOpacity,
+          transform: `translateY(${(1 - clamp01((localTime - 1.4) / 0.9)) * 18}px)`,
         }}
       >
-        <div
-          className="font-semibold text-[#0B1B3F]"
-          style={{ fontSize: 'clamp(13px, calc(18 / 1920 * 100cqw), 18px)' }}
+        <h2
+          className="font-light tracking-[-0.025em] text-white tabular-nums"
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontWeight: 300,
+            fontSize:
+              aspect === '9:16'
+                ? 'clamp(28px, calc(64 / 1080 * 100cqw), 64px)'
+                : 'clamp(32px, calc(80 / 1920 * 100cqw), 80px)',
+            lineHeight: 1.05,
+            textShadow: '0 2px 24px rgba(14, 26, 46, 0.42)',
+          }}
         >
-          Total value
-        </div>
-
-        <div className="mt-1 flex flex-wrap items-baseline gap-3">
-          <span
-            className="tabular-nums font-normal tracking-tight text-[#0B1B3F]"
-            style={{
-              fontFamily: 'var(--font-serif)',
-              fontSize:
-                aspect === '9:16'
-                  ? 'clamp(36px, calc(84 / 1080 * 100cqw), 76px)'
-                  : 'clamp(36px, calc(104 / 1920 * 100cqw), 104px)',
-              lineHeight: 0.98,
-            }}
-          >
-            {shownUsd}
-          </span>
-
-          {mapped.variant !== 'empty' && mapped.change30dRaw !== null && (
-            <span
-              className="rounded-md px-2 py-0.5 font-semibold text-white tabular-nums"
-              style={{
-                backgroundColor: isUp ? COLORS.up : COLORS.down,
-                fontSize: 'clamp(11px, calc(16 / 1920 * 100cqw), 16px)',
-              }}
-            >
-              30d {mapped.change30dDisplay}
-            </span>
-          )}
-        </div>
+          {shownUsd}.
+          <br />
+          {secondaryLine}
+        </h2>
 
         <p
-          className="mt-1.5 text-[#33415C]"
-          style={{ fontSize: 'clamp(11px, calc(14 / 1920 * 100cqw), 14px)', lineHeight: 1.4 }}
+          className="mt-3 text-white/85"
+          style={{
+            fontFamily: 'var(--font-sans)',
+            fontWeight: 400,
+            fontSize:
+              aspect === '9:16'
+                ? 'clamp(14px, calc(24 / 1080 * 100cqw), 24px)'
+                : 'clamp(14px, calc(22 / 1920 * 100cqw), 22px)',
+            lineHeight: 1.4,
+            textShadow: '0 1px 12px rgba(14, 26, 46, 0.45)',
+          }}
         >
-          Today&apos;s holdings, priced over 30 days.
-          {mapped.curveNote ? ` ${mapped.curveNote}.` : ''}
+          Today&apos;s holdings priced across 30 days.
         </p>
       </div>
 
-      {/* Match-cut radial flash from end-point dot at 9.6s-10.0s into sunset */}
+      {/* Match-cut sunrise glow into #boat horizon */}
       {flashAlpha > 0 && (
         <div
           aria-hidden="true"
           className="absolute inset-0 z-30"
           style={{
             opacity: flashAlpha,
-            background: `radial-gradient(circle at 52% 48%, ${COLORS.chartRed} 0%, ${COLORS.sunsetGold} 72%)`,
+            background: `radial-gradient(circle at 52% 48%, ${COLORS.sunsetGold} 0%, #EFE3CE 78%)`,
           }}
         />
       )}

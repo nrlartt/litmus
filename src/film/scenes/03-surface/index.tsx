@@ -3,15 +3,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { COLORS } from '@/src/config/constants'
 import type { StoryJSON } from '@/src/story/types'
+import { k, out3 } from '../../ease'
 import { useFilmStore } from '../../store'
 import { oceanHudLatest, subscribeOceanHud, type OceanHudSnapshot } from '../OceanWorld'
 import { mapSurfaceData } from './mapping'
 
+/**
+ * Pure G2 light display headlines directly on the picture (no dark boxes or blur scrims),
+ * 3 px cyan meniscus line near 38% from top, and <= 5 boxless Geist Mono 14 px labels.
+ */
 export function SurfaceOverlay2D({ story }: { story: StoryJSON }) {
-  const sceneId = useFilmStore(s => s.sceneId)
   const localTime = useFilmStore(s => s.sceneLocalTime)
   const aspect = useFilmStore(s => s.aspect)
-  const setSelectionBox = useFilmStore(s => s.setSelectionBox)
+  const reducedMotion = useFilmStore(s => s.reducedMotion)
 
   const mapped = useMemo(() => mapSurfaceData(story), [story])
   const [hud, setHud] = useState<OceanHudSnapshot>(() => oceanHudLatest)
@@ -20,103 +24,78 @@ export function SurfaceOverlay2D({ story }: { story: StoryJSON }) {
     return subscribeOceanHud(snap => setHud(snap))
   }, [])
 
-  // SelectionBox around full-width waterline meniscus strip at 1.5s -> 5.9s
-  useEffect(() => {
-    if (sceneId !== 'surface') return
-    if (localTime >= 1.5 && localTime < 5.9) {
-      setSelectionBox({
-        x: 1,
-        y: Math.max(8, hud.waterlinePct - 1.4),
-        w: 98,
-        h: 2.8,
-        label: 'Surface',
-        visible: true,
-      })
-    }
-  }, [sceneId, localTime, hud.waterlinePct, setSelectionBox])
-
   const hasLongTail = mapped.belowCount > 0
+
+  const line1In = reducedMotion ? 1 : k(localTime, 0.4, 1.2, out3)
+  const line2In = reducedMotion ? 1 : k(localTime, 5.2, 6.1, out3)
+
+  const headSize =
+    aspect === '9:16'
+      ? 'clamp(26px, calc(58 / 1080 * 100cqw), 56px)'
+      : 'clamp(28px, calc(80 / 1920 * 100cqw), 80px)'
 
   return (
     <div data-testid="scene-surface-2d" className="pointer-events-none absolute inset-0 z-20">
-      {/* Wavy glowing cyan-white waterline meniscus strip */}
+      {/* 3 px crisp glowing cyan-white waterline meniscus strip */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0"
         style={{
           top: `${hud.waterlinePct}%`,
-          height: '22px',
+          height: '3px',
           transform: 'translateY(-50%)',
-          opacity: localTime > 10.6 ? Math.max(0, 1 - (localTime - 10.6) / 0.8) : 0.92,
+          background:
+            'linear-gradient(90deg, rgba(148,239,242,0.55) 0%, rgba(236,252,255,0.95) 50%, rgba(148,239,242,0.55) 100%)',
+          boxShadow: '0 0 14px rgba(191, 233, 240, 0.55)',
+          opacity: localTime > 10.4 ? Math.max(0, 1 - (localTime - 10.4) / 0.9) : 0.9,
         }}
-      >
-        <svg viewBox="0 0 1200 22" preserveAspectRatio="none" className="h-full w-full">
-          <defs>
-            <linearGradient id="surface-meniscus-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#94EFF2" stopOpacity="0.6" />
-              <stop offset="50%" stopColor="#ECFCFF" stopOpacity="0.95" />
-              <stop offset="100%" stopColor="#94EFF2" stopOpacity="0.6" />
-            </linearGradient>
-          </defs>
-          <path
-            d="M0,11 Q150,3 300,11 T600,11 T900,11 T1200,11"
-            fill="none"
-            stroke="url(#surface-meniscus-grad)"
-            strokeWidth="7"
-            strokeLinecap="round"
-          />
-          <path
-            d="M0,13 Q150,6 300,13 T600,13 T900,13 T1200,13"
-            fill="none"
-            stroke="#1BA3AB"
-            strokeOpacity="0.5"
-            strokeWidth="2"
-          />
-        </svg>
-      </div>
+      />
 
-      {/* Top-left above-surface headline with sunset contrast scrim */}
+      {/* Two-beat light display headline top-left (zero scrim, zero box) */}
       <div
-        className="absolute rounded-2xl bg-[#1A1C34]/48 px-4 py-2.5 backdrop-blur-[4px]"
+        className="absolute"
         style={{
-          top: 'var(--safe-top)',
-          left: 'var(--safe-x)',
-          maxWidth: aspect === '9:16' ? '82%' : '54%',
-          color: '#FFF7EC',
-          textShadow: '0 2px 14px rgba(0,0,0,0.48)',
+          top: aspect === '9:16' ? '13%' : '16%',
+          left: '6.25%',
+          right: aspect === '9:16' ? '6.25%' : 'auto',
+          maxWidth: aspect === '9:16' ? 'none' : '64%',
+          color: '#FFFFFF',
+          textShadow: '0 2px 24px rgba(0, 16, 22, 0.35)',
         }}
       >
         <h2
           style={{
-            fontFamily: 'var(--font-serif)',
-            fontSize:
-              aspect === '9:16'
-                ? 'clamp(28px, calc(62 / 1080 * 100cqw), 56px)'
-                : 'clamp(28px, calc(60 / 1920 * 100cqw), 60px)',
-            lineHeight: 1.05,
+            fontFamily: 'var(--font-display)',
+            fontWeight: 300,
+            fontSize: headSize,
+            lineHeight: 1.2,
+            letterSpacing: '-0.01em',
           }}
         >
-          Above: {mapped.aboveCount} {mapped.aboveCount === 1 ? 'token' : 'tokens'} you can sell.
+          <span
+            className="block"
+            style={{
+              opacity: line1In,
+              transform: `translateY(${((1 - line1In) * 18).toFixed(1)}px)`,
+            }}
+          >
+            Above: {mapped.aboveCount} you can sell.
+          </span>
+          <span
+            className="block"
+            style={{
+              opacity: line2In,
+              transform: `translateY(${((1 - line2In) * 18).toFixed(1)}px)`,
+            }}
+          >
+            Below: {mapped.belowCount} you probably can&apos;t.
+          </span>
         </h2>
       </div>
 
-      {/* Top-right spam + dust hidden pill */}
-      <div
-        className="absolute rounded-md px-2.5 py-1 text-white"
-        style={{
-          top: aspect === '9:16' ? 'calc(var(--safe-top) + 64px)' : 'var(--safe-top)',
-          right: 'var(--safe-x)',
-          backgroundColor: 'rgba(0, 0, 0, 0.48)',
-          fontFamily: 'var(--font-mono)',
-          fontSize: 'clamp(11px, calc(12 / 1920 * 100cqw), 13px)',
-        }}
-      >
-        +{mapped.spamHidden} spam &middot; {mapped.dustCount} dust hidden
-      </div>
-
-      {/* Projected non-overlapping underwater token labels (<= 8) */}
+      {/* Projected boxless Geist Mono 14 px labels (<= 5, 80% white, no boxes) */}
       {hasLongTail &&
-        hud.labels.map(lbl => (
+        hud.labels.slice(0, 5).map(lbl => (
           <div
             key={lbl.mint}
             className="absolute -translate-x-1/2 -translate-y-full"
@@ -126,64 +105,28 @@ export function SurfaceOverlay2D({ story }: { story: StoryJSON }) {
             }}
           >
             <div
-              className="whitespace-nowrap rounded px-2 py-0.5 text-white shadow"
+              className="whitespace-nowrap"
               style={{
-                backgroundColor: 'rgba(8, 30, 34, 0.82)',
-                borderRadius: '4px',
                 fontFamily: 'var(--font-mono)',
-                fontSize: 'clamp(11px, calc(13 / 1920 * 100cqw), 13px)',
+                fontWeight: 500,
+                fontSize: 'clamp(11px, calc(14 / 1920 * 100cqw), 14px)',
+                color: 'rgba(255, 255, 255, 0.80)',
+                textShadow: '0 1px 10px rgba(0, 12, 16, 0.65)',
               }}
             >
-              {lbl.symbol} <span className="text-[#BFE9F0]">{lbl.valueDisplay}</span>
+              {lbl.symbol} {lbl.valueDisplay}
             </div>
             <div
               className="mx-auto"
-              style={{ width: '1px', height: '14px', backgroundColor: COLORS.foam }}
+              style={{
+                width: '1px',
+                height: '14px',
+                backgroundColor: COLORS.foam,
+                opacity: 0.55,
+              }}
             />
           </div>
         ))}
-
-      {/* Bottom-left below-surface headline + 5-stop GT legend */}
-      <div
-        className="absolute rounded-xl bg-[#081E22]/55 px-3.5 py-2.5 backdrop-blur-xs"
-        style={{
-          left: 'var(--safe-x)',
-          bottom: aspect === '9:16' ? '19%' : 'calc(var(--safe-bottom) + 38px)',
-          maxWidth: aspect === '9:16' ? '88%' : '56%',
-          color: '#FFFFFF',
-        }}
-      >
-        <h2
-          style={{
-            fontFamily: 'var(--font-serif)',
-            fontSize:
-              aspect === '9:16'
-                ? 'clamp(28px, calc(60 / 1080 * 100cqw), 54px)'
-                : 'clamp(28px, calc(60 / 1920 * 100cqw), 60px)',
-            lineHeight: 1.05,
-          }}
-        >
-          Below: {mapped.belowCount} you probably can&apos;t.
-        </h2>
-
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <span
-            style={{
-              color: '#E6FAFA',
-              fontSize: 'clamp(11px, calc(14 / 1920 * 100cqw), 14px)',
-            }}
-          >
-            Liquidity under $250k &middot; colour = GT Score
-          </span>
-          <div
-            aria-label="GT Score color scale"
-            className="h-[6px] w-[160px] rounded-full"
-            style={{
-              background: `linear-gradient(90deg, ${COLORS.gtNull} 0%, ${COLORS.gt0} 20%, ${COLORS.gt40} 50%, ${COLORS.gt70} 75%, ${COLORS.gt100} 100%)`,
-            }}
-          />
-        </div>
-      </div>
     </div>
   )
 }

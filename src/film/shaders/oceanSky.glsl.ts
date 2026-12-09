@@ -41,43 +41,41 @@ float fbm(vec2 p) {
 }
 
 void main() {
+  // Reference look ("Anchor" scene): slate storm ceiling, warm cream horizon band,
+  // HDR sun disc that is the ONLY thing bright enough to bloom. All values LINEAR.
   vec3 dir = normalize(vWorldDir);
   vec3 sDir = normalize(uSunDir);
-
   float h = clamp(dir.y, 0.0, 1.0);
-  vec3 cHorizon = vec3(0.957, 0.635, 0.290); // #F4A24A
-  vec3 cSalmon  = vec3(0.949, 0.545, 0.510); // #F28B82
-  vec3 cViolet  = vec3(0.365, 0.220, 0.420); // deep twilight violet
-  vec3 cZenith  = vec3(0.115, 0.132, 0.275); // deep twilight slate-navy for high text contrast
-
-  vec3 sky = mix(cHorizon, cSalmon, smoothstep(0.0, 0.28, h));
-  sky = mix(sky, cViolet, smoothstep(0.28, 0.55, h));
-  sky = mix(sky, cZenith, smoothstep(0.55, 0.92, h));
-
-  // Soft dramatic storm-to-sunset clouds drifting overhead
-  float planeY = max(0.07, dir.y);
-  vec2 cloudUv = dir.xz / planeY * 1.15 + vec2(uTime * 0.014, uTime * 0.006);
-  float c = fbm(cloudUv);
-  float cloudMask = smoothstep(0.42, 0.78, c) * smoothstep(0.02, 0.22, dir.y);
-
-  // Cloud lighting warms near sun direction while keeping upper-left moody
   float sunAlign = max(dot(dir, sDir), 0.0);
-  vec3 cloudDark = vec3(0.12, 0.14, 0.22);
-  vec3 cloudLit = mix(vec3(0.92, 0.68, 0.54), vec3(1.0, 0.88, 0.64), pow(sunAlign, 4.0));
-  vec3 cloudCol = mix(cloudDark, cloudLit, smoothstep(0.35, 0.92, pow(sunAlign, 3.0)));
-  sky = mix(sky, cloudCol, cloudMask * 0.66);
 
-  // Tight, high-contrast golden sun halo & solar disc
-  float glow = pow(sunAlign, 36.0) * 0.42 + pow(sunAlign, 180.0) * 0.85;
-  float disc = smoothstep(0.9987, 0.9995, sunAlign);
-  sky += vec3(1.0, 0.87, 0.60) * glow;
-  sky = mix(sky, vec3(1.0, 0.96, 0.84) * 1.35, disc);
+  vec3 cHorizon = vec3(0.62, 0.50, 0.33);    // warm cream haze
+  vec3 cLow     = vec3(0.30, 0.29, 0.27);    // dusty grey
+  vec3 cZenith  = vec3(0.045, 0.060, 0.080); // slate storm ceiling
+  vec3 sky = mix(cHorizon, cLow, smoothstep(0.0, 0.10, h));
+  sky = mix(sky, cZenith, smoothstep(0.08, 0.55, h));
 
-  // Deep underwater below horizon fallback
+  // Two stretched cloud layers on a virtual plane, darker underside, lit rims toward sun
+  float planeY = max(0.035, dir.y);
+  vec2 uv = dir.xz / planeY;
+  vec2 drift = vec2(uTime * 0.010, uTime * 0.004);
+  float c1 = fbm(uv * vec2(0.55, 1.6) + drift);
+  float c2 = fbm(uv * vec2(1.3, 3.2) - drift * 1.7 + 7.3);
+  float dens = smoothstep(0.38, 0.80, c1 * 0.65 + c2 * 0.45);
+  dens *= smoothstep(0.015, 0.16, dir.y);
+  float rim = pow(sunAlign, 6.0) * smoothstep(0.25, 0.65, c2);
+  vec3 cloudDark = vec3(0.030, 0.036, 0.046);
+  vec3 cloudLit  = vec3(0.80, 0.66, 0.46);
+  vec3 cloudCol = mix(cloudDark, cloudLit, clamp(rim * 1.6 + pow(sunAlign, 18.0), 0.0, 1.0));
+  sky = mix(sky, cloudCol, dens * 0.92);
+
+  // Sun: wide warm glow + tight HDR disc (> 1.0 so only it blooms)
+  sky += vec3(1.0, 0.78, 0.50) * (pow(sunAlign, 8.0) * 0.35 + pow(sunAlign, 64.0) * 0.9);
+  float disc = smoothstep(0.99935, 0.9997, sunAlign);
+  sky = mix(sky, vec3(9.0, 8.2, 6.6), disc);
+
   if (dir.y < -0.005) {
-    sky = mix(vec3(0.055, 0.231, 0.290), vec3(0.043, 0.239, 0.290), clamp(-dir.y * 4.0, 0.0, 1.0));
+    sky = mix(vec3(0.010, 0.060, 0.070), vec3(0.004, 0.030, 0.040), clamp(-dir.y * 4.0, 0.0, 1.0));
   }
-
   gl_FragColor = vec4(sky, 1.0);
 }
 `
