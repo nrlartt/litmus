@@ -11,10 +11,10 @@ const FIXTURES = [
 ] as const
 
 const SCENES_MID = [
-  { id: 'tower', t: 15.0 },
-  { id: 'boat', t: 26.8 },
-  { id: 'surface', t: 35.5 },
-  { id: 'deep', t: 46.5 },
+  { id: 'tower', t: 20.0 },
+  { id: 'boat', t: 35.0 },
+  { id: 'surface', t: 48.0 },
+  { id: 'deep', t: 58.5 },
 ] as const
 
 test.beforeAll(() => {

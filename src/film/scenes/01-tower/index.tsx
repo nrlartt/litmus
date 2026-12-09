@@ -18,7 +18,7 @@ import { clamp01, projectBoxToStagePct } from '../../utils/color'
 import { drawAgendaChartSlide, resolveCssFontFamily } from '../00-report/slideCanvas'
 import { mapTowerData } from './mapping'
 
-const PAGE_COUNT = 28
+const PAGE_COUNT = 56
 const TOWER_SCENE = SCENES[1]
 
 /**
@@ -116,7 +116,7 @@ function buildPageConfigs(
 ): Array<{ y: number; rotY: number; offsetX: number; label: string; labelSlot: number }> {
   const pts = story.curve30d.points
   const configs: Array<{ y: number; rotY: number; offsetX: number; label: string; labelSlot: number }> = []
-  const maxTwist = (4 * Math.PI) / 180
+  const maxTwist = (3.5 * Math.PI) / 180
   const yStart = 0.08
   const ySpan = Math.max(2.4, heightMeters - yStart)
 
@@ -177,9 +177,9 @@ export function TowerScene3D({
 
   // Sky uniforms held cleanly via state so useFrame never mutates a useMemo output
   const [skyUniforms] = useState(() => ({
-    uTopColor: { value: new THREE.Color('#2F6BAD') },
-    uMidColor: { value: new THREE.Color('#8FB0D0') },
-    uHorizonColor: { value: new THREE.Color('#BECAD5') },
+    uTopColor: { value: new THREE.Color('#1D549F') },
+    uMidColor: { value: new THREE.Color('#7BA5D0') },
+    uHorizonColor: { value: new THREE.Color('#CBD8E4') },
   }))
 
   // Reusable camera look target & scratch Box3 (zero per-frame allocations)
@@ -230,20 +230,17 @@ export function TowerScene3D({
   // Build glowing crimson 3D curve TubeGeometry along front face of stacked pages
   const curveResources = useMemo(() => {
     if (mapped.chartLocalPoints.length < 2) return null
+    const stackOffsetX = aspect === '9:16' ? 0.24 : 0.72
     const worldPts = mapped.chartLocalPoints.map(pt => {
-      // chartLocalPoints x is in [-1.2, 1.2], y is in [-halfH, halfH]
-      const wx = clamp((pt.x / 1.2) * 0.72, -0.74, 0.74)
-      const wy =
-        mapped.faceCenterY +
-        pt.y * 0.92 +
-        0.18
-      const wz = 0.52
-      return new THREE.Vector3(wx, Math.max(0.25, Math.min(mapped.heightMeters - 0.12, wy)), wz)
+      const wx = stackOffsetX + clamp((pt.x / 1.2) * 0.78, -0.78, 0.78)
+      const wy = mapped.faceCenterY + pt.y * 0.84 + 0.25
+      const wz = 0.51
+      return new THREE.Vector3(wx, Math.max(0.35, Math.min(mapped.heightMeters * 0.9, wy)), wz)
     })
 
-    const spline = new THREE.CatmullRomCurve3(worldPts)
+    const spline = new THREE.CatmullRomCurve3(worldPts, false, 'centripetal', 0.5)
     const tubularSegments = 96
-    const geo = new THREE.TubeGeometry(spline, tubularSegments, 0.014, 10, false)
+    const geo = new THREE.TubeGeometry(spline, tubularSegments, 0.018, 10, false)
     const indexCount = geo.index ? geo.index.count : geo.attributes.position.count
     return {
       geo,
@@ -251,7 +248,7 @@ export function TowerScene3D({
       indexCount,
       endPoint: worldPts[worldPts.length - 1],
     }
-  }, [mapped])
+  }, [mapped, aspect])
 
   useEffect(() => {
     return () => {
@@ -286,8 +283,9 @@ export function TowerScene3D({
     const cam = camera as THREE.PerspectiveCamera
     const t = clamp(masterTimeRef.current - TOWER_SCENE.start, 0, TOWER_SCENE.duration)
     const aspectRatio = aspectToNumber(aspect)
-    const portraitZoom = aspectRatio < 0.7 ? 1.45 : aspectRatio < 1.1 ? 1.18 : 1.0
+    const portraitZoom = aspectRatio < 0.7 ? 1.88 : aspectRatio < 1.1 ? 1.25 : 1.0
     const H = mapped.heightMeters
+    const stackOffsetX = aspect === '9:16' ? 0.24 : 0.72
 
     // 3-beat choreography over 16s:
     // 0..3s: Pullback from standing Agenda/Excel slide & bottom sheets
@@ -331,7 +329,7 @@ export function TowerScene3D({
       cam.fov = fov
       cam.updateProjectionMatrix()
     }
-    lookTargetRef.current.set(lookX, lookY, 0)
+    lookTargetRef.current.set(lookX + stackOffsetX * 0.45, lookY, 0)
     cam.lookAt(lookTargetRef.current)
     if (cam instanceof THREE.PerspectiveCamera) {
       applyCameraLife(cam, clock.getElapsedTime(), reducedMotion)
@@ -393,7 +391,8 @@ export function TowerScene3D({
   })
 
   const skyGeo = useMemo(() => new THREE.SphereGeometry(68, 28, 20), [])
-  const pageGeo = useMemo(() => new THREE.BoxGeometry(1.6, 0.036, 0.9), [])
+  const pageGeo = useMemo(() => new THREE.BoxGeometry(1.6, 0.085, 0.9), [])
+  const stackOffsetX = aspect === '9:16' ? 0.24 : 0.72
 
   useEffect(() => {
     return () => {
@@ -453,14 +452,14 @@ export function TowerScene3D({
 
       {/* Standing base chart slide from #report Slide 2 (1.6 x 0.9 m) */}
       {baseSlideTex && (
-        <mesh position={[-1.25, 0.46, 0.52]} rotation={[-0.14, 0.26, 0]} castShadow receiveShadow>
+        <mesh position={[stackOffsetX - 1.25, 0.46, 0.52]} rotation={[-0.14, 0.26, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.6, 0.9, 0.024]} />
           <meshStandardMaterial map={baseSlideTex} roughness={0.62} metalness={0.04} />
         </mesh>
       )}
 
-      {/* Vertical stack of 28 physical slide sheets (1.6 x 0.9 m, +/-4 deg twist, 2 cm gaps) */}
-      <group>
+      {/* Vertical stack of 56 physical slide sheets (1.6 x 0.9 m, +/-3.5 deg twist) */}
+      <group position={[stackOffsetX, 0, 0]}>
         {pages.map((p, idx) => {
           const isTop = idx === pages.length - 1
           const edgeTex = labelTextures[p.labelSlot]
@@ -470,14 +469,14 @@ export function TowerScene3D({
                 <meshStandardMaterial color="#F5F2EA" roughness={0.78} metalness={0.02} />
               </mesh>
               {/* Crisp front edge label plate ("Day N · $val" in Geist 500 #3A4456) */}
-              {edgeTex && idx % 2 === 0 && (
+              {edgeTex && idx % 6 === 0 && (
                 <mesh position={[0, 0.002, 0.452]}>
-                  <planeGeometry args={[1.56, 0.095]} />
+                  <planeGeometry args={[1.56, 0.075]} />
                   <meshBasicMaterial map={edgeTex} />
                 </mesh>
               )}
               {isTop && unavailableTex && (
-                <mesh position={[0, 0.019, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+                <mesh position={[0, 0.045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
                   <planeGeometry args={[1.56, 0.86]} />
                   <meshStandardMaterial map={unavailableTex} roughness={0.82} />
                 </mesh>
@@ -577,14 +576,14 @@ export function TowerOverlay2D({ story }: { story: StoryJSON }) {
         : 'Current net balance.'
 
   return (
-    <div className="pointer-events-none absolute inset-0 select-none overflow-hidden">
+    <div className="pointer-events-none absolute inset-0 z-20 select-none overflow-hidden">
       {/* Pure G2 top-left headline directly on sky/cloud plate — zero backdrop-blur or card box */}
       <div
         className="absolute"
         style={{
           left: aspect === '9:16' ? '7%' : '6%',
-          top: aspect === '9:16' ? '8%' : '9%',
-          maxWidth: aspect === '9:16' ? '84%' : '52%',
+          top: aspect === '9:16' ? '5%' : '9%',
+          maxWidth: aspect === '9:16' ? '86%' : '46%',
           opacity: headlineOpacity,
           transform: `translateY(${(1 - clamp01((localTime - 1.4) / 0.9)) * 18}px)`,
         }}

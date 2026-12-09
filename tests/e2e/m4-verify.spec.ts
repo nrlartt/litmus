@@ -11,12 +11,12 @@ const FIXTURES = [
 ] as const
 
 const M4_SCENES = [
-  { id: 'gauge', t: 56.0 },
-  { id: 'gears', t: 66.0 },
-  { id: 'swarm', t: 76.0 },
+  { id: 'gauge', t: 69.0 },
+  { id: 'gears', t: 80.5 },
+  { id: 'swarm', t: 91.0 },
 ] as const
 
-const ALL_NINE_TIMES = [2.5, 14.0, 26.8, 35.5, 46.5, 56.0, 66.0, 76.0, 85.0] as const
+const ALL_NINE_TIMES = [2.5, 20.0, 35.0, 48.0, 58.5, 69.0, 80.5, 91.0, 104.5] as const
 
 test.beforeAll(() => {
   mkdirSync(SHOT_DIR, { recursive: true })

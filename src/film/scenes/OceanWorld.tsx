@@ -4,7 +4,6 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { Water } from 'three/examples/jsm/objects/Water.js'
 import { COLORS } from '@/src/config/constants'
 import type { StoryJSON } from '@/src/story/types'
 import { applyCameraLife, io3, k, smoother } from '../ease'
@@ -136,7 +135,7 @@ export function OceanWorld({
 
   // Refs for mutable Three.js objects & instanced meshes
   const waterGroupRef = useRef<THREE.Group>(null)
-  const waterObjRef = useRef<Water | null>(null)
+  const seabedMeshRef = useRef<THREE.Mesh>(null)
   const gerstnerMeshRef = useRef<THREE.Mesh | null>(null)
   const gerstnerMatRef = useRef<THREE.ShaderMaterial | null>(null)
   const boatGroupRef = useRef<THREE.Group>(null)
@@ -333,7 +332,7 @@ export function OceanWorld({
     }
   }, [boatMap.symbol, boatMap.shareDisplay, boatMap.variant, gl, sunDirVec, surfMap.belowCount])
 
-  // 2. Mount Custom 192x192 Gerstner Ocean (High/Medium) OR patched Three Water (Low)
+  // 2. Mount Custom Gerstner Ocean on ALL tiers (192x192 High/Medium, 64x64 Low)
   useEffect(() => {
     const group = waterGroupRef.current
     if (!group) return
@@ -346,69 +345,34 @@ export function OceanWorld({
     normalsTex.wrapS = THREE.RepeatWrapping
     normalsTex.wrapT = THREE.RepeatWrapping
 
-    if (gpuTier !== 'low') {
-      const geo = new THREE.PlaneGeometry(160, 160, 192, 192)
-      geo.rotateX(-Math.PI / 2)
-      const mat = new THREE.ShaderMaterial({
-        uniforms: {
-          uTime: { value: 0 },
-          uSeverity: { value: 0.2 },
-          uSunDir: { value: sunDirVec.clone() },
-          uCamPos: { value: new THREE.Vector3(0, 1, 10) },
-          uNormalMap: { value: normalsTex },
-        },
-        vertexShader: GERSTNER_OCEAN_VERTEX,
-        fragmentShader: GERSTNER_OCEAN_FRAGMENT,
-      })
-      const mesh = new THREE.Mesh(geo, mat)
-      group.add(mesh)
-      gerstnerMeshRef.current = mesh
-      gerstnerMatRef.current = mat
-
-      return () => {
-        group.remove(mesh)
-        gerstnerMeshRef.current = null
-        gerstnerMatRef.current = null
-        geo.dispose()
-        mat.dispose()
-        normalsTex.dispose()
-      }
-    }
-
-    const waterGeo = new THREE.PlaneGeometry(2000, 2000)
-    const water = new Water(waterGeo, {
-      textureWidth: 512,
-      textureHeight: 512,
-      waterNormals: normalsTex,
-      sunDirection: sunDirVec.clone(),
-      sunColor: 0xfff1d6,
-      waterColor: 0x0b6f73,
-      distortionScale: Math.max(3.2, boatMap.distortionScale),
-      fog: false,
+    const segs = gpuTier === 'low' ? 64 : 192
+    const geo = new THREE.PlaneGeometry(180, 180, segs, segs)
+    geo.rotateX(-Math.PI / 2)
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uSeverity: { value: 0.2 },
+        uSunDir: { value: sunDirVec.clone() },
+        uCamPos: { value: new THREE.Vector3(0, 1, 10) },
+        uNormalMap: { value: normalsTex },
+      },
+      vertexShader: GERSTNER_OCEAN_VERTEX,
+      fragmentShader: GERSTNER_OCEAN_FRAGMENT,
     })
-    water.material.uniforms.size.value = 2.2
-    // Patch Water albedo per §5 P1-a so teal body depth & sun glitter pop cleanly
-    water.material.fragmentShader = water.material.fragmentShader.replace(
-      /vec3 albedo\s*=[\s\S]*?gl_FragColor/,
-      `vec3 body = waterColor * (0.35 + 0.65 * max(dot(surfaceNormal, eyeDirection), 0.0)) + scatter * 0.6;
-       vec3 albedo = mix(body + sunColor * diffuseLight * 0.08, reflectionSample * 0.75, clamp(reflectance * 0.8, 0.0, 0.65));
-       albedo += sunColor * specularLight * 1.4;
-       gl_FragColor`,
-    )
-    water.rotation.x = -Math.PI / 2
-    group.add(water)
-    waterObjRef.current = water
+    const mesh = new THREE.Mesh(geo, mat)
+    group.add(mesh)
+    gerstnerMeshRef.current = mesh
+    gerstnerMatRef.current = mat
 
     return () => {
-      group.remove(water)
-      waterObjRef.current = null
-      waterGeo.dispose()
-      water.material.dispose()
-      const rt = (water as unknown as { renderTarget?: THREE.WebGLRenderTarget }).renderTarget
-      rt?.dispose()
+      group.remove(mesh)
+      gerstnerMeshRef.current = null
+      gerstnerMatRef.current = null
+      geo.dispose()
+      mat.dispose()
       normalsTex.dispose()
     }
-  }, [gpuTier, boatMap.distortionScale, sunDirVec])
+  }, [gpuTier, sunDirVec])
 
   // 3. Populate Instanced Algae, Instanced Seabed Rocks, Marine Snow, & Sediment Points
   useEffect(() => {
@@ -440,9 +404,10 @@ export function OceanWorld({
       algaeMeshRef.current.material = algaeMat
 
       surfMap.algae.forEach((a, i) => {
+        const clampedH = Math.min(a.height, Math.max(0.4, -0.55 - a.y))
         dummy.position.set(a.x, a.y, a.z)
         dummy.rotation.set(0, a.rotY, 0)
-        dummy.scale.set(1, a.height, 1)
+        dummy.scale.set(1, clampedH, 1)
         dummy.updateMatrix()
         algaeMeshRef.current!.setMatrixAt(i, dummy.matrix)
         colArr[i * 3] = a.colorRgb[0]
@@ -535,24 +500,23 @@ export function OceanWorld({
           ? lerp(0.18, targetSeverity, k(boatLocal, 5.5, 8.5, io3))
           : targetSeverity
 
-    // 1. Update Sky, Gerstner Ocean / Water & Shader uniforms from master time
-    if (waterObjRef.current) {
-      const uniforms = waterObjRef.current.material.uniforms
-      if (uniforms.time) uniforms.time.value = tMaster * boatMap.waterSpeed
-      if (uniforms.sunDirection) uniforms.sunDirection.value.copy(sunDirVec)
-    }
+    // 1. Update Sky, Gerstner Ocean & Shader uniforms from master time
     if (gerstnerMatRef.current) {
       gerstnerMatRef.current.uniforms.uTime.value = tMaster * (0.75 + boatMap.waterSpeed * 0.35)
       gerstnerMatRef.current.uniforms.uSeverity.value = waveSeverity
       gerstnerMatRef.current.uniforms.uSunDir.value.copy(sunDirVec)
       gerstnerMatRef.current.uniforms.uCamPos.value.copy(cam.position)
     }
-    if (gerstnerMeshRef.current && tMaster < 41.5) {
-      gerstnerMeshRef.current.position.set(
-        Math.round(cam.position.x * 4) / 4,
-        0,
-        Math.round(cam.position.z * 4) / 4,
-      )
+    if (gerstnerMeshRef.current) {
+      if (tMaster < 41.2) {
+        gerstnerMeshRef.current.position.set(
+          Math.round(cam.position.x * 4) / 4,
+          0,
+          Math.round(cam.position.z * 4) / 4,
+        )
+      } else {
+        gerstnerMeshRef.current.position.set(0, 0, 0)
+      }
     }
     if (skyMatRef.current) {
       skyMatRef.current.uniforms.uTime.value = tMaster
@@ -826,14 +790,20 @@ export function OceanWorld({
     }
 
     // Toggle cutaway cross-section water during #surface, full sea in #boat, hidden in #deep
+    const showUnderwater = tMaster >= 41.2
+    if (algaeMeshRef.current) algaeMeshRef.current.visible = showUnderwater
+    if (rockMeshRef.current) rockMeshRef.current.visible = showUnderwater
+    if (snowPointsRef.current) snowPointsRef.current.visible = showUnderwater
+    if (seabedMeshRef.current) seabedMeshRef.current.visible = showUnderwater
+
     if (waterGroupRef.current) {
-      if (tMaster < 41.5) {
+      if (tMaster < 41.2) {
         waterGroupRef.current.visible = true
         waterGroupRef.current.position.set(0, 0, 0)
       } else if (tMaster < 53.0) {
         waterGroupRef.current.visible = true
-        const slideP = clamp01((tMaster - 41.5) / 0.8)
-        waterGroupRef.current.position.set(0, 0, lerp(0, -999.45, slideP))
+        const slideP = clamp01((tMaster - 41.2) / 0.8)
+        waterGroupRef.current.position.set(0, 0, lerp(0, -89.4, slideP))
       } else {
         waterGroupRef.current.visible = false
       }
@@ -842,10 +812,10 @@ export function OceanWorld({
     // Underwater visibility & Snell's window rendering order
     const underwaterCurtainOpacity = clamp01(-cam.position.y * 1.4)
     if (underWaterMeshRef.current) {
-      underWaterMeshRef.current.visible = tMaster >= 52.5 || cam.position.y < 0.1
+      underWaterMeshRef.current.visible = showUnderwater && (tMaster >= 52.5 || cam.position.y < 0.1)
     }
     if (underwaterCurtainRef.current) {
-      underwaterCurtainRef.current.visible = tMaster < 53.0 && cam.position.y < 0.85
+      underwaterCurtainRef.current.visible = showUnderwater && tMaster < 53.0 && cam.position.y < 0.85
       const mat = underwaterCurtainRef.current.material as THREE.MeshBasicMaterial
       mat.opacity = 0.38 + underwaterCurtainOpacity * 0.25
     }
@@ -932,7 +902,7 @@ export function OceanWorld({
       </mesh>
 
       {/* Seabed at y = -6.5 with animated Voronoi caustics */}
-      <mesh position={[0, -6.5, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh ref={seabedMeshRef} position={[0, -6.5, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[60, 60]} />
         <shaderMaterial
           ref={causticsMatRef}

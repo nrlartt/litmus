@@ -26,7 +26,7 @@ const browser = await chromium.launch({
 const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } })
 await context.addInitScript(() => {
   window.localStorage.setItem('wp_gpu_tier_v1', 'high')
-  window.localStorage.setItem('wp:quality:v1', 'high')
+  window.localStorage.setItem('wp_quality_v1', 'high')
 })
 
 const page = await context.newPage()
@@ -35,6 +35,7 @@ page.on('pageerror', (e) => errors.push(e.message))
 
 await page.goto(`${BASE_URL}/w/${DEGEN}?debug=1`)
 await page.waitForFunction(() => Boolean(window.__WP_DEBUG__), undefined, { timeout: 20_000 })
+await page.addStyleTag({ content: '[data-testid="debug-hud"]{display:none!important}' })
 await page.evaluate(() => document.fonts.ready)
 await page.evaluate(() => {
   window.__WP_DEBUG__?.setAspect('16:9')

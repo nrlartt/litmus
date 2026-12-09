@@ -28,11 +28,11 @@ test('M5 upgraded visuals, transitions, PNG export, and modals', async ({ page }
 
   const stage = page.getByTestId('film-stage')
   const captures = [
-    { name: 'tower-degen-16x9', t: 15.0 },
-    { name: 'surface-degen-16x9', t: 35.5 },
-    { name: 'deep-degen-16x9', t: 46.5 },
-    { name: 'transition-wipe-16x9', t: 50.65 },
-    { name: 'signature-degen-16x9', t: 87.5 },
+    { name: 'tower-degen-16x9', t: 20.0 },
+    { name: 'surface-degen-16x9', t: 48.0 },
+    { name: 'deep-degen-16x9', t: 58.5 },
+    { name: 'transition-wipe-16x9', t: 62.65 },
+    { name: 'signature-degen-16x9', t: 105.5 },
   ]
 
   for (const cap of captures) {
@@ -49,7 +49,7 @@ test('M5 upgraded visuals, transitions, PNG export, and modals', async ({ page }
   expect(pngMeta?.fileName).toContain('.png')
 
   // Verify EndScreen CTAs & Export / Seal modals
-  await page.evaluate(() => window.__WP_DEBUG__?.seek(89.5))
+  await page.evaluate(() => window.__WP_DEBUG__?.seek(110.5))
   await page.waitForTimeout(300)
   await expect(page.getByTestId('end-screen')).toBeVisible()
 

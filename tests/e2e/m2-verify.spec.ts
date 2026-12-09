@@ -67,11 +67,11 @@ test('report DOM->3D swap pixel diff < 1%, 3 aspects captures, and navigation', 
     await page.waitForTimeout(450)
     await stage.screenshot({ path: path.join(SHOT_DIR, `report-slide1-${slug}.png`) })
 
-    await page.evaluate(() => window.__WP_DEBUG__?.seek(6.7))
+    await page.evaluate(() => window.__WP_DEBUG__?.seek(9.2))
     await page.waitForTimeout(720)
     await stage.screenshot({ path: path.join(SHOT_DIR, `report-slide2-${slug}.png`) })
 
-    await page.evaluate(() => window.__WP_DEBUG__?.seek(88.3))
+    await page.evaluate(() => window.__WP_DEBUG__?.seek(104.5))
     await page.waitForTimeout(450)
     await stage.screenshot({ path: path.join(SHOT_DIR, `signature-${slug}.png`) })
   }
@@ -80,22 +80,22 @@ test('report DOM->3D swap pixel diff < 1%, 3 aspects captures, and navigation', 
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.evaluate(() => {
     window.__WP_DEBUG__?.setAspect('16:9')
-    window.__WP_DEBUG__?.seek(89.5)
+    window.__WP_DEBUG__?.seek(110.5)
     window.__WP_DEBUG__?.setChromeVisible(false)
   })
   await page.waitForTimeout(250)
   await stage.screenshot({ path: path.join(SHOT_DIR, 'signature-endscreen-16x9.png') })
 
-  // Measure DOM->3D swap pixel diff at 7.05s vs 7.15s on 16:9
+  // Measure DOM->3D swap pixel diff at 10.55s vs 10.65s on 16:9
   await page.evaluate(() => {
-    window.__WP_DEBUG__?.seek(7.05)
+    window.__WP_DEBUG__?.seek(10.55)
     window.__WP_DEBUG__?.setChromeVisible(false)
   })
   await page.waitForTimeout(450)
   const beforePng = await stage.screenshot()
 
   await page.evaluate(() => {
-    window.__WP_DEBUG__?.seek(7.15)
+    window.__WP_DEBUG__?.seek(10.65)
     window.__WP_DEBUG__?.setChromeVisible(false)
   })
   await page.waitForTimeout(250)
@@ -137,7 +137,7 @@ test('report DOM->3D swap pixel diff < 1%, 3 aspects captures, and navigation', 
     { a: b64A, b: b64B },
   )
 
-  console.log(`Report DOM->3D swap pixel diff (7.05s vs 7.15s): ${diffPct.toFixed(3)}%`)
+  console.log(`Report DOM->3D swap pixel diff (10.55s vs 10.65s): ${diffPct.toFixed(3)}%`)
   expect(diffPct).toBeLessThan(1.0)
 
   // Verify keyboard & pill navigation + URL hash updates + counter

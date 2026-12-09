@@ -210,12 +210,10 @@ export function GaugeScene2D({ story }: { story: StoryJSON }) {
   const miniRotA = ((masterTime * mapped.omegaA * 180) / Math.PI) % 360
   const miniRotB = ((-masterTime * mapped.omegaA * (22 / 14) * 180) / Math.PI) % 360
 
-  // Selection box highlights first the fan percentage (~3.2s..6.5s), then the #gears preview card (6.8s..9.6s)
+  // Selection box highlights the bottom-right #gears preview card cleanly (5.4s..9.6s) without covering "92%"
   useEffect(() => {
     if (sceneId !== 'gauge') return
-    if (localTime >= 9.6) {
-      setSelectionBox(null)
-    } else if (localTime >= 6.8) {
+    if (localTime >= 5.4 && localTime < 9.6) {
       setSelectionBox({
         x: (layout.cardX / layout.vbW) * 100 - 0.6,
         y: (layout.cardY / layout.vbH) * 100 - 0.8,
@@ -227,25 +225,11 @@ export function GaugeScene2D({ story }: { story: StoryJSON }) {
         thickness: 2.2,
         visible: true,
       })
-    } else if (localTime >= 3.2 && localTime <= 6.4) {
-      const rPctW = ((layout.radius * 0.9) / layout.vbW) * 100
-      const rPctH = ((layout.radius * 0.56) / layout.vbH) * 100
-      setSelectionBox({
-        x: (layout.pivotX / layout.vbW) * 100 - rPctW * 0.55,
-        y: ((layout.pivotY - layout.radius * 0.72) / layout.vbH) * 100,
-        w: rPctW * 1.1,
-        h: rPctH,
-        label: mapped.countPctDisplay,
-        showLabel: true,
-        fill: false,
-        thickness: 2.2,
-        visible: true,
-      })
     } else {
       setSelectionBox(null)
     }
     return () => setSelectionBox(null)
-  }, [sceneId, localTime, layout, mapped.countPctDisplay, setSelectionBox])
+  }, [sceneId, localTime, layout, setSelectionBox])
 
   const hubR = Math.round(layout.radius * (110 / 520))
 
@@ -424,27 +408,25 @@ export function GaugeScene2D({ story }: { story: StoryJSON }) {
           <g
             transform={`translate(${layout.cardX + layout.cardW * 0.5}, ${layout.cardY + layout.cardH * 0.5}) scale(${cardEnter}) translate(${-(layout.cardX + layout.cardW * 0.5)}, ${-(layout.cardY + layout.cardH * 0.5)})`}
           >
-            {/* Fanned deck cards underneath */}
-            <rect
-              x={layout.cardX - 10}
-              y={layout.cardY + 10}
-              width={layout.cardW}
-              height={layout.cardH}
-              rx={16}
-              fill={PRINT_PALETTE.paper}
-              transform={`rotate(-4.2 ${layout.cardX + layout.cardW * 0.5} ${layout.cardY + layout.cardH * 0.5})`}
-              opacity={0.9}
-            />
-            <rect
-              x={layout.cardX + 8}
-              y={layout.cardY + 6}
-              width={layout.cardW}
-              height={layout.cardH}
-              rx={16}
-              fill={PRINT_PALETTE.yellow}
-              transform={`rotate(2.6 ${layout.cardX + layout.cardW * 0.5} ${layout.cardY + layout.cardH * 0.5})`}
-              opacity={0.92}
-            />
+            {/* 4 fanned Bauhaus backing cards fanning up-right behind the mint #gears card */}
+            {[
+              { fill: '#F0472B', deg: -22 },
+              { fill: '#FEC312', deg: -15 },
+              { fill: '#2896F0', deg: -8 },
+              { fill: '#F3EEE2', deg: -3 },
+            ].map((fc, idx) => (
+              <rect
+                key={idx}
+                x={layout.cardX}
+                y={layout.cardY}
+                width={layout.cardW}
+                height={layout.cardH}
+                rx={16}
+                fill={fc.fill}
+                transform={`rotate(${fc.deg} ${layout.cardX + 12} ${layout.cardY + layout.cardH - 12})`}
+                opacity={0.96}
+              />
+            ))}
 
             {/* Main #gears preview card */}
             <g filter="url(#gauge-card-shadow)">

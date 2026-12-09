@@ -114,11 +114,11 @@ export function SignatureScene3D({
   const lookTargetRef = useRef(new THREE.Vector3(0.35, 0.56, 0))
   const lastDrawKeyRef = useRef('')
 
-  // Slide physical size (1.6 x 0.9m on 16:9; aspect-safe on 1:1 and 9:16)
+  // Slide physical size (1.85 x 1.04m on 16:9; aspect-safe on 1:1 and 9:16)
   const slideDims = useMemo(() => {
-    if (aspect === '9:16') return { w: 1.05, h: 1.55, x: 0.25, y: 0.92, rotY: -0.24 }
-    if (aspect === '1:1') return { w: 1.35, h: 1.05, x: 0.45, y: 0.72, rotY: -0.3 }
-    return { w: 1.6, h: 0.9, x: 0.65, y: 0.72, rotY: -0.35 }
+    if (aspect === '9:16') return { w: 1.05, h: 1.55, x: 0.2, y: 0.94, rotY: -0.22 }
+    if (aspect === '1:1') return { w: 1.45, h: 1.12, x: 0.35, y: 0.76, rotY: -0.28 }
+    return { w: 1.85, h: 1.04, x: 0.48, y: 0.78, rotY: -0.32 }
   }, [aspect])
 
   useFrame(({ camera, clock }) => {
@@ -126,16 +126,16 @@ export function SignatureScene3D({
     const localTime = clamp(masterTimeRef.current - SIGNATURE_SCENE.start, 0, SIGNATURE_SCENE.duration)
     const phase = evalSignaturePhase(localTime, mapped.verdictLine.length, reducedMotion)
 
-    // Smooth dolly camera: (-2.2, 1.0, 5.0) -> (-1.6, 1.05, 4.2) at fov 36
+    // Smooth dolly camera: (-1.85, 0.96, 4.1) -> (-1.35, 1.0, 3.45) at fov 36
     const camK = smoother(localTime / 8.5)
     const ar = aspectToNumber(aspect)
-    const zMul = ar < 0.7 ? 1.42 : ar < 1.1 ? 1.15 : 1.0
-    const startX = ar < 0.7 ? -1.1 : -2.2
-    const endX = ar < 0.7 ? -0.75 : -1.6
+    const zMul = ar < 0.7 ? 1.45 : ar < 1.1 ? 1.15 : 1.0
+    const startX = ar < 0.7 ? -0.95 : -1.85
+    const endX = ar < 0.7 ? -0.65 : -1.35
     cam.position.set(
       lerp(startX, endX, camK),
-      lerp(ar < 0.7 ? 1.08 : 1.0, ar < 0.7 ? 1.12 : 1.05, camK),
-      lerp(5.0, 4.2, camK) * zMul,
+      lerp(ar < 0.7 ? 1.06 : 0.96, ar < 0.7 ? 1.1 : 1.0, camK),
+      lerp(4.1, 3.45, camK) * zMul,
     )
     if (cam instanceof THREE.PerspectiveCamera) {
       cam.fov = 36
@@ -200,20 +200,20 @@ export function SignatureScene3D({
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
         <planeGeometry args={[120, 120]} />
         {gpuTier === 'low' ? (
-          <meshStandardMaterial color="#0E0E0E" roughness={0.38} metalness={0.55} />
+          <meshStandardMaterial color="#0E0E0E" roughness={0.22} metalness={0.75} />
         ) : (
           <MeshReflectorMaterial
             blur={[600, 140]}
             resolution={gpuTier === 'high' ? 1024 : 512}
-            mixBlur={1.2}
-            mixStrength={2.2}
-            roughness={0.9}
+            mixBlur={1.1}
+            mixStrength={2.8}
+            roughness={0.55}
             depthScale={0.5}
             minDepthThreshold={0.4}
             maxDepthThreshold={1.4}
             color="#0E0E0E"
-            metalness={0.4}
-            mirror={0.65}
+            metalness={0.45}
+            mirror={0.78}
           />
         )}
       </mesh>
