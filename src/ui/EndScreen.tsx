@@ -1,31 +1,90 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useState } from 'react'
 import { COINGECKO_API_URL, GECKOTERMINAL_URL } from '@/src/config/constants'
+import { exportStagePng } from '@/src/film/export/exportPng'
+import { type AspectRatio, useFilmStore } from '../film/store'
+import { buildXShareUrl } from '@/src/solana/sealMemo'
 import { formatRelativeTime } from '@/src/story/format'
 import type { StoryJSON } from '@/src/story/types'
-import { type AspectRatio, useFilmStore } from '../film/store'
+import { ExportModal } from './ExportModal'
 import { Toast } from './Toast'
+
+const SealModal = dynamic(
+  () => import('./SealModal').then((m) => m.SealModal),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 text-xs text-white/80">
+        Loading Solana wallet adapter…
+      </div>
+    ),
+  },
+)
 
 export function EndScreen({
   story,
   opacity,
   onReplay,
+  seekMaster,
+  getAudioStream,
 }: {
   story: StoryJSON
   opacity: number
   onReplay: () => void
+  seekMaster: (t: number) => void
+  getAudioStream?: () => MediaStream | null
 }) {
   const aspect = useFilmStore(s => s.aspect)
   const setAspect = useFilmStore(s => s.setAspect)
   const sealedSig = useFilmStore(s => s.sealedSig)
 
   const [toast, setToast] = useState<string | null>(null)
+  const [pngBusy, setPngBusy] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [sealOpen, setSealOpen] = useState(false)
   const [showHidden, setShowHidden] = useState(false)
   const [showSources, setShowSources] = useState(false)
 
   const dataAge = formatRelativeTime(story.dataAsOf, story.generatedAt)
+
+  const handleSavePng = async () => {
+    if (pngBusy) return
+    setPngBusy(true)
+    try {
+      const res = await exportStagePng(story)
+      setToast(`Saved ${res.fileName} (${res.width}\u00D7${res.height})`)
+    } catch (err) {
+      setToast((err as Error)?.message || 'Failed to save PNG frame')
+    } finally {
+      setPngBusy(false)
+    }
+  }
+
+  const handleShareX = async () => {
+    const origin = typeof window !== 'undefined' ? window.location.origin : ''
+    const pageUrl = sealedSig
+      ? `${origin}/w/${story.address}?seal=${encodeURIComponent(sealedSig)}`
+      : `${origin}/w/${story.address}`
+    const intentUrl = buildXShareUrl({ story, pageUrl })
+
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      const textOnly = `My Solana wallet as a film: ${story.verdict.line} ${story.longTail.countPct.display} of my tokens live below the surface. Made with Wallet Portrait, data by @coingecko_api #LongTail`
+      try {
+        await navigator.share({
+          title: `Wallet Portrait · ${story.addressShort}`,
+          text: textOnly.slice(0, 200),
+          url: pageUrl,
+        })
+        return
+      } catch {
+        // Fallback to X web intent popup
+      }
+    }
+    window.open(intentUrl, '_blank', 'noopener,noreferrer')
+  }
 
   return (
     <div
@@ -50,16 +109,19 @@ export function EndScreen({
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
           <button
             type="button"
-            onClick={() => setToast(`PNG export for ${aspect} arrives in M5`)}
-            className="h-11 rounded-xl border border-white/15 bg-white/10 px-3.5 text-xs font-medium hover:bg-white/20 sm:h-12 sm:px-4 sm:text-sm"
+            data-testid="btn-save-png"
+            disabled={pngBusy}
+            onClick={handleSavePng}
+            className="h-11 rounded-xl border border-white/15 bg-white/10 px-3.5 text-xs font-medium hover:bg-white/20 disabled:opacity-50 sm:h-12 sm:px-4 sm:text-sm"
           >
-            Save PNG
+            {pngBusy ? 'Saving…' : 'Save PNG'}
           </button>
 
           <div className="flex h-11 items-center overflow-hidden rounded-xl border border-white/15 bg-white/10 sm:h-12">
             <button
               type="button"
-              onClick={() => setToast(`MP4/WebM export (${aspect}) arrives in M5`)}
+              data-testid="btn-export-video"
+              onClick={() => setExportOpen(true)}
               className="h-full px-3 text-xs font-medium hover:bg-white/15 sm:px-3.5 sm:text-sm"
             >
               Export video
@@ -82,7 +144,8 @@ export function EndScreen({
 
           <button
             type="button"
-            onClick={() => setToast('Share composer opens in M5')}
+            data-testid="btn-share-x"
+            onClick={handleShareX}
             className="h-11 rounded-xl border border-white/15 bg-white/10 px-3.5 text-xs font-medium hover:bg-white/20 sm:h-12 sm:px-4 sm:text-sm"
           >
             Share on X
@@ -90,7 +153,8 @@ export function EndScreen({
 
           <button
             type="button"
-            onClick={() => setToast('Seal on Solana (Memo) arrives in M5')}
+            data-testid="btn-seal-solana"
+            onClick={() => setSealOpen(true)}
             className="h-11 rounded-xl bg-[#2B66FA] px-4 text-xs font-semibold text-white hover:opacity-90 sm:h-12 sm:px-5 sm:text-sm"
           >
             {sealedSig ? 'Sealed on Solana \u2713' : 'Seal on Solana'}
@@ -172,6 +236,22 @@ export function EndScreen({
       </div>
 
       <Toast message={toast} onDismiss={() => setToast(null)} />
+
+      <ExportModal
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        story={story}
+        seekMaster={seekMaster}
+        audioStream={getAudioStream?.()}
+      />
+
+      {sealOpen && (
+        <SealModal
+          open={sealOpen}
+          onClose={() => setSealOpen(false)}
+          story={story}
+        />
+      )}
     </div>
   )
 }

@@ -5,9 +5,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { COLORS } from '@/src/config/constants'
 import type { SceneId, StoryJSON } from '@/src/story/types'
 import { EndScreen } from '@/src/ui/EndScreen'
+import { getInitialMutedState, WalletSoundEngine } from './audio/soundEngine'
+import { exportStagePng } from './export/exportPng'
 import { Caption } from './overlay/Caption'
 import { Counter } from './overlay/Counter'
 import { Footer } from './overlay/Footer'
+import { SceneTransition } from './overlay/SceneTransition'
 import { SelectionBox } from './overlay/SelectionBox'
 import { ReportScene2D } from './scenes/00-report'
 import { TowerOverlay2D } from './scenes/01-tower'
@@ -45,6 +48,7 @@ declare global {
       setChromeVisible: (v: boolean) => void
       pause: () => void
       play: () => void
+      exportPng: () => Promise<{ width: number; height: number; fileName: string }>
       getState: () => {
         sceneId: SceneId
         sceneIndex: number
@@ -79,6 +83,7 @@ export function Player({ story }: { story: StoryJSON }) {
   const setAspect = useFilmStore(s => s.setAspect)
   const setQualityOverride = useFilmStore(s => s.setQualityOverride)
   const setMuted = useFilmStore(s => s.setMuted)
+  const setSealedSig = useFilmStore(s => s.setSealedSig)
   const setReducedMotion = useFilmStore(s => s.setReducedMotion)
   const setChromeVisible = useFilmStore(s => s.setChromeVisible)
   const setDebug = useFilmStore(s => s.setDebug)
@@ -86,6 +91,7 @@ export function Player({ story }: { story: StoryJSON }) {
 
   const containerRef = useRef<HTMLDivElement | null>(null)
   const controllerRef = useRef<MasterTimelineController | null>(null)
+  const soundEngineRef = useRef<WalletSoundEngine | null>(null)
   const masterTimeRef = useRef<number>(0)
   const lastUiSyncMs = useRef<number>(0)
   const lastHashScene = useRef<SceneId>('report')
@@ -169,6 +175,36 @@ export function Player({ story }: { story: StoryJSON }) {
     const params = new URLSearchParams(window.location.search)
     setDebug(params.get('debug') === '1')
 
+    // Check URL ?seal=...&cluster=... or cached localStorage seal for shared badges
+    const sealParam = params.get('seal')
+    const clusterParam = params.get('cluster') === 'mainnet-beta' ? 'mainnet-beta' : 'devnet'
+    if (sealParam) {
+      fetch(
+        `/api/seal/verify?sig=${encodeURIComponent(sealParam)}&cluster=${encodeURIComponent(clusterParam)}&hash=${encodeURIComponent(story.hash)}&address=${encodeURIComponent(story.address)}`,
+      )
+        .then(r => r.json())
+        .then((res: { verified?: boolean }) => {
+          if (res.verified) setSealedSig(sealParam)
+        })
+        .catch(() => {})
+    } else {
+      try {
+        const storedSeal = window.localStorage.getItem(`wp:seal:${story.address}`)
+        if (storedSeal) {
+          const parsed = JSON.parse(storedSeal) as { sig?: string }
+          if (parsed?.sig) setSealedSig(parsed.sig)
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+
+    // Tone.js generative soundtrack (muted by default, unlocked on first unmute click)
+    const soundEngine = new WalletSoundEngine(story)
+    soundEngineRef.current = soundEngine
+    const initMuted = getInitialMutedState()
+    setMuted(initMuted)
+
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
     if (mq.matches) {
       setReducedMotion(true)
@@ -189,6 +225,7 @@ export function Player({ story }: { story: StoryJSON }) {
       onTick: t => {
         masterTimeRef.current = t
         const { scene, localTime } = getSceneAtTime(t)
+        soundEngine.update(scene.id, localTime, useFilmStore.getState().playing)
         const now = performance.now()
         // Sync React state immediately on scene switch or ~30fps for smooth 2D timelines
         if (scene.id !== lastHashScene.current || now - lastUiSyncMs.current >= 28) {
@@ -256,6 +293,10 @@ export function Player({ story }: { story: StoryJSON }) {
         ctrl.play()
         setPlaying(true)
       },
+      exportPng: async () => {
+        const res = await exportStagePng(story, { download: false })
+        return { width: res.width, height: res.height, fileName: res.fileName }
+      },
       getState: () => {
         const st = useFilmStore.getState()
         return {
@@ -276,10 +317,17 @@ export function Player({ story }: { story: StoryJSON }) {
       window.removeEventListener('resize', updateSize)
       document.removeEventListener('fullscreenchange', onFs)
       if (chromeTimerRef.current) clearTimeout(chromeTimerRef.current)
+      soundEngine.dispose()
+      soundEngineRef.current = null
       ctrl.dispose()
       controllerRef.current = null
     }
-  }, [goToScene, revealChrome, setAspect, setChromeVisible, setDebug, setPlaying, setReducedMotion, setTimeState])
+  }, [goToScene, revealChrome, setAspect, setChromeVisible, setDebug, setMuted, setPlaying, setReducedMotion, setSealedSig, setTimeState, story])
+
+  // Sync mute toggles from chrome button or M shortcut cleanly to Tone.js engine
+  useEffect(() => {
+    void soundEngineRef.current?.setMuted(muted)
+  }, [muted])
 
   // Keyboard navigation (§9.3)
   useEffect(() => {
@@ -386,6 +434,9 @@ export function Player({ story }: { story: StoryJSON }) {
         {/* Single persistent WebGL <Canvas> */}
         <Stage3D story={story} masterTimeRef={masterTimeRef} />
 
+        {/* Director Match-Cut Transitions */}
+        <SceneTransition />
+
         {/* Global Overlays */}
         <SelectionBox />
         <Counter story={story} />
@@ -397,6 +448,13 @@ export function Player({ story }: { story: StoryJSON }) {
           <EndScreen
             story={story}
             opacity={sigPhase.endScreenOpacity}
+            seekMaster={t => {
+              controllerRef.current?.seekTime(t)
+              const { scene, localTime } = getSceneAtTime(t)
+              masterTimeRef.current = t
+              setTimeState(scene.id, scene.index, t, localTime)
+            }}
+            getAudioStream={() => soundEngineRef.current?.getAudioStream() ?? null}
             onReplay={() => {
               controllerRef.current?.seekTime(0)
               controllerRef.current?.play()

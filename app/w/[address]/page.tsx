@@ -14,14 +14,31 @@ const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ address: string }>
+  searchParams: Promise<{ seal?: string }>
 }): Promise<Metadata> {
   const { address } = await params
+  const { seal } = await searchParams
   const short = formatAddressShort(address)
+  const ogUrl = seal
+    ? `/api/og/${address}?seal=${encodeURIComponent(seal)}`
+    : `/api/og/${address}`
   return {
     title: `Wallet Portrait \u00B7 ${short}`,
     description: `90-second on-chain film for Solana wallet ${short}.`,
+    openGraph: {
+      title: `Wallet Portrait \u00B7 ${short}`,
+      description: `90-second on-chain film for Solana wallet ${short}.`,
+      images: [{ url: ogUrl, width: 1200, height: 630 }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `Wallet Portrait \u00B7 ${short}`,
+      description: `90-second on-chain film for Solana wallet ${short}.`,
+      images: [ogUrl],
+    },
   }
 }
 

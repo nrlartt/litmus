@@ -163,6 +163,8 @@ export function OceanWorld({
   const causticsMatRef = useRef<THREE.ShaderMaterial>(null)
   const underWaterMeshRef = useRef<THREE.Mesh>(null)
   const underwaterCurtainRef = useRef<THREE.Mesh>(null)
+  const sunShaftsGroupRef = useRef<THREE.Group>(null)
+  const bubblesMeshRef = useRef<THREE.InstancedMesh>(null)
   const buoysGroupRef = useRef<THREE.Group>(null)
 
   const boatHullMatRef = useRef<THREE.MeshStandardMaterial>(null)
@@ -636,6 +638,34 @@ export function OceanWorld({
       }
     }
 
+    // 4b. Volumetric sun shafts & ascending micro-bubbles underwater
+    const showShafts = tMaster >= 29.8
+    if (sunShaftsGroupRef.current) {
+      sunShaftsGroupRef.current.visible = showShafts
+      if (showShafts && !reducedMotion) {
+        sunShaftsGroupRef.current.children.forEach((child, idx) => {
+          child.rotation.z = Math.sin(tMaster * 0.35 + idx * 1.1) * 0.06 - 0.14
+        })
+      }
+    }
+
+    if (bubblesMeshRef.current && showShafts) {
+      const bubbleCount = gpuTier === 'high' ? 84 : 36
+      const dummyObj = new THREE.Object3D()
+      for (let i = 0; i < bubbleCount; i++) {
+        const bx = ((i * 73) % 100) / 100 * 14 - 7
+        const bz = (((i * 41) % 100) / 100) * 10 - 6.5
+        const speed = 0.28 + ((i % 7) * 0.08)
+        const baseY = -6.3 + (((reducedMotion ? 0 : tMaster) * speed + i * 0.67) % 6.1)
+        const r = 0.02 + (i % 4) * 0.008
+        dummyObj.position.set(bx + Math.sin(tMaster * 1.4 + i) * 0.09, baseY, bz)
+        dummyObj.scale.setScalar(r)
+        dummyObj.updateMatrix()
+        bubblesMeshRef.current.setMatrixAt(i, dummyObj.matrix)
+      }
+      bubblesMeshRef.current.instanceMatrix.needsUpdate = true
+    }
+
     // 5. Continuous Camera Choreography across Boat (19-30) -> Surface (30-42) -> Deep (42-51)
     let cx = 0
     let cy = 1.0
@@ -1049,6 +1079,40 @@ export function OceanWorld({
           opacity={0.52}
         />
       </points>
+
+      {/* Volumetric Sun Shafts cleanly below y = 0 water surface */}
+      <group ref={sunShaftsGroupRef} visible={false}>
+        {[
+          [-3.4, -3.55, -2.5, 1.15],
+          [-1.5, -3.6, -4.0, 1.45],
+          [0.2, -3.55, -3.2, 1.7],
+          [2.1, -3.65, -5.0, 1.3],
+          [4.0, -3.55, -2.8, 1.15],
+          [-0.6, -3.6, -6.5, 1.5],
+        ].map(([x, y, z, w], i) => (
+          <mesh key={`shaft-${i}`} position={[x, y, z]} rotation={[0, 0, -0.14]} renderOrder={1}>
+            <planeGeometry args={[w, 6.2]} />
+            <meshBasicMaterial
+              color={COLORS.foam}
+              transparent
+              opacity={sceneId === 'deep' ? 0.14 : 0.09}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+        ))}
+      </group>
+
+      {/* Ascending underwater micro-bubbles */}
+      <instancedMesh
+        ref={bubblesMeshRef}
+        args={[undefined, undefined, gpuTier === 'high' ? 84 : 36]}
+        visible={sceneId === 'surface' || sceneId === 'deep'}
+      >
+        <sphereGeometry args={[1, 6, 6]} />
+        <meshBasicMaterial color={COLORS.caustic} transparent opacity={0.48} />
+      </instancedMesh>
 
       {gpuTier !== 'low' && (
         <EffectComposer multisampling={gpuTier === 'high' ? 2 : 0}>

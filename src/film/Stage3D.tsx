@@ -11,11 +11,28 @@ import { SignatureScene3D } from './scenes/08-signature'
 import { OceanWorld } from './scenes/OceanWorld'
 import { useFilmStore } from './store'
 
+type CaptureFn = () => HTMLCanvasElement | null
+let activeCaptureFn: CaptureFn | null = null
+
+export function captureStageWebGL(): HTMLCanvasElement | null {
+  return activeCaptureFn ? activeCaptureFn() : null
+}
+
 function PerfMonitorBridge() {
-  const { gl } = useThree()
+  const { gl, scene, camera } = useThree()
   const debug = useFilmStore(s => s.debug)
   const setPerfStats = useFilmStore(s => s.setPerfStats)
   const accRef = useRef({ frames: 0, elapsed: 0 })
+
+  useEffect(() => {
+    activeCaptureFn = () => {
+      gl.render(scene, camera)
+      return gl.domElement
+    }
+    return () => {
+      activeCaptureFn = null
+    }
+  }, [gl, scene, camera])
 
   useFrame((_, delta) => {
     if (!debug) return
