@@ -1,0 +1,455 @@
+import { isValidSolanaMint, toNum } from '@/src/lib/forensics/format'
+import { buildPulseNarrative, computePoolQuickIntegrity, computeTokenDossier } from '@/src/lib/forensics/scoring'
+import type {
+  CategoryFlow,
+  PoolSignal,
+  PulseEdition,
+  SearchTokenResult,
+  TokenDossier,
+  TreasurySummary,
+} from '@/src/lib/forensics/types'
+import { z } from 'zod'
+import { dedupeInFlight, getFreshCache, getStaleCache, setCache } from '../cache'
+import { verifySplMintOnChain } from '../solana/mintRpc'
+import { cgFetch, CoinGeckoError } from './client'
+import {
+  CategoriesResponseSchema,
+  HoldersChartResponseSchema,
+  PoolsListResponseSchema,
+  PublicTreasuryResponseSchema,
+  SolCoinResponseSchema,
+  TokenInfoResponseSchema,
+  TokenOhlcvResponseSchema,
+  TokenTradesResponseSchema,
+  TopHoldersResponseSchema,
+} from './schemas'
+
+export class TokenNotFoundError extends Error {}
+export class InvalidMintError extends Error {}
+
+// Stablecoins and base-quote assets excluded from main alpha leaderboard unless explicitly inspected
+const SKIP_BASE_MINTS = new Set([
+  'So11111111111111111111111111111111111111112',
+  'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+  'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB',
+])
+
+const TRACKED_CATEGORY_IDS = new Set([
+  'solana-ecosystem',
+  'solana-meme-coins',
+  'artificial-intelligence',
+  'depin',
+  'real-world-assets-rwa',
+  'decentralized-finance-defi',
+  'liquid-staking-tokens',
+])
+
+function extractMint(tokenRelId: string | null | undefined): string {
+  if (!tokenRelId) return ''
+  return tokenRelId.startsWith('solana_') ? tokenRelId.slice('solana_'.length) : tokenRelId
+}
+
+function buildTokenMetaMap(included: z.infer<typeof PoolsListResponseSchema>['included']) {
+  const map = new Map<string, { symbol: string; name: string; imageUrl: string | null }>()
+  for (const item of included) {
+    if (item.type !== 'token') continue
+    const mint = item.attributes.address || extractMint(item.id)
+    if (!mint) continue
+    map.set(mint, {
+      symbol: item.attributes.symbol || 'TOKEN',
+      name: item.attributes.name || item.attributes.symbol || 'Solana Token',
+      imageUrl: item.attributes.image_url ?? null,
+    })
+  }
+  return map
+}
+
+function normalizePoolSignals(
+  res: z.infer<typeof PoolsListResponseSchema> | null,
+  category: 'trending' | 'volume' | 'rwa',
+): PoolSignal[] {
+  if (!res) return []
+  const metaMap = buildTokenMetaMap(res.included)
+  const out: PoolSignal[] = []
+
+  for (const p of res.data) {
+    const mint = extractMint(p.relationships?.base_token?.data?.id)
+    if (!mint || (category !== 'rwa' && SKIP_BASE_MINTS.has(mint))) continue
+
+    const a = p.attributes
+    const meta = metaMap.get(mint)
+    const fallbackSym = a.name.split('/')[0]?.trim() || 'TOKEN'
+    const tx24 = a.transactions?.h24
+
+    const signal = computePoolQuickIntegrity({
+      mint,
+      poolAddress: a.address,
+      name: a.name,
+      symbol: meta?.symbol ?? fallbackSym,
+      imageUrl: meta?.imageUrl ?? null,
+      dexId: p.relationships?.dex?.data?.id ?? 'solana-dex',
+      category,
+      priceUsd: toNum(a.base_token_price_usd) ?? 0,
+      priceChange24h: toNum(a.price_change_percentage?.h24) ?? 0,
+      volume24h: toNum(a.volume_usd?.h24) ?? 0,
+      reserveUsd: toNum(a.reserve_in_usd) ?? 0,
+      fdvUsd: toNum(a.fdv_usd),
+      marketCapUsd: toNum(a.market_cap_usd),
+      buys24h: tx24?.buys ?? 0,
+      sells24h: tx24?.sells ?? 0,
+      buyers24h: tx24?.buyers ?? 0,
+      sellers24h: tx24?.sellers ?? 0,
+      uniqueTraders24h: tx24?.unique_traders ?? 0,
+      poolCreatedAt: a.pool_created_at ?? null,
+    })
+    out.push(signal)
+  }
+
+  return out
+}
+
+export async function getMarketPulse(): Promise<PulseEdition> {
+  const cacheKey = 'litmus:pulse:v1'
+  const fresh = await getFreshCache<PulseEdition>(cacheKey)
+  if (fresh) return fresh.data
+
+  try {
+    return await dedupeInFlight(cacheKey, async () => {
+      const [volumeRes, trendingRes, rwaRes, treasuryRes, categoriesRes, solRes] = await Promise.all([
+        cgFetch(
+          '/onchain/pools/megafilter?networks=solana&include=base_token,quote_token,dex&sort=h24_volume_usd_desc&page=1',
+          PoolsListResponseSchema,
+          { timeoutMs: 9000 },
+        ),
+        cgFetch(
+          '/onchain/networks/solana/trending_pools?include=base_token,dex&duration=24h',
+          PoolsListResponseSchema,
+          { timeoutMs: 9000 },
+        ),
+        cgFetch(
+          '/onchain/pools/megafilter?networks=solana&quote_token_preset=rwa_stock&include=base_token,dex&page=1',
+          PoolsListResponseSchema,
+          { timeoutMs: 9000 },
+        ).catch(() => null),
+        cgFetch('/companies/public_treasury/solana', PublicTreasuryResponseSchema, {
+          timeoutMs: 8000,
+        }).catch(() => null),
+        cgFetch('/coins/categories?order=market_cap_desc', CategoriesResponseSchema, {
+          timeoutMs: 8000,
+        }).catch(() => null),
+        cgFetch(
+          '/coins/solana?localization=false&tickers=false&community_data=false&developer_data=false',
+          SolCoinResponseSchema,
+          { timeoutMs: 8000 },
+        ).catch(() => null),
+      ])
+
+      const volumeSignals = normalizePoolSignals(volumeRes, 'volume')
+      const trendingSignals = normalizePoolSignals(trendingRes, 'trending')
+      const rwaRaw = normalizePoolSignals(rwaRes, 'rwa')
+
+      // Merge volume + trending pools deduplicated by mint, keeping the highest-reserve pool per mint
+      const byMint = new Map<string, PoolSignal>()
+      for (const item of [...trendingSignals, ...volumeSignals]) {
+        const existing = byMint.get(item.mint)
+        if (!existing || item.reserveUsd > existing.reserveUsd) {
+          byMint.set(item.mint, item)
+        }
+      }
+
+      const pools = Array.from(byMint.values())
+        .filter(p => p.volume24h > 500 || p.reserveUsd > 1000)
+        .sort((a, b) => b.volume24h - a.volume24h)
+        .slice(0, 32)
+
+      // Deduplicate RWA tokenized equity pools by pool address, keep top 12 by volume
+      const rwaByPool = new Map<string, PoolSignal>()
+      for (const r of rwaRaw) {
+        if (!rwaByPool.has(r.poolAddress)) rwaByPool.set(r.poolAddress, r)
+      }
+      const rwaPools = Array.from(rwaByPool.values())
+        .sort((a, b) => b.volume24h - a.volume24h)
+        .slice(0, 12)
+
+      const treasury: TreasurySummary | null = treasuryRes
+        ? {
+            totalHoldingsSol: treasuryRes.total_holdings,
+            totalValueUsd: treasuryRes.total_value_usd,
+            supplyDominancePct: treasuryRes.market_cap_dominance,
+            companies: treasuryRes.companies.slice(0, 6).map(c => ({
+              name: c.name,
+              symbol: c.symbol,
+              country: c.country,
+              holdings: c.total_holdings,
+              currentValueUsd: c.total_current_value_usd,
+              supplySharePct: c.percentage_of_total_supply,
+            })),
+          }
+        : null
+
+      const categories: CategoryFlow[] = (categoriesRes ?? [])
+        .filter(c => TRACKED_CATEGORY_IDS.has(c.id))
+        .map(c => ({
+          id: c.id,
+          name: c.name,
+          marketCapUsd: c.market_cap ?? 0,
+          volume24hUsd: c.volume_24h ?? 0,
+          change24hPct: c.market_cap_change_24h ?? 0,
+        }))
+        .filter(c => c.volume24hUsd > 0 || c.change24hPct !== 0)
+        .sort((a, b) => b.change24hPct - a.change24hPct)
+
+      const solSpot = {
+        priceUsd: solRes?.market_data?.current_price?.usd ?? 0,
+        change24h: solRes?.market_data?.price_change_percentage_24h ?? 0,
+        marketCapUsd: solRes?.market_data?.market_cap?.usd ?? 0,
+      }
+
+      const edition: PulseEdition = {
+        asOf: new Date().toISOString(),
+        solSpot,
+        summary: buildPulseNarrative(pools, rwaPools, treasury),
+        pools,
+        rwaPools,
+        treasury,
+        categories,
+      }
+
+      await setCache(cacheKey, edition, 120, 600)
+      return edition
+    })
+  } catch (err) {
+    const stale = await getStaleCache<PulseEdition>(cacheKey)
+    if (stale) return stale.data
+    throw err
+  }
+}
+
+export async function getTokenDossier(mint: string): Promise<TokenDossier> {
+  const cleanMint = mint.trim()
+  if (!isValidSolanaMint(cleanMint)) {
+    throw new InvalidMintError('Invalid Solana SPL mint address')
+  }
+
+  const cacheKey = `litmus:token:v1:${cleanMint}`
+  const fresh = await getFreshCache<TokenDossier>(cacheKey)
+  if (fresh) return fresh.data
+
+  try {
+    return await dedupeInFlight(cacheKey, async () => {
+      const [infoRes, holdersChartRes, dailyOhlcvRes, tradesRes, topHoldersRes, poolsRes, onChain] =
+        await Promise.all([
+          cgFetch(`/onchain/networks/solana/tokens/${cleanMint}/info`, TokenInfoResponseSchema, {
+            allow404: true,
+          }),
+          cgFetch(
+            `/onchain/networks/solana/tokens/${cleanMint}/holders_chart?days=30`,
+            HoldersChartResponseSchema,
+            { allow404: true },
+          ).catch(() => null),
+          cgFetch(
+            `/onchain/networks/solana/tokens/${cleanMint}/ohlcv/day?limit=30`,
+            TokenOhlcvResponseSchema,
+            { allow404: true },
+          ).catch(() => null),
+          cgFetch(`/onchain/networks/solana/tokens/${cleanMint}/trades`, TokenTradesResponseSchema, {
+            allow404: true,
+          }).catch(() => null),
+          cgFetch(
+            `/onchain/networks/solana/tokens/${cleanMint}/top_holders?holders=20`,
+            TopHoldersResponseSchema,
+            { allow404: true },
+          ).catch(() => null),
+          cgFetch(`/onchain/networks/solana/tokens/${cleanMint}/pools?page=1`, PoolsListResponseSchema, {
+            allow404: true,
+          }),
+          verifySplMintOnChain(cleanMint),
+        ])
+
+      const poolsRaw = poolsRes?.data ?? []
+      if (!infoRes && poolsRaw.length === 0) {
+        throw new TokenNotFoundError(`No Solana market data found for ${cleanMint}`)
+      }
+
+      const dailyList = dailyOhlcvRes?.data?.attributes?.ohlcv_list ?? []
+      let hourlyList: Array<[number, number, number, number, number, number]> = []
+      if (dailyList.length < 4) {
+        const hourlyRes = await cgFetch(
+          `/onchain/networks/solana/tokens/${cleanMint}/ohlcv/hour?limit=48`,
+          TokenOhlcvResponseSchema,
+          { allow404: true },
+        ).catch(() => null)
+        hourlyList = hourlyRes?.data?.attributes?.ohlcv_list ?? []
+      }
+
+      const infoAttr = infoRes?.data?.attributes
+      const primaryPool = poolsRaw[0]?.attributes
+      const priceUsd =
+        toNum(primaryPool?.base_token_price_usd) ??
+        (dailyList.length > 0 ? dailyList[0][4] : 0)
+      const priceChange24h = toNum(primaryPool?.price_change_percentage?.h24) ?? 0
+      const marketCapUsd = toNum(primaryPool?.market_cap_usd)
+      const fdvUsd = toNum(primaryPool?.fdv_usd)
+
+      const dist = infoAttr?.holders?.distribution_percentage
+      const rawName = infoAttr?.name || primaryPool?.name?.split('/')[0]?.trim() || cleanMint.slice(0, 6)
+      const rawSymbol =
+        infoAttr?.symbol || primaryPool?.name?.split('/')[0]?.trim() || rawName.slice(0, 6).toUpperCase()
+
+      const dossier = computeTokenDossier({
+        asOf: new Date().toISOString(),
+        mint: cleanMint,
+        symbol: rawSymbol,
+        name: rawName,
+        imageUrl: infoAttr?.image_url ?? null,
+        coingeckoCoinId: infoAttr?.coingecko_coin_id ?? null,
+        priceUsd,
+        priceChange24h,
+        marketCapUsd,
+        fdvUsd,
+        holderCount: infoAttr?.holders?.count ?? null,
+        distribution: {
+          top10Pct: toNum(dist?.top_10),
+          pct11to20: toNum(dist?.['11_20']),
+          pct21to40: toNum(dist?.['21_40']),
+          restPct: toNum(dist?.rest),
+        },
+        devHoldingPct: toNum(infoAttr?.developer_holding_percentage),
+        gtScore: toNum(infoAttr?.gt_score),
+        gtDetails: infoAttr?.gt_score_details ?? null,
+        links: {
+          website: infoAttr?.websites?.[0] ?? null,
+          twitter: infoAttr?.twitter_handle ?? null,
+        },
+        dailyOhlcv: dailyList.map(c => ({ ts: c[0] * 1000, close: c[4], volumeUsd: c[5] })),
+        hourlyOhlcv: hourlyList.map(c => ({ ts: c[0] * 1000, close: c[4], volumeUsd: c[5] })),
+        holdersSeries: (holdersChartRes?.data?.attributes?.token_holders_list ?? []).map(([d, count]) => ({
+          ts: Date.parse(d),
+          holders: count,
+        })),
+        trades: (tradesRes?.data ?? []).map(t => ({
+          txHash: t.attributes.tx_hash,
+          timestamp: t.attributes.block_timestamp,
+          kind: t.attributes.kind,
+          volumeUsd: toNum(t.attributes.volume_in_usd) ?? 0,
+          dex: t.attributes.pool_dex ?? 'solana-dex',
+          wallet: t.attributes.tx_from_address ?? '',
+          isAnomalous: Boolean(t.attributes.is_anomalous),
+        })),
+        topHolders: (topHoldersRes?.data?.attributes?.holders ?? []).map(h => ({
+          rank: h.rank,
+          address: h.address,
+          label: h.label ?? null,
+          percentage: toNum(h.percentage) ?? 0,
+          valueUsd: toNum(h.value),
+        })),
+        pools: poolsRaw.map(p => {
+          const a = p.attributes
+          const tx = a.transactions?.h24
+          return {
+            address: a.address,
+            name: a.name,
+            dexId: p.relationships?.dex?.data?.id ?? 'solana-dex',
+            reserveUsd: toNum(a.reserve_in_usd) ?? 0,
+            volume24h: toNum(a.volume_usd?.h24) ?? 0,
+            buys24h: tx?.buys ?? 0,
+            sells24h: tx?.sells ?? 0,
+            uniqueTraders24h: tx?.unique_traders ?? 0,
+            priceUsd: toNum(a.base_token_price_usd) ?? priceUsd,
+            priceChange24h: toNum(a.price_change_percentage?.h24) ?? 0,
+            fdvUsd: toNum(a.fdv_usd),
+            marketCapUsd: toNum(a.market_cap_usd),
+          }
+        }),
+        onChain,
+      })
+
+      await setCache(cacheKey, dossier, 90, 600)
+      return dossier
+    })
+  } catch (err) {
+    if (err instanceof TokenNotFoundError || err instanceof InvalidMintError) {
+      throw err
+    }
+    if (err instanceof CoinGeckoError && err.status === 404) {
+      throw new TokenNotFoundError(`No Solana market data found for ${cleanMint}`)
+    }
+    const stale = await getStaleCache<TokenDossier>(cacheKey)
+    if (stale) return stale.data
+    throw err
+  }
+}
+
+export async function searchSolanaTokens(query: string): Promise<SearchTokenResult[]> {
+  const q = query.trim()
+  if (!q) return []
+
+  if (isValidSolanaMint(q)) {
+    const poolsRes = await cgFetch(
+      `/onchain/networks/solana/tokens/${q}/pools?include=base_token,dex&page=1`,
+      PoolsListResponseSchema,
+      { allow404: true, timeoutMs: 6000 },
+    ).catch(() => null)
+    const first = poolsRes?.data?.[0]
+    if (first) {
+      const sym = first.attributes.name.split('/')[0]?.trim() || q.slice(0, 6)
+      return [
+        {
+          mint: q,
+          poolAddress: first.attributes.address,
+          symbol: sym,
+          name: sym,
+          imageUrl: null,
+          priceUsd: toNum(first.attributes.base_token_price_usd) ?? 0,
+          volume24h: toNum(first.attributes.volume_usd?.h24) ?? 0,
+          reserveUsd: toNum(first.attributes.reserve_in_usd) ?? 0,
+          dexId: first.relationships?.dex?.data?.id ?? 'solana-dex',
+        },
+      ]
+    }
+  }
+
+  const cacheKey = `litmus:search:${q.toLowerCase()}`
+  const fresh = await getFreshCache<SearchTokenResult[]>(cacheKey)
+  if (fresh) return fresh.data
+
+  const res = await cgFetch(
+    `/onchain/search/pools?query=${encodeURIComponent(q)}&network=solana&include=base_token,dex&page=1`,
+    PoolsListResponseSchema,
+    { allow404: true, timeoutMs: 6000 },
+  )
+
+  if (!res) return []
+  const metaMap = buildTokenMetaMap(res.included)
+  const seen = new Map<string, SearchTokenResult>()
+
+  for (const p of res.data) {
+    const mint = extractMint(p.relationships?.base_token?.data?.id)
+    if (!mint) continue
+    const reserveUsd = toNum(p.attributes.reserve_in_usd) ?? 0
+    const volume24h = toNum(p.attributes.volume_usd?.h24) ?? 0
+    const existing = seen.get(mint)
+    if (!existing || reserveUsd > existing.reserveUsd) {
+      const meta = metaMap.get(mint)
+      const fallbackSym = p.attributes.name.split('/')[0]?.trim() || mint.slice(0, 5)
+      seen.set(mint, {
+        mint,
+        poolAddress: p.attributes.address,
+        symbol: meta?.symbol ?? fallbackSym,
+        name: meta?.name ?? fallbackSym,
+        imageUrl: meta?.imageUrl ?? null,
+        priceUsd: toNum(p.attributes.base_token_price_usd) ?? 0,
+        volume24h,
+        reserveUsd,
+        dexId: p.relationships?.dex?.data?.id ?? 'solana-dex',
+      })
+    }
+  }
+
+  const results = Array.from(seen.values())
+    .sort((a, b) => b.volume24h - a.volume24h)
+    .slice(0, 10)
+
+  await setCache(cacheKey, results, 60, 300)
+  return results
+}

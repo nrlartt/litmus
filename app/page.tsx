@@ -1,143 +1,82 @@
-import { COINGECKO_API_URL, GECKOTERMINAL_URL } from '@/src/config/constants'
-import { LandingForm } from '@/src/ui/LandingForm'
+import { BroadsheetFooter } from '@/src/components/BroadsheetFooter'
+import { Masthead } from '@/src/components/Masthead'
+import { PulseDesk } from '@/src/components/PulseDesk'
+import type { PulseEdition } from '@/src/lib/forensics/types'
+import { getMarketPulse } from '@/src/server/coingecko/service'
+import { hasCoinGeckoKey } from '@/src/server/env'
+import Link from 'next/link'
 
-const FEATURE_TILES = [
-  {
-    title: 'The long tail, finally visible',
-    body: 'Not just your top 5 coins. Every token above and below $1,000 liquidity is measured, named, and placed in the water.',
-  },
-  {
-    title: 'Every number is real',
-    body: 'Spam and zero-liquidity traps are filtered transparently. Missing metrics show unavailable instead of fake zeroes.',
-  },
-  {
-    title: 'Sealed on Solana',
-    body: 'Finish the film and etch its canonical SHA-256 story hash into a Solana Memo transaction directly from your browser.',
-  },
-]
+export const dynamic = 'force-dynamic'
 
-export default function HomePage() {
-  return (
-    <main className="min-h-screen bg-[#0A0A0A] text-[#F5F5F5]">
-      <div className="mx-auto flex min-h-screen max-w-6xl flex-col justify-between px-6 py-10 md:px-10 md:py-14">
-        <header className="flex items-center justify-between text-xs text-[#C7C7C7]">
-          <span className="font-mono tracking-wide text-white">WALLET PORTRAIT</span>
-          <span>Solana &middot; 90-second film</span>
-        </header>
+export default async function HomePage() {
+  const keyConfigured = hasCoinGeckoKey()
+  let edition: PulseEdition | null = null
+  let loadError: string | null = null
 
-        <section className="my-12 grid items-center gap-12 lg:grid-cols-[1.15fr_0.85fr]">
-          <div>
-            <h1
-              className="tracking-[-0.01em] text-[#F5F5F5]"
-              style={{
-                fontFamily: 'var(--font-serif)',
-                fontSize: 'clamp(52px, 5.4vw, 88px)',
-                lineHeight: 1.0,
-              }}
-            >
-              Your wallet, as a film.
+  if (keyConfigured) {
+    try {
+      edition = await getMarketPulse()
+    } catch (err) {
+      loadError = err instanceof Error ? err.message : 'Unable to reach CoinGecko Onchain API.'
+    }
+  }
+
+  if (!keyConfigured) {
+    return (
+      <div className="min-h-screen bg-[#F6F3EC]">
+        <Masthead activePath="pulse" />
+        <main className="mx-auto max-w-3xl px-4 py-16 sm:px-8">
+          <div className="broadsheet-card double-rule-top rounded-md p-6">
+            <h1 className="font-serif-display text-3xl font-bold text-[#141412]">
+              CoinGecko API Key Required
             </h1>
-            <p className="mt-5 max-w-xl text-lg text-[#C7C7C7] md:text-xl" style={{ lineHeight: 1.5 }}>
-              Paste any Solana address. Get a 90-second film about what you hold, what you forgot,
-              and how you trade, made from real on-chain data.
+            <p className="mt-3 text-sm leading-relaxed text-[#5C5952]">
+              LITMUS operates exclusively on live market and on-chain data. Set{' '}
+              <code className="font-mono-tabular rounded bg-[#F6F3EC] px-1.5 py-0.5 text-[#141412]">
+                COINGECKO_API_KEY
+              </code>{' '}
+              in your environment to enable the Daily Edition and forensic token audits.
             </p>
-
-            <div className="mt-8">
-              <LandingForm />
-            </div>
-          </div>
-
-          {/* Lightweight static/SVG hero preview frame (zero Three.js on landing per §14.3) */}
-          <div className="relative aspect-video overflow-hidden rounded-2xl border border-white/15 bg-white p-6 text-[#111111] shadow-2xl">
-            <div className="flex items-center justify-between text-xs text-[#595959]">
-              <span>Wallet Portrait &middot; 9 chapters</span>
-              <span className="font-mono">01 / 09</span>
-            </div>
-            <div className="mt-8 flex flex-col justify-center">
-              <div
-                className="inline-block w-fit border border-[#2B66FA] px-3 py-2"
-                style={{ fontFamily: 'var(--font-serif)', fontSize: 'clamp(28px, 3vw, 44px)', lineHeight: 1.05 }}
+            <div className="mt-4">
+              <Link
+                href="/methodology"
+                className="font-mono-tabular text-xs font-semibold text-[#1E4D8C] underline"
               >
-                This slide is{' '}
-                <span className="relative inline-block">
-                  boring.
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 140 16"
-                    className="absolute -bottom-1.5 left-0 h-3 w-full"
-                  >
-                    <path
-                      d="M3 10 Q 70 4 137 11"
-                      fill="none"
-                      stroke="#E5484D"
-                      strokeWidth="4"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </span>
-              </div>
-              <p className="mt-4 text-xs text-[#595959]">
-                90 seconds &middot; 16:9 / 1:1 / 9:16 &middot; Export PNG or MP4
-              </p>
-            </div>
-            <div className="absolute bottom-4 right-5 text-right font-mono text-sm font-semibold text-[#111111]">
-              5,000
-              <div className="font-sans text-[10px] font-medium uppercase tracking-wider text-[#595959]">
-                signatures read
-              </div>
+                Read Forensic Methodology →
+              </Link>
             </div>
           </div>
-        </section>
-
-        {/* Three feature tiles */}
-        <section className="grid gap-5 border-t border-white/10 pt-8 md:grid-cols-3">
-          {FEATURE_TILES.map(tile => (
-            <div
-              key={tile.title}
-              className="rounded-xl border border-white/10 bg-[#121215] p-5"
-            >
-              <h2 className="text-base font-semibold text-white">{tile.title}</h2>
-              <p className="mt-2 text-sm text-[#C7C7C7]" style={{ lineHeight: 1.55 }}>
-                {tile.body}
-              </p>
-            </div>
-          ))}
-        </section>
-
-        <footer className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-[#C7C7C7]/80">
-          <span>
-            On-chain data provided by{' '}
-            <a
-              href={GECKOTERMINAL_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline hover:text-white"
-            >
-              GeckoTerminal
-            </a>{' '}
-            &middot; Price data by{' '}
-            <a
-              href={COINGECKO_API_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline hover:text-white"
-            >
-              CoinGecko
-            </a>
-          </span>
-          <span>
-            Built for the Long Tail hackathon &middot;{' '}
-            <a
-              href="https://github.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline hover:text-white"
-            >
-              GitHub
-            </a>
-          </span>
-        </footer>
+        </main>
+        <BroadsheetFooter />
       </div>
-    </main>
+    )
+  }
+
+  if (!edition) {
+    return (
+      <div className="min-h-screen bg-[#F6F3EC]">
+        <Masthead activePath="pulse" />
+        <main className="mx-auto max-w-3xl px-4 py-16 sm:px-8">
+          <div className="broadsheet-card double-rule-top rounded-md p-6">
+            <h1 className="font-serif-display text-3xl font-bold text-[#141412]">
+              Live Market Feed Unavailable
+            </h1>
+            <p className="mt-2 text-sm text-[#5C5952]">{loadError}</p>
+            <p className="mt-3 text-xs text-[#5C5952]">
+              You can still search any Solana SPL mint directly using the audit bar above.
+            </p>
+          </div>
+        </main>
+        <BroadsheetFooter />
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F6F3EC]">
+      <Masthead solSpot={edition.solSpot} asOf={edition.asOf} activePath="pulse" />
+      <PulseDesk edition={edition} />
+      <BroadsheetFooter />
+    </div>
   )
 }

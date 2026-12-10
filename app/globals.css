@@ -1,121 +1,47 @@
 @import "tailwindcss";
 
 :root {
-  --paper: #FFFFFF;
-  --ink: #111111;
-  --ink-2: #3D3D3D;
-  --ink-3: #595959;
-  --rule: #E3E5E8;
-  --clip: #C9CED6;
-  --sky-zenith: #2F6BFF;
-  --sky-horizon: #BFD6FF;
-  --tower: #15171C;
-  --chart-red: #FF4D55;
-  --sunset-gold: #F4A24A;
-  --sunset-salmon: #F28B82;
-  --sunset-violet: #7A4A7E;
-  --sunset-zenith: #2B2D5C;
-  --sun: #FFE3A3;
-  --ocean: #0E3B4A;
-  --teal: #1E8C93;
-  --teal-deep: #0F5F68;
-  --foam: #BFE9F0;
-  --caustic: #E8FBFF;
-  --salmon: #F28B82;
-  --mint: #A8E6CF;
-  --primary-blue: #2B66FA;
-  --yellow: #FFC93C;
-  --red: #E5484D;
-  --stage-black: #0A0A0A;
-  --up: #1F7A45;
-  --down: #C2333A;
-  --gt-0: #5B6168;
-  --gt-40: #8C8A5A;
-  --gt-70: #3FBF7F;
-  --gt-100: #34E39B;
-  --gt-null: #6F7A80;
-  --select: #2B5CFF;
-  --font-inter: var(--font-sans);
-  --font-boring: Arial, Helvetica, sans-serif;
+  --paper: #f6f3ec;
+  --card: #fdfbf7;
+  --ink: #141412;
+  --muted: #5c5952;
+  --hairline: #ddd7ca;
+  --emerald: #0e7650;
+  --emerald-bg: #e4f3ec;
+  --ochre: #b5680a;
+  --ochre-bg: #faf0df;
+  --vermilion: #c12e26;
+  --vermilion-bg: #fceae8;
+  --cobalt: #1e4d8c;
+  --cobalt-bg: #e8eff8;
 }
 
-html,
 body {
-  margin: 0;
-  padding: 0;
-  background-color: var(--stage-black);
-  color: #F5F5F5;
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
-  -webkit-font-smoothing: antialiased;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  background-color: var(--paper);
+  color: var(--ink);
 }
 
-*:focus-visible {
-  outline: 2px solid var(--select);
-  outline-offset: 2px;
+.font-serif-display {
+  font-family: var(--font-serif), Georgia, serif;
 }
 
-.tabular-nums {
+.font-mono-tabular {
+  font-family: var(--font-mono), ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
 
-.stage-frame {
-  container-type: size;
-  position: relative;
-  overflow: hidden;
-  background: var(--stage-black);
-  touch-action: pan-y;
+.broadsheet-card {
+  background-color: var(--card);
+  border: 1px solid var(--hairline);
 }
 
-.stage-frame[data-aspect="16:9"] {
-  --safe-x: 5%;
-  --safe-top: 5%;
-  --safe-bottom: 9%;
+.double-rule-top {
+  border-top: 3px double var(--ink);
 }
 
-.stage-frame[data-aspect="1:1"] {
-  --safe-x: 6%;
-  --safe-top: 6%;
-  --safe-bottom: 10%;
-}
-
-.stage-frame[data-aspect="9:16"] {
-  --safe-x: 6%;
-  --safe-top: 12%;
-  --safe-bottom: 18%;
-}
-
-@keyframes wp-blink {
-  0%,
-  49% {
-    opacity: 1;
-  }
-  50%,
-  100% {
-    opacity: 0;
-  }
-}
-
-.wp-cursor-blink {
-  animation: wp-blink 1.06s steps(1) infinite;
-}
-
-@keyframes wp-shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
-}
-
-.wp-shimmer {
-  background: linear-gradient(90deg, #E3E5E8 25%, #EFF1F4 50%, #E3E5E8 75%);
-  background-size: 200% 100%;
-  animation: wp-shimmer 1.2s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wp-shimmer {
-    animation: none;
+@media print {
+  body {
+    background: #ffffff;
   }
 }

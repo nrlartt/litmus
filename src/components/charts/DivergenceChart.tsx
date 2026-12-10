@@ -1,0 +1,281 @@
+'use client'
+
+import { fmtPct, fmtPrice, fmtUsd } from '@/src/lib/forensics/format'
+import type { DivergenceLabel, DivergencePoint } from '@/src/lib/forensics/types'
+import { useState } from 'react'
+
+interface DivergenceChartProps {
+  symbol: string
+  mode: 'daily_30d' | 'intraday_48h'
+  priceChangePct: number
+  holderChangePct: number | null
+  divergenceSpreadPct: number | null
+  label: DivergenceLabel
+  points: DivergencePoint[]
+  compact?: boolean
+}
+
+export function DivergenceChart({
+  symbol,
+  mode,
+  priceChangePct,
+  holderChangePct,
+  divergenceSpreadPct,
+  label,
+  points,
+  compact = false,
+}: DivergenceChartProps) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null)
+
+  const W = 760
+  const H = compact ? 250 : 320
+  const PAD = { top: 24, right: 64, bottom: 38, left: 64 }
+  const plotW = W - PAD.left - PAD.right
+  const plotH = H - PAD.top - PAD.bottom
+
+  const validPoints = points.filter(p => Number.isFinite(p.priceUsd) && p.priceUsd > 0)
+  const prices = validPoints.map(p => p.priceUsd)
+  const minP = prices.length ? Math.min(...prices) : 0
+  const maxP = prices.length ? Math.max(...prices) : 1
+  const padP = (maxP - minP) * 0.1 || maxP * 0.1 || 1
+
+  const holderVals = validPoints
+    .map(p => p.holders)
+    .filter((h): h is number => h !== null && Number.isFinite(h))
+  const hasHolders = holderVals.length >= 2
+  const minH = hasHolders ? Math.min(...holderVals) : 0
+  const maxH = hasHolders ? Math.max(...holderVals) : 1
+  const padH = (maxH - minH) * 0.15 || maxH * 0.05 || 1
+
+  function xAt(i: number): number {
+    if (validPoints.length <= 1) return PAD.left + plotW / 2
+    return PAD.left + (i / (validPoints.length - 1)) * plotW
+  }
+
+  function yPrice(p: number): number {
+    const lo = minP - padP
+    const hi = maxP + padP
+    return PAD.top + plotH - ((p - lo) / (hi - lo)) * plotH
+  }
+
+  function yHolders(h: number): number {
+    const lo = minH - padH
+    const hi = maxH + padH
+    return PAD.top + plotH - ((h - lo) / (hi - lo)) * plotH
+  }
+
+  const pricePath = validPoints
+    .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${xAt(i).toFixed(1)} ${yPrice(pt.priceUsd).toFixed(1)}`)
+    .join(' ')
+
+  const holderPointsIdx = validPoints
+    .map((pt, i) => ({ pt, i }))
+    .filter((x): x is { pt: DivergencePoint & { holders: number }; i: number } => x.pt.holders !== null)
+
+  const holderLinePath = holderPointsIdx
+    .map((x, idx) => `${idx === 0 ? 'M' : 'L'} ${xAt(x.i).toFixed(1)} ${yHolders(x.pt.holders).toFixed(1)}`)
+    .join(' ')
+
+  const holderAreaPath =
+    holderPointsIdx.length >= 2
+      ? `${holderLinePath} L ${xAt(holderPointsIdx[holderPointsIdx.length - 1].i).toFixed(1)} ${(PAD.top + plotH).toFixed(1)} L ${xAt(holderPointsIdx[0].i).toFixed(1)} ${(PAD.top + plotH).toFixed(1)} Z`
+      : ''
+
+  const activePoint =
+    hoverIdx !== null && validPoints[hoverIdx]
+      ? validPoints[hoverIdx]
+      : validPoints[validPoints.length - 1] ?? null
+
+  const labelIndices =
+    validPoints.length <= 4
+      ? validPoints.map((_, i) => i)
+      : [0, Math.floor(validPoints.length / 3), Math.floor((validPoints.length * 2) / 3), validPoints.length - 1]
+
+  return (
+    <div className="broadsheet-card rounded-md p-4 sm:p-5">
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#5C5952]">
+            {mode === 'daily_30d' ? '30-Day Conviction Divergence' : '48-Hour Intraday Discovery'}
+          </span>
+          <h3 className="font-serif-display text-xl font-semibold text-[#141412]">
+            {symbol} Price vs. Unique Holders — <span className="italic">{label}</span>
+          </h3>
+        </div>
+        <div className="font-mono-tabular flex flex-wrap gap-3 text-xs">
+          <span className="rounded bg-[#F6F3EC] px-2.5 py-1 border border-[#DDD7CA]">
+            Price Δ:{' '}
+            <strong className={priceChangePct >= 0 ? 'text-[#0E7650]' : 'text-[#C12E26]'}>
+              {fmtPct(priceChangePct)}
+            </strong>
+          </span>
+          {holderChangePct !== null && (
+            <span className="rounded bg-[#F6F3EC] px-2.5 py-1 border border-[#DDD7CA]">
+              Holders Δ:{' '}
+              <strong className={holderChangePct >= 0 ? 'text-[#1E4D8C]' : 'text-[#C12E26]'}>
+                {fmtPct(holderChangePct)}
+              </strong>
+            </span>
+          )}
+          {divergenceSpreadPct !== null && (
+            <span className="rounded bg-[#E8EFF8] px-2.5 py-1 border border-[#1E4D8C]/30 text-[#1E4D8C]">
+              Spread: <strong>{fmtPct(divergenceSpreadPct)}</strong>
+            </span>
+          )}
+        </div>
+      </div>
+
+      {validPoints.length < 2 ? (
+        <div className="flex h-44 items-center justify-center rounded border border-dashed border-[#DDD7CA] text-sm text-[#5C5952]">
+          Insufficient historical candles available yet for this mint.
+        </div>
+      ) : (
+        <>
+          <div className="relative w-full">
+            <svg
+              viewBox={`0 0 ${W} ${H}`}
+              className="h-auto w-full select-none"
+              onMouseLeave={() => setHoverIdx(null)}
+            >
+              {/* Horizontal guides */}
+              {[0.25, 0.5, 0.75].map(frac => {
+                const y = PAD.top + plotH * frac
+                return (
+                  <line
+                    key={frac}
+                    x1={PAD.left}
+                    y1={y}
+                    x2={PAD.left + plotW}
+                    y2={y}
+                    stroke="#DDD7CA"
+                    strokeDasharray="3 3"
+                  />
+                )
+              })}
+
+              {/* Left axis (Price) */}
+              <text x={PAD.left - 8} y={PAD.top + 8} textAnchor="end" className="fill-[#141412] text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
+                {fmtPrice(maxP + padP)}
+              </text>
+              <text x={PAD.left - 8} y={PAD.top + plotH} textAnchor="end" className="fill-[#141412] text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
+                {fmtPrice(Math.max(0, minP - padP))}
+              </text>
+              <text x={14} y={PAD.top + plotH / 2} textAnchor="middle" transform={`rotate(-90 14 ${PAD.top + plotH / 2})`} className="fill-[#141412] text-[10px] font-semibold">
+                Price (USD)
+              </text>
+
+              {/* Right axis (Holders) */}
+              {hasHolders && (
+                <>
+                  <text x={PAD.left + plotW + 8} y={PAD.top + 8} textAnchor="start" className="fill-[#1E4D8C] text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
+                    {(Math.round(maxH + padH)).toLocaleString('en-US')}
+                  </text>
+                  <text x={PAD.left + plotW + 8} y={PAD.top + plotH} textAnchor="start" className="fill-[#1E4D8C] text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
+                    {Math.max(0, Math.round(minH - padH)).toLocaleString('en-US')}
+                  </text>
+                  <text x={W - 12} y={PAD.top + plotH / 2} textAnchor="middle" transform={`rotate(90 ${W - 12} ${PAD.top + plotH / 2})`} className="fill-[#1E4D8C] text-[10px] font-semibold">
+                    Holders
+                  </text>
+                </>
+              )}
+
+              {/* X-axis dates */}
+              {labelIndices.map(idx => (
+                <text
+                  key={`d-${idx}`}
+                  x={xAt(idx)}
+                  y={PAD.top + plotH + 18}
+                  textAnchor="middle"
+                  className="fill-[#5C5952] text-[10px]"
+                  style={{ fontFamily: 'var(--font-mono)' }}
+                >
+                  {validPoints[idx].dateLabel}
+                </text>
+              ))}
+
+              {/* Holder Shaded Area + Line */}
+              {hasHolders && holderAreaPath && (
+                <>
+                  <path d={holderAreaPath} fill="#1E4D8C" fillOpacity={0.11} />
+                  <path d={holderLinePath} fill="none" stroke="#1E4D8C" strokeWidth={2} strokeDasharray="5 3" />
+                </>
+              )}
+
+              {/* Price Line */}
+              <path d={pricePath} fill="none" stroke="#141412" strokeWidth={2.5} strokeLinejoin="round" />
+
+              {/* Interactive vertical hover bands */}
+              {hoverIdx !== null && validPoints[hoverIdx] && (
+                <>
+                  <line
+                    x1={xAt(hoverIdx)}
+                    y1={PAD.top}
+                    x2={xAt(hoverIdx)}
+                    y2={PAD.top + plotH}
+                    stroke="#141412"
+                    strokeOpacity={0.35}
+                  />
+                  <circle
+                    cx={xAt(hoverIdx)}
+                    cy={yPrice(validPoints[hoverIdx].priceUsd)}
+                    r={4.5}
+                    fill="#141412"
+                    stroke="#FDFBF7"
+                    strokeWidth={1.5}
+                  />
+                  {hasHolders && validPoints[hoverIdx].holders !== null && (
+                    <circle
+                      cx={xAt(hoverIdx)}
+                      cy={yHolders(validPoints[hoverIdx].holders!)}
+                      r={4.5}
+                      fill="#1E4D8C"
+                      stroke="#FDFBF7"
+                      strokeWidth={1.5}
+                    />
+                  )}
+                </>
+              )}
+
+              {validPoints.map((_, i) => {
+                const bandW = plotW / validPoints.length
+                return (
+                  <rect
+                    key={`hit-${i}`}
+                    x={xAt(i) - bandW / 2}
+                    y={PAD.top}
+                    width={Math.max(6, bandW)}
+                    height={plotH}
+                    fill="transparent"
+                    onMouseEnter={() => setHoverIdx(i)}
+                  />
+                )
+              })}
+            </svg>
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#DDD7CA]/70 pt-2 text-xs text-[#5C5952]">
+            <div className="flex items-center gap-4">
+              <span className="inline-flex items-center gap-1.5 text-[#141412] font-medium">
+                <span className="h-0.5 w-4 bg-[#141412]" /> Price (USD)
+              </span>
+              {hasHolders && (
+                <span className="inline-flex items-center gap-1.5 text-[#1E4D8C] font-medium">
+                  <span className="h-0.5 w-4 border-t-2 border-dashed border-[#1E4D8C]" /> Unique Holders
+                </span>
+              )}
+            </div>
+            {activePoint && (
+              <div className="font-mono-tabular text-[#141412]">
+                {activePoint.dateLabel} · Price <strong>{fmtPrice(activePoint.priceUsd)}</strong>
+                {activePoint.holders !== null && (
+                  <> · Holders <strong>{activePoint.holders.toLocaleString('en-US')}</strong></>
+                )}
+                <> · Vol {fmtUsd(activePoint.volumeUsd)}</>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
