@@ -108,24 +108,24 @@ export function MirageMap({ pools }: MirageMapProps) {
     <div className="editorial-card rounded-lg p-4 sm:p-6">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#5C5952]">
+          <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
             Spot Dispersion Map
           </span>
-          <h2 className="font-serif-display text-2xl font-semibold text-[#111210]">
+          <h2 className="font-serif-display text-2xl font-semibold text-[var(--text-primary)]">
             Where Volume Is Real vs. Recirculated
           </h2>
-          <p className="text-xs text-[#5C5952]">
+          <p className="text-xs text-[var(--text-secondary)]">
             Hover any pool to isolate it; click to open its full flow dossier. Bubble area tracks 24h USD volume.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex rounded-md border border-[#E2DDD2] bg-[#F5F3EE] p-0.5 text-xs font-medium">
+          <div className="flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5 text-xs font-medium">
             <button
               type="button"
               onClick={() => setZoom('full')}
               className={`rounded px-3 py-1 transition ${
-                zoom === 'full' ? 'bg-[#101211] text-[#F5F3EE]' : 'text-[#5C5952] hover:text-[#111210]'
+                zoom === 'full' ? 'bg-[#101211] text-[#F5F3EE]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               Full View
@@ -134,7 +134,7 @@ export function MirageMap({ pools }: MirageMapProps) {
               type="button"
               onClick={() => setZoom('organic')}
               className={`rounded px-3 py-1 transition ${
-                zoom === 'organic' ? 'bg-[#101211] text-[#F5F3EE]' : 'text-[#5C5952] hover:text-[#111210]'
+                zoom === 'organic' ? 'bg-[#101211] text-[#F5F3EE]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               Zoom Organic Zone
@@ -145,7 +145,7 @@ export function MirageMap({ pools }: MirageMapProps) {
 
       <div className="grid gap-5 lg:grid-cols-12">
         <div
-          className="overflow-x-auto lg:col-span-9"
+          className="min-w-0 overflow-x-auto lg:col-span-9"
           onMouseLeave={() => setHoveredAddress(null)}
         >
           <svg
@@ -179,12 +179,13 @@ export function MirageMap({ pools }: MirageMapProps) {
               const x = scaleX(t)
               return (
                 <g key={`x-${t}`}>
-                  <line x1={x} y1={PAD.top} x2={x} y2={PAD.top + plotH} stroke="#E2DDD2" strokeDasharray="3 3" />
+                  <line x1={x} y1={PAD.top} x2={x} y2={PAD.top + plotH} stroke="var(--border-hairline)" strokeDasharray="3 3" />
                   <text
                     x={x}
                     y={PAD.top + plotH + 18}
                     textAnchor="middle"
-                    className="fill-[#5C5952] text-[10px]"
+                    fill="var(--text-secondary)"
+                    className="text-[10px]"
                     style={{ fontFamily: 'var(--font-mono)' }}
                   >
                     {t}x
@@ -196,12 +197,13 @@ export function MirageMap({ pools }: MirageMapProps) {
               const y = scaleY(t)
               return (
                 <g key={`y-${t}`}>
-                  <line x1={PAD.left} y1={y} x2={PAD.left + plotW} y2={y} stroke="#E2DDD2" strokeDasharray="3 3" />
+                  <line x1={PAD.left} y1={y} x2={PAD.left + plotW} y2={y} stroke="var(--border-hairline)" strokeDasharray="3 3" />
                   <text
                     x={PAD.left - 8}
                     y={y + 3}
                     textAnchor="end"
-                    className="fill-[#5C5952] text-[10px]"
+                    fill="var(--text-secondary)"
+                    className="text-[10px]"
                     style={{ fontFamily: 'var(--font-mono)' }}
                   >
                     {t}x
@@ -212,12 +214,12 @@ export function MirageMap({ pools }: MirageMapProps) {
 
             {zoom === 'full' && (
               <>
-                <line x1={thresholdX} y1={PAD.top} x2={thresholdX} y2={PAD.top + plotH} stroke="#C12E26" strokeOpacity={0.35} strokeDasharray="5 4" />
-                <line x1={PAD.left} y1={thresholdY} x2={PAD.left + plotW} y2={thresholdY} stroke="#C12E26" strokeOpacity={0.35} strokeDasharray="5 4" />
+                <line x1={thresholdX} y1={PAD.top} x2={thresholdX} y2={PAD.top + plotH} stroke="#C12E26" strokeOpacity={0.4} strokeDasharray="5 4" />
+                <line x1={PAD.left} y1={thresholdY} x2={PAD.left + plotW} y2={thresholdY} stroke="#C12E26" strokeOpacity={0.4} strokeDasharray="5 4" />
               </>
             )}
 
-            <text x={PAD.left + plotW / 2} y={H - 10} textAnchor="middle" className="fill-[#5C5952] text-[11px] font-medium">
+            <text x={PAD.left + plotW / 2} y={H - 10} textAnchor="middle" fill="var(--text-secondary)" className="text-[11px] font-medium">
               Trades per Unique Wallet (24h, log scale) -&gt;
             </text>
             <text
@@ -225,12 +227,13 @@ export function MirageMap({ pools }: MirageMapProps) {
               y={PAD.top + plotH / 2}
               textAnchor="middle"
               transform={`rotate(-90 16 ${PAD.top + plotH / 2})`}
-              className="fill-[#5C5952] text-[11px] font-medium"
+              fill="var(--text-secondary)"
+              className="text-[11px] font-medium"
             >
               24h Volume / Pool Liquidity (log) -&gt;
             </text>
 
-            <rect x={PAD.left} y={PAD.top} width={plotW} height={plotH} fill="none" stroke="#111210" strokeOpacity={0.2} />
+            <rect x={PAD.left} y={PAD.top} width={plotW} height={plotH} fill="none" stroke="var(--text-primary)" strokeOpacity={0.22} />
 
             {plotted.map(({ pool, cx, cy, r, showLabel }) => {
               const fill = TONE_HEX[pool.regime]
@@ -253,7 +256,7 @@ export function MirageMap({ pools }: MirageMapProps) {
                       cy={cy}
                       r={r + 5}
                       fill="none"
-                      stroke="#111210"
+                      stroke="var(--text-primary)"
                       strokeWidth={1.5}
                       strokeDasharray="3 2"
                     />
@@ -263,8 +266,8 @@ export function MirageMap({ pools }: MirageMapProps) {
                     cy={cy}
                     r={r}
                     fill={fill}
-                    fillOpacity={isHovered ? 0.94 : 0.68}
-                    stroke={isHovered ? '#111210' : '#FFFFFF'}
+                    fillOpacity={isHovered ? 0.94 : 0.72}
+                    stroke={isHovered ? 'var(--text-primary)' : 'var(--bg-surface)'}
                     strokeWidth={isHovered ? 2.2 : 1.2}
                   />
                   {(showLabel || isHovered) && (
@@ -272,7 +275,8 @@ export function MirageMap({ pools }: MirageMapProps) {
                       x={cx}
                       y={cy - r - 6}
                       textAnchor="middle"
-                      className="pointer-events-none fill-[#111210] text-[10px] font-bold"
+                      fill="var(--text-primary)"
+                      className="pointer-events-none text-[10px] font-bold"
                       style={{ fontFamily: 'var(--font-mono)' }}
                     >
                       {pool.symbol}
@@ -284,12 +288,12 @@ export function MirageMap({ pools }: MirageMapProps) {
 
             {zoom === 'full' && (
               <g className="pointer-events-none">
-                <rect x={PAD.left + 6} y={PAD.top + plotH - 24} width={174} height={18} rx={3} fill="#FFFFFF" fillOpacity={0.92} />
-                <text x={PAD.left + 12} y={PAD.top + plotH - 11} className="fill-[#0E7650] text-[10px] font-bold tracking-wider" style={{ fontFamily: 'var(--font-mono)' }}>
+                <rect x={PAD.left + 6} y={PAD.top + plotH - 24} width={174} height={18} rx={3} fill="var(--bg-surface)" fillOpacity={0.9} />
+                <text x={PAD.left + 12} y={PAD.top + plotH - 11} fill="var(--emerald)" className="text-[10px] font-bold tracking-wider" style={{ fontFamily: 'var(--font-mono)' }}>
                   DEEP ORGANIC CONVICTION
                 </text>
-                <rect x={W - PAD.right - 134} y={PAD.top + 6} width={128} height={18} rx={3} fill="#FFFFFF" fillOpacity={0.94} />
-                <text x={W - PAD.right - 12} y={PAD.top + 19} textAnchor="end" className="fill-[#C12E26] text-[10px] font-bold tracking-wider" style={{ fontFamily: 'var(--font-mono)' }}>
+                <rect x={W - PAD.right - 134} y={PAD.top + 6} width={128} height={18} rx={3} fill="var(--bg-surface)" fillOpacity={0.9} />
+                <text x={W - PAD.right - 12} y={PAD.top + 19} textAnchor="end" fill="var(--vermilion)" className="text-[10px] font-bold tracking-wider" style={{ fontFamily: 'var(--font-mono)' }}>
                   MIRAGE WASH ZONE
                 </text>
               </g>

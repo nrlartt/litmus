@@ -57,17 +57,17 @@ export default async function TokenPage(props: {
 
   if (!dossier) {
     return (
-      <div className="min-h-screen bg-[#F6F3EC]">
+      <div className="min-h-screen">
         <Masthead activePath="token" />
-        <main className="mx-auto max-w-2xl px-4 py-16 sm:px-8">
-          <div className="broadsheet-card double-rule-top rounded-md p-6 space-y-3">
-            <h1 className="font-serif-display text-3xl font-bold text-[#141412]">{errorTitle}</h1>
-            <p className="font-mono-tabular break-all text-xs text-[#5C5952]">{mint}</p>
-            <p className="text-sm text-[#5C5952]">{errorMessage}</p>
+        <main className="w-full px-4 py-16 sm:px-6 lg:px-8 xl:px-10">
+          <div className="editorial-card double-rule-top max-w-2xl rounded-md p-6 space-y-3">
+            <h1 className="font-serif-display text-3xl font-bold text-[var(--text-primary)]">{errorTitle}</h1>
+            <p className="font-mono-tabular break-all text-xs text-[var(--text-secondary)]">{mint}</p>
+            <p className="text-sm text-[var(--text-secondary)]">{errorMessage}</p>
             <div className="pt-2">
               <Link
                 href="/"
-                className="inline-block rounded border border-[#141412] px-3.5 py-1.5 font-mono-tabular text-xs font-semibold text-[#141412] hover:bg-[#141412] hover:text-[#FDFBF7]"
+                className="inline-block rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-1.5 font-mono-tabular text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--text-primary)]"
               >
                 &lt;- Return to Today&apos;s Desk
               </Link>
@@ -80,7 +80,7 @@ export default async function TokenPage(props: {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F3EC]">
+    <div className="min-h-screen">
       <Masthead asOf={dossier.asOf} activePath="token" />
       <TokenDossierView dossier={dossier} />
       <BroadsheetFooter />

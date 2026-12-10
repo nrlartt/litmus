@@ -72,35 +72,35 @@ export default function DocsPage() {
     <div className="min-h-screen">
       <Masthead activePath="docs" />
 
-      <main className="mx-auto max-w-7xl px-4 py-10 sm:px-8">
+      <main className="w-full px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
         <div className="grid gap-8 lg:grid-cols-12">
           {/* Sticky Table of Contents */}
-          <aside className="lg:col-span-3">
-            <div className="editorial-card sticky top-28 rounded-lg p-4 space-y-3 text-xs">
-              <div className="font-mono-tabular text-[10px] font-bold uppercase tracking-widest text-[#5C5952]">
+          <aside className="lg:col-span-3 xl:col-span-2">
+            <div className="editorial-card sticky top-6 rounded-lg p-4 space-y-3 text-xs">
+              <div className="font-mono-tabular text-[10px] font-bold uppercase tracking-widest text-[var(--text-secondary)]">
                 Documentation
               </div>
-              <nav className="flex flex-col gap-2 font-medium text-[#5C5952]">
-                <a href="#overview" className="hover:text-[#111210]">
+              <nav className="flex flex-col gap-2 font-medium text-[var(--text-secondary)]">
+                <a href="#overview" className="hover:text-[var(--text-primary)]">
                   1. Overview &amp; Attribution
                 </a>
-                <a href="#rest-api" className="hover:text-[#111210]">
+                <a href="#rest-api" className="hover:text-[var(--text-primary)]">
                   2. JSON REST Endpoints
                 </a>
-                <a href="#og-cards" className="hover:text-[#111210]">
+                <a href="#og-cards" className="hover:text-[var(--text-primary)]">
                   3. Shareable 1200x630 PNGs
                 </a>
-                <a href="#embeds" className="hover:text-[#111210]">
+                <a href="#embeds" className="hover:text-[var(--text-primary)]">
                   4. Live Writer Embeds
                 </a>
-                <a href="#actions" className="hover:text-[#111210]">
+                <a href="#actions" className="hover:text-[var(--text-primary)]">
                   5. Solana Actions &amp; Memos
                 </a>
                 <a href="#playground" className="font-semibold text-[#0E7650] hover:underline">
                   6. Interactive Console
                 </a>
               </nav>
-              <div className="border-t border-[#E2DDD2] pt-3">
+              <div className="border-t border-[var(--border-hairline)] pt-3">
                 <Link
                   href="/methodology"
                   className="font-mono-tabular text-[11px] font-semibold text-[#1E4D8C] underline"
@@ -112,15 +112,15 @@ export default function DocsPage() {
           </aside>
 
           {/* Main Documentation Body */}
-          <div className="space-y-8 lg:col-span-9">
+          <div className="space-y-8 lg:col-span-9 xl:col-span-10">
             <section id="overview" className="double-rule-top pt-5 space-y-3">
               <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#0E7650]">
                 Developer &amp; Publisher Reference
               </span>
-              <h1 className="font-serif-display text-4xl font-bold text-[#111210]">
+              <h1 className="font-serif-display text-4xl font-bold text-[var(--text-primary)]">
                 LITMUS API, Embeds &amp; Solana Blinks
               </h1>
-              <p className="max-w-3xl text-sm leading-relaxed text-[#5C5952] sm:text-base">
+              <p className="max-w-3xl text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
                 Every chart, tearsheet PNG, and integrity metric in LITMUS is exposed over clean JSON
                 and HTTP routes so writers, researchers, and Solana wallets can embed or compose live
                 market audits directly.
@@ -130,10 +130,10 @@ export default function DocsPage() {
 
             {/* Section 2: REST Endpoints */}
             <section id="rest-api" className="editorial-card rounded-lg p-5 space-y-4">
-              <h2 className="font-serif-display text-2xl font-semibold text-[#111210]">
+              <h2 className="font-serif-display text-2xl font-semibold text-[var(--text-primary)]">
                 2. JSON REST Endpoints
               </h2>
-              <div className="divide-y divide-[#E2DDD2]">
+              <div className="divide-y divide-[var(--border-hairline)]">
                 {REST_ENDPOINTS.map(ep => (
                   <div key={ep.path} className="py-3.5 first:pt-0 last:pb-0 space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -141,11 +141,11 @@ export default function DocsPage() {
                         <span className="rounded bg-[#101211] px-2 py-0.5 font-bold text-[#F5F3EE]">
                           {ep.method}
                         </span>
-                        <code className="font-bold text-[#111210]">{ep.path}</code>
+                        <code className="font-bold text-[var(--text-primary)]">{ep.path}</code>
                       </div>
-                      <span className="font-mono-tabular text-[11px] text-[#5C5952]">{ep.cache}</span>
+                      <span className="font-mono-tabular text-[11px] text-[var(--text-secondary)]">{ep.cache}</span>
                     </div>
-                    <p className="text-xs leading-relaxed text-[#5C5952]">{ep.desc}</p>
+                    <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{ep.desc}</p>
                   </div>
                 ))}
               </div>
@@ -153,19 +153,19 @@ export default function DocsPage() {
 
             {/* Section 3: Dynamic PNG Cards */}
             <section id="og-cards" className="editorial-card rounded-lg p-5 space-y-4">
-              <h2 className="font-serif-display text-2xl font-semibold text-[#111210]">
+              <h2 className="font-serif-display text-2xl font-semibold text-[var(--text-primary)]">
                 3. Dynamic 1200x630 OpenGraph PNGs
               </h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {OG_ROUTES.map(og => (
-                  <div key={og.path} className="rounded-md border border-[#E2DDD2] bg-[#F9F7F3] p-3.5 space-y-1.5">
-                    <code className="font-mono-tabular block text-xs font-bold text-[#111210]">
+                  <div key={og.path} className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3.5 space-y-1.5">
+                    <code className="font-mono-tabular block text-xs font-bold text-[var(--text-primary)]">
                       {og.path}
                     </code>
                     <div className="font-mono-tabular text-[10px] text-[#1E4D8C]">
                       Query: {og.params}
                     </div>
-                    <p className="text-xs text-[#5C5952]">{og.desc}</p>
+                    <p className="text-xs text-[var(--text-secondary)]">{og.desc}</p>
                   </div>
                 ))}
               </div>
@@ -173,12 +173,12 @@ export default function DocsPage() {
 
             {/* Section 4: Live Embeds */}
             <section id="embeds" className="editorial-card rounded-lg p-5 space-y-3">
-              <h2 className="font-serif-display text-2xl font-semibold text-[#111210]">
+              <h2 className="font-serif-display text-2xl font-semibold text-[var(--text-primary)]">
                 4. Auto-Refreshing Writer Embeds
               </h2>
-              <p className="text-xs leading-relaxed text-[#5C5952] sm:text-sm">
-                Routes under <code className="font-mono-tabular text-[#111210]">/embed/*</code> ship
-                with <code className="font-mono-tabular text-[#111210]">frame-ancestors *</code> so
+              <p className="text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">
+                Routes under <code className="font-mono-tabular text-[var(--text-primary)]">/embed/*</code> ship
+                with <code className="font-mono-tabular text-[var(--text-primary)]">frame-ancestors *</code> so
                 they load inside Substack, Ghost, Mirror, or Notion.
               </p>
               <pre className="overflow-x-auto rounded-md border border-[#2A2F2C] bg-[#101211] p-4 font-mono-tabular text-[11px] text-[#E5E2DA]">
@@ -194,14 +194,14 @@ export default function DocsPage() {
 
             {/* Section 5: Solana Actions */}
             <section id="actions" className="editorial-card rounded-lg p-5 space-y-3">
-              <h2 className="font-serif-display text-2xl font-semibold text-[#111210]">
+              <h2 className="font-serif-display text-2xl font-semibold text-[var(--text-primary)]">
                 5. Solana Actions (Blinks) &amp; SPL Memo Format
               </h2>
-              <p className="text-xs leading-relaxed text-[#5C5952] sm:text-sm">
+              <p className="text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">
                 Every audit snapshot compiles into a deterministic memo payload posted on-chain via{' '}
-                <code className="font-mono-tabular text-[#111210]">@solana/spl-memo</code> and exposed at{' '}
-                <code className="font-mono-tabular text-[#111210]">/actions.json</code> and{' '}
-                <code className="font-mono-tabular text-[#111210]">/api/actions/audit/[mint]</code>{' '}
+                <code className="font-mono-tabular text-[var(--text-primary)]">@solana/spl-memo</code> and exposed at{' '}
+                <code className="font-mono-tabular text-[var(--text-primary)]">/actions.json</code> and{' '}
+                <code className="font-mono-tabular text-[var(--text-primary)]">/api/actions/audit/[mint]</code>{' '}
                 with Solana Action v2.2 CORS headers.
               </p>
               <pre className="overflow-x-auto rounded-md border border-[#2A2F2C] bg-[#101211] p-3.5 font-mono-tabular text-[11px] text-[#34D399]">

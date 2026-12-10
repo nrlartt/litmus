@@ -57,14 +57,14 @@ export default async function ComparePage(props: {
 
   if (!tokenA || !tokenB) {
     return (
-      <div className="min-h-screen bg-[#F6F3EC]">
+      <div className="min-h-screen">
         <Masthead activePath="compare" />
-        <main className="mx-auto max-w-2xl px-4 py-16 sm:px-8">
-          <div className="broadsheet-card double-rule-top rounded-md p-6 space-y-2">
-            <h1 className="font-serif-display text-3xl font-bold text-[#141412]">
+        <main className="w-full px-4 py-16 sm:px-6 lg:px-8 xl:px-10">
+          <div className="editorial-card double-rule-top max-w-2xl rounded-md p-6 space-y-2">
+            <h1 className="font-serif-display text-3xl font-bold text-[var(--text-primary)]">
               Comparison Unavailable
             </h1>
-            <p className="text-sm text-[#5C5952]">{errorMsg}</p>
+            <p className="text-sm text-[var(--text-secondary)]">{errorMsg}</p>
           </div>
         </main>
         <BroadsheetFooter />
@@ -73,7 +73,7 @@ export default async function ComparePage(props: {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F3EC]">
+    <div className="min-h-screen">
       <Masthead asOf={tokenA.asOf} activePath="compare" />
       <CompareArena tokenA={tokenA} tokenB={tokenB} suggestedMirage={suggestedMirage} />
       <BroadsheetFooter />

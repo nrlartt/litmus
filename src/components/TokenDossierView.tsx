@@ -57,7 +57,7 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
   ]
 
   return (
-    <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8">
+    <main className="w-full space-y-6 px-4 py-8 sm:px-6 lg:px-8 xl:px-10">
       {/* Obsidian Executive Verdict Banner */}
       <section className="obsidian-panel rounded-lg p-5 sm:p-7">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
@@ -184,10 +184,10 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
         <section className="editorial-card rounded-lg p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[#5C5952]">
+              <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
                 Live Flow Velocity
               </span>
-              <h3 className="font-serif-display text-xl font-semibold text-[#111210]">
+              <h3 className="font-serif-display text-xl font-semibold text-[var(--text-primary)]">
                 Buy/Sell Pressure Across Timeframes
               </h3>
             </div>
@@ -199,20 +199,20 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
               const totalTx = Math.max(1, w.buys + w.sells)
               const buyPct = (w.buys / totalTx) * 100
               return (
-                <div key={w.window} className="rounded-md border border-[#E2DDD2] bg-[#F9F7F3] p-3 font-mono-tabular text-xs">
+                <div key={w.window} className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 font-mono-tabular text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold uppercase text-[#111210]">{w.label}</span>
+                    <span className="font-bold uppercase text-[var(--text-primary)]">{w.label}</span>
                     {w.priceChangePct !== null && (
                       <span className={w.priceChangePct >= 0 ? 'text-[#0E7650]' : 'text-[#C12E26]'}>
                         {fmtPct(w.priceChangePct)}
                       </span>
                     )}
                   </div>
-                  <div className="mt-1.5 text-sm font-bold text-[#111210]">{fmtUsd(w.volumeUsd)}</div>
+                  <div className="mt-1.5 text-sm font-bold text-[var(--text-primary)]">{fmtUsd(w.volumeUsd)}</div>
                   <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-[#C12E26]">
                     <div className="h-full bg-[#0E7650]" style={{ width: `${buyPct}%` }} />
                   </div>
-                  <div className="mt-1.5 flex justify-between text-[10px] text-[#5C5952]">
+                  <div className="mt-1.5 flex justify-between text-[10px] text-[var(--text-secondary)]">
                     <span>{fmtCompact(w.uniqueTraders)} traders</span>
                     <span>{fmtRatio(w.txsPerTrader)}</span>
                   </div>

@@ -69,16 +69,16 @@ function TokenSlotPicker({
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[#5C5952]">
+          <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
             Contender {side}
           </span>
           <div className="flex items-center gap-2">
-            <h2 className="font-serif-display text-2xl font-bold text-[#111210]">
+            <h2 className="font-serif-display text-2xl font-bold text-[var(--text-primary)]">
               {current.symbol}
             </h2>
             <RegimeBadge regime={current.regime} short />
           </div>
-          <div className="font-mono-tabular text-xs text-[#5C5952]">
+          <div className="font-mono-tabular text-xs text-[var(--text-secondary)]">
             {fmtPrice(current.priceUsd)}{' '}
             <span className={current.priceChange24h >= 0 ? 'text-[#0E7650]' : 'text-[#C12E26]'}>
               {fmtPct(current.priceChange24h)}
@@ -86,8 +86,8 @@ function TokenSlotPicker({
           </div>
         </div>
         <div className="text-right font-mono-tabular">
-          <span className="block text-[10px] uppercase text-[#5C5952]">Integrity</span>
-          <strong className="text-3xl font-extrabold text-[#111210]">{current.integrityScore}</strong>
+          <span className="block text-[10px] uppercase text-[var(--text-secondary)]">Integrity</span>
+          <strong className="text-3xl font-extrabold text-[var(--text-primary)]">{current.integrityScore}</strong>
         </div>
       </div>
 
@@ -103,7 +103,7 @@ function TokenSlotPicker({
             }
           }}
           placeholder={`Switch Contender ${side} (symbol or mint)...`}
-          className="w-full rounded-l-md border border-[#E2DDD2] bg-[#F5F3EE] px-3 py-1.5 text-xs focus:border-[#111210] focus:bg-white focus:outline-none"
+          className="w-full rounded-l-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
         />
         <button
           type="submit"
@@ -114,7 +114,7 @@ function TokenSlotPicker({
       </form>
 
       {open && results.length > 0 && (
-        <div className="absolute left-4 right-4 z-40 mt-1 max-h-60 overflow-y-auto rounded-md border border-[#111210]/20 bg-white shadow-xl">
+        <div className="absolute left-4 right-4 z-40 mt-1 max-h-60 overflow-y-auto rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-xl">
           {results.map(r => (
             <button
               key={r.mint}
@@ -124,10 +124,10 @@ function TokenSlotPicker({
                 setOpen(false)
                 onPick(r.mint)
               }}
-              className="flex w-full items-center justify-between border-b border-[#E2DDD2]/60 px-3 py-2 text-left text-xs hover:bg-[#F5F3EE] last:border-b-0"
+              className="flex w-full items-center justify-between border-b border-[var(--border-hairline)] px-3 py-2 text-left text-xs hover:bg-[var(--bg-subtle)] last:border-b-0"
             >
-              <span className="font-semibold text-[#111210]">{r.symbol}</span>
-              <span className="font-mono-tabular text-[#5C5952]">{fmtUsd(r.volume24h)} vol</span>
+              <span className="font-semibold text-[var(--text-primary)]">{r.symbol}</span>
+              <span className="font-mono-tabular text-[var(--text-secondary)]">{fmtUsd(r.volume24h)} vol</span>
             </button>
           ))}
         </div>
@@ -302,17 +302,17 @@ export function CompareArena({
   const shareText = `${tokenA.symbol} (${tokenA.integrityScore}/100) vs ${tokenB.symbol} (${tokenB.integrityScore}/100) on Solana:\n- Churn: ${tokenA.symbol} ${fmtRatio(tokenA.metrics.weightedTxsPerTrader)} vs ${tokenB.symbol} ${fmtRatio(tokenB.metrics.weightedTxsPerTrader)}\n- Depth: ${fmtUsd(tokenA.totalReserveUsd)} vs ${fmtUsd(tokenB.totalReserveUsd)}\n- $50K Slip: ${aSlip50.toFixed(2)}% vs ${bSlip50.toFixed(2)}%`
 
   return (
-    <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8">
+    <main className="w-full space-y-6 px-4 py-8 sm:px-6 lg:px-8 xl:px-10">
       {/* Header & Quick Presets */}
       <section className="double-rule-top pt-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#0E7650]">
             Head-to-Head Flow Battle
           </span>
-          <h1 className="font-serif-display text-3xl font-bold text-[#111210] sm:text-4xl">
+          <h1 className="font-serif-display text-3xl font-bold text-[var(--text-primary)] sm:text-4xl">
             {tokenA.symbol} vs. {tokenB.symbol}
           </h1>
-          <p className="mt-1 text-sm text-[#5C5952]">
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
             Compare any two Solana SPL tokens side by side on genuine trader breadth, depth, and exit slippage.
           </p>
         </div>
@@ -320,7 +320,7 @@ export function CompareArena({
         <div className="flex flex-wrap gap-2 text-xs font-mono-tabular">
           <Link
             href={`/compare?a=${JUP_MINT}&b=${BONK_MINT}`}
-            className="rounded-md border border-[#E2DDD2] bg-white px-3 py-1.5 font-semibold text-[#111210] hover:border-[#111210]"
+            className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-semibold text-[var(--text-primary)] hover:border-[var(--text-primary)]"
           >
             JUP vs BONK
           </Link>
@@ -405,24 +405,24 @@ export function CompareArena({
 
       {/* Tug-of-War Metric Comparison Rows */}
       <section className="editorial-card rounded-lg p-4 sm:p-6 space-y-3">
-        <div className="flex items-center justify-between border-b border-[#E2DDD2] pb-2 font-mono-tabular text-[11px] uppercase text-[#5C5952]">
+        <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-2 font-mono-tabular text-[11px] uppercase text-[var(--text-secondary)]">
           <span className="font-bold text-[#0E7650]">{tokenA.symbol}</span>
           <span>Metric Advantage Split</span>
           <span className="font-bold text-[#1E4D8C]">{tokenB.symbol}</span>
         </div>
 
-        <div className="divide-y divide-[#E2DDD2]/70">
+        <div className="divide-y divide-[var(--border-hairline)]">
           {rows.map(r => {
             const clampedA = Math.max(8, Math.min(92, r.aShare))
             return (
               <div key={r.metric} className="grid items-center gap-3 py-3.5 md:grid-cols-12">
                 <div className="md:col-span-4">
-                  <div className="text-sm font-semibold text-[#111210]">{r.metric}</div>
-                  <div className="text-[11px] text-[#5C5952]">{r.note}</div>
+                  <div className="text-sm font-semibold text-[var(--text-primary)]">{r.metric}</div>
+                  <div className="text-[11px] text-[var(--text-secondary)]">{r.note}</div>
                 </div>
 
                 <div className="font-mono-tabular text-sm md:col-span-2 md:text-right">
-                  <span className={r.winner === 'A' ? 'font-extrabold text-[#0E7650]' : 'text-[#111210]'}>
+                  <span className={r.winner === 'A' ? 'font-extrabold text-[#0E7650]' : 'text-[var(--text-primary)]'}>
                     {r.aText}
                   </span>
                 </div>
@@ -441,7 +441,7 @@ export function CompareArena({
                 </div>
 
                 <div className="font-mono-tabular text-sm md:col-span-2">
-                  <span className={r.winner === 'B' ? 'font-extrabold text-[#1E4D8C]' : 'text-[#111210]'}>
+                  <span className={r.winner === 'B' ? 'font-extrabold text-[#1E4D8C]' : 'text-[var(--text-primary)]'}>
                     {r.bText}
                   </span>
                 </div>
@@ -456,7 +456,7 @@ export function CompareArena({
                       {tokenB.symbol}
                     </span>
                   ) : (
-                    <span className="text-[#5C5952]">Even</span>
+                    <span className="text-[var(--text-secondary)]">Even</span>
                   )}
                 </div>
               </div>
@@ -470,10 +470,10 @@ export function CompareArena({
         <section className="editorial-card rounded-lg p-4 sm:p-6 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[#5C5952]">
+              <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
                 Indexed Performance (Start = 100)
               </span>
-              <h3 className="font-serif-display text-xl font-semibold text-[#111210]">
+              <h3 className="font-serif-display text-xl font-semibold text-[var(--text-primary)]">
                 Relative Price Trajectory
               </h3>
             </div>
@@ -493,13 +493,13 @@ export function CompareArena({
               y1={PAD.top + plotH - ((100 - (minV - padV)) / (maxV + padV - (minV - padV))) * plotH}
               x2={PAD.left + plotW}
               y2={PAD.top + plotH - ((100 - (minV - padV)) / (maxV + padV - (minV - padV))) * plotH}
-              stroke="#E2DDD2"
+              stroke="var(--border-hairline)"
               strokeDasharray="4 4"
             />
-            <text x={PAD.left - 8} y={PAD.top + 8} textAnchor="end" className="fill-[#5C5952] text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
+            <text x={PAD.left - 8} y={PAD.top + 8} textAnchor="end" fill="var(--text-secondary)" className="text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
               {(maxV + padV).toFixed(0)}
             </text>
-            <text x={PAD.left - 8} y={PAD.top + plotH} textAnchor="end" className="fill-[#5C5952] text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
+            <text x={PAD.left - 8} y={PAD.top + plotH} textAnchor="end" fill="var(--text-secondary)" className="text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
               {Math.max(0, minV - padV).toFixed(0)}
             </text>
             <path d={makePath(rebaseA)} fill="none" stroke="#0E7650" strokeWidth={2.5} />
@@ -511,13 +511,13 @@ export function CompareArena({
       {/* Shareable Battle Card */}
       <section className="editorial-card rounded-lg p-4 sm:p-6 grid gap-6 lg:grid-cols-2 items-center">
         <div className="space-y-3">
-          <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[#5C5952]">
+          <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
             Shareable Battle Card
           </span>
-          <h3 className="font-serif-display text-2xl font-semibold text-[#111210]">
+          <h3 className="font-serif-display text-2xl font-semibold text-[var(--text-primary)]">
             Download Comparison PNG or Post to X
           </h3>
-          <p className="text-xs text-[#5C5952]">
+          <p className="text-xs text-[var(--text-secondary)]">
             Generated live from CoinGecko Onchain API &amp; Solana RPC with highlighted category winners.
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
@@ -535,7 +535,7 @@ export function CompareArena({
                 setCopiedPost(true)
                 setTimeout(() => setCopiedPost(false), 1800)
               }}
-              className="rounded-md border border-[#E2DDD2] bg-[#F5F3EE] px-3.5 py-2 font-mono-tabular text-xs font-semibold text-[#111210] hover:border-[#111210]"
+              className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-2 font-mono-tabular text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--text-primary)]"
             >
               {copiedPost ? 'Copied X Summary!' : 'Copy X Summary'}
             </button>
@@ -547,7 +547,7 @@ export function CompareArena({
           <img
             src={compareImgUrl}
             alt={`${tokenA.symbol} vs ${tokenB.symbol} comparison`}
-            className="w-full rounded-md border border-[#E2DDD2] shadow-sm"
+            className="w-full rounded-md border border-[var(--border-hairline)] shadow-sm"
           />
         </div>
       </section>

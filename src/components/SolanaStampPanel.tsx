@@ -36,10 +36,11 @@ function StampInner({
   const [verifying, setVerifying] = useState(false)
   const [verification, setVerification] = useState<VerificationResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [copiedMemo, setCopiedMemo] = useState(false)
   const origin = useSyncExternalStore(
     noopSubscribe,
     () => window.location.origin,
-    () => '',
+    () => 'http://localhost:3000',
   )
 
   const rpcEndpoint =
@@ -62,7 +63,10 @@ function StampInner({
       const sig = await sendTransaction(tx, connection)
       setTxSig(sig)
       setVerifyInput(sig)
-      await connection.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed')
+      await connection.confirmTransaction(
+        { signature: sig, blockhash, lastValidBlockHeight },
+        'confirmed',
+      )
       await handleVerify(sig)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Transaction cancelled or failed')
@@ -95,106 +99,141 @@ function StampInner({
   const dialBlinkUrl = `https://dial.to/?action=${encodeURIComponent(`solana-action:${actionUrl}`)}`
 
   return (
-    <div className="space-y-4 text-xs">
-      <div className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-3">
-        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[#5C5952]">
-          Deterministic SPL Memo Payload
+    <div className="grid gap-6 lg:grid-cols-12 text-xs">
+      {/* Left: SPL Memo Stamp & Verifier */}
+      <div className="space-y-4 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4 lg:col-span-7">
+        <div className="flex items-center justify-between">
+          <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+            SPL Memo Attestation Payload
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard?.writeText(memoPayload)
+              setCopiedMemo(true)
+              setTimeout(() => setCopiedMemo(false), 1500)
+            }}
+            className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono-tabular text-[10px] font-semibold text-[var(--text-primary)]"
+          >
+            {copiedMemo ? 'Copied!' : 'Copy Memo'}
+          </button>
         </div>
-        <code className="font-mono-tabular block break-all text-xs font-semibold text-[#141412]">
+
+        <code className="font-mono-tabular block break-all rounded border border-[#2A2F2C] bg-[#101211] p-3 text-xs font-semibold text-[#34D399]">
           {memoPayload}
         </code>
-      </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <WalletMultiButton />
-        {publicKey && (
-          <button
-            type="button"
-            disabled={signing}
-            onClick={handleStamp}
-            className="rounded border border-[#141412] bg-[#141412] px-4 py-2.5 font-semibold text-[#FDFBF7] transition hover:bg-[#2c2c28] disabled:opacity-50"
-          >
-            {signing ? 'Signing Memo…' : `Stamp Audit on Solana (${cluster})`}
-          </button>
-        )}
-      </div>
-
-      {error && (
-        <div className="rounded border border-[#C12E26]/40 bg-[#FCEAE8] p-2.5 text-[#C12E26]">
-          {error}
-        </div>
-      )}
-
-      {txSig && (
-        <div className="rounded border border-[#0E7650]/40 bg-[#E4F3EC] p-3 text-[#0E7650]">
-          Stamped! Signature: <span className="font-mono-tabular break-all">{txSig}</span>
-        </div>
-      )}
-
-      {/* Verify any signature or inspect Blink */}
-      <div className="border-t border-[#DDD7CA] pt-3 space-y-2.5">
-        <div className="font-semibold text-[#141412]">Verify Existing Memo Attestation</div>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={verifyInput}
-            onChange={e => setVerifyInput(e.target.value)}
-            placeholder="Paste Solana transaction signature…"
-            className="w-full rounded border border-[#DDD7CA] bg-[#FDFBF7] px-3 py-1.5 font-mono-tabular text-xs"
-          />
-          <button
-            type="button"
-            onClick={() => handleVerify()}
-            disabled={verifying || !verifyInput.trim()}
-            className="rounded border border-[#141412] px-3 py-1.5 font-semibold text-[#141412] hover:bg-[#141412] hover:text-[#FDFBF7] disabled:opacity-40"
-          >
-            {verifying ? 'Checking…' : 'Verify'}
-          </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <WalletMultiButton />
+          {publicKey && (
+            <button
+              type="button"
+              disabled={signing}
+              onClick={handleStamp}
+              className="rounded-md bg-[#101211] px-4 py-2.5 font-mono-tabular font-semibold text-[#F5F3EE] transition hover:bg-[#252926] disabled:opacity-50"
+            >
+              {signing ? 'Signing Memo...' : `Stamp Audit on Solana (${cluster})`}
+            </button>
+          )}
         </div>
 
-        {verification && (
-          <div
-            className={`rounded border p-2.5 font-mono-tabular ${
-              verification.verified
-                ? 'border-[#0E7650]/40 bg-[#E4F3EC] text-[#0E7650]'
-                : 'border-[#C12E26]/40 bg-[#FCEAE8] text-[#C12E26]'
-            }`}
-          >
-            {verification.verified ? (
-              <div>
-                Verified at Slot #{verification.slot} · Memo: {verification.memo ?? 'Matched'}{' '}
-                <a
-                  href={verification.explorerUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="underline font-bold ml-1"
-                >
-                  Explorer ↗
-                </a>
-              </div>
-            ) : (
-              <div>{verification.error || 'Transaction not confirmed'}</div>
-            )}
+        {error && (
+          <div className="rounded border border-[#C12E26]/40 bg-[#FCEAE8] p-2.5 text-[#C12E26]">
+            {error}
           </div>
         )}
+
+        {txSig && (
+          <div className="rounded border border-[#0E7650]/40 bg-[#E4F3EC] p-3 text-[#0E7650]">
+            Stamped! Signature: <span className="font-mono-tabular break-all">{txSig}</span>
+          </div>
+        )}
+
+        <div className="border-t border-[var(--border-hairline)] pt-3 space-y-2">
+          <div className="font-semibold text-[var(--text-primary)]">
+            Verify Existing Memo Transaction
+          </div>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={verifyInput}
+              onChange={e => setVerifyInput(e.target.value)}
+              placeholder="Paste Solana tx signature..."
+              className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono-tabular text-xs text-[var(--text-primary)]"
+            />
+            <button
+              type="button"
+              onClick={() => handleVerify()}
+              disabled={verifying || !verifyInput.trim()}
+              className="rounded-md border border-[var(--text-primary)] px-3 py-1.5 font-mono-tabular font-semibold text-[var(--text-primary)] hover:bg-[#101211] hover:text-[#F5F3EE] disabled:opacity-40"
+            >
+              {verifying ? 'Checking...' : 'Verify'}
+            </button>
+          </div>
+
+          {verification && (
+            <div
+              className={`rounded border p-2.5 font-mono-tabular ${
+                verification.verified
+                  ? 'border-[#0E7650]/40 bg-[#E4F3EC] text-[#0E7650]'
+                  : 'border-[#C12E26]/40 bg-[#FCEAE8] text-[#C12E26]'
+              }`}
+            >
+              {verification.verified ? (
+                <div>
+                  Verified Slot #{verification.slot} | Memo: {verification.memo ?? 'Matched'}{' '}
+                  <a
+                    href={verification.explorerUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ml-1 font-bold underline"
+                  >
+                    Explorer ↗
+                  </a>
+                </div>
+              ) : (
+                <div>{verification.error || 'Transaction not confirmed'}</div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Solana Action / Blink */}
-      <div className="border-t border-[#DDD7CA] pt-3 space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="font-semibold text-[#141412]">Solana Action / Blink Endpoint</span>
-          <a
-            href={dialBlinkUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="font-mono-tabular text-[#1E4D8C] underline"
-          >
-            Preview in Dialect ↗
-          </a>
+      {/* Right: Solana Action / Blink Card */}
+      <div className="obsidian-panel flex flex-col justify-between rounded-md p-4 lg:col-span-5 space-y-4">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="font-mono-tabular text-[10px] font-bold uppercase tracking-widest text-[#34D399]">
+              Solana Action v2.2 (Blink)
+            </span>
+            <a
+              href={actionUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono-tabular text-[11px] text-[#60A5FA] underline"
+            >
+              Inspect JSON ↗
+            </a>
+          </div>
+          <h3 className="font-serif-display text-lg font-bold text-[#F5F3EE]">
+            One-Click Blink Stamping
+          </h3>
+          <p className="text-xs leading-relaxed text-[#A6A39B]">
+            Share the Action URL below in any Blink-compatible Solana wallet or client to let readers stamp this snapshot directly on-chain.
+          </p>
+          <code className="font-mono-tabular block break-all rounded border border-[#2A2F2C] bg-[#171A18] p-2.5 text-[11px] text-[#D7D4CC]">
+            {actionUrl}
+          </code>
         </div>
-        <code className="font-mono-tabular block break-all rounded border border-[#DDD7CA] bg-[#F6F3EC] p-2 text-[11px] text-[#5C5952]">
-          {actionUrl}
-        </code>
+
+        <a
+          href={dialBlinkUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="block rounded-md bg-[#F5F3EE] px-4 py-2 text-center font-mono-tabular text-xs font-bold text-[#101211] hover:bg-white"
+        >
+          Preview in Dialect ↗
+        </a>
       </div>
     </div>
   )
@@ -216,17 +255,17 @@ export function SolanaStampPanel({ mint, memoPayload }: { mint: string; memoPayl
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-[#5C5952]">
-          Anchor a tamper-evident snapshot of this audit to Solana using SPL Memo, or share via Solana Blinks.
+        <p className="text-xs text-[var(--text-secondary)]">
+          Anchor a tamper-evident SHA-256 audit fingerprint on Solana via SPL Memo, or share via Blinks.
         </p>
-        <div className="flex rounded border border-[#DDD7CA] bg-[#F6F3EC] p-0.5 font-mono-tabular text-xs">
+        <div className="flex rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5 font-mono-tabular text-xs">
           {(['devnet', 'mainnet-beta'] as const).map(c => (
             <button
               key={c}
               type="button"
               onClick={() => setCluster(c)}
               className={`rounded px-2.5 py-1 ${
-                cluster === c ? 'bg-[#141412] text-[#FDFBF7]' : 'text-[#5C5952]'
+                cluster === c ? 'bg-[#101211] text-[#F5F3EE]' : 'text-[var(--text-secondary)]'
               }`}
             >
               {c}

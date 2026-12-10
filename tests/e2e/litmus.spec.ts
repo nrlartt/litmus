@@ -10,12 +10,15 @@ const JUP_MINT = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
 const BONK_MINT = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
 const SAMPLE_WALLET = 'vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg'
 
-test.describe('LITMUS v2 live end-to-end verification', () => {
+test.describe('LITMUS v4 live end-to-end verification', () => {
   test.beforeAll(() => {
     fs.mkdirSync(DOCS_MEDIA_DIR, { recursive: true })
   })
 
-  test("Today's Desk: mirage map zoom, screener, API wire & OG card", async ({ page, request }) => {
+  test("Today's Desk: full-width edge, night mode, mobile, mirage map, API wire & OG card", async ({
+    page,
+    request,
+  }) => {
     const errors: string[] = []
     page.on('pageerror', e => errors.push(`pageerror: ${e.message}`))
     page.on('console', m => {
@@ -33,10 +36,17 @@ test.describe('LITMUS v2 live end-to-end verification', () => {
     const wireJson = await wire.json()
     expect(wireJson.pools.length).toBeGreaterThan(5)
 
-    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.setViewportSize({ width: 1600, height: 900 })
     await page.goto('/', { waitUntil: 'networkidle' })
-    await expect(page.getByText('Where Volume Is Real vs. Recirculated')).toBeVisible()
+    await expect(
+      page.getByText("Is a Solana token's volume real, or just wash bots?"),
+    ).toBeVisible()
     await expect(page.getByText('Pool Integrity & Wash-Churn Ledger')).toBeVisible()
+
+    const desktopOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    )
+    expect(desktopOverflow).toBe(true)
 
     // Test Mirage Map zoom toggle
     await page.getByRole('button', { name: 'Zoom Organic Zone' }).click()
@@ -52,10 +62,25 @@ test.describe('LITMUS v2 live end-to-end verification', () => {
       fullPage: true,
     })
 
+    // Night mode check
+    await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await page.waitForTimeout(200)
+    await page.screenshot({
+      path: path.join(ARTIFACT_DIR, 'litmus-v4-desk-dark.png'),
+      fullPage: false,
+    })
+    await page.getByRole('button', { name: 'Switch to light mode' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+
     await page.setViewportSize({ width: 390, height: 844 })
     await page.waitForTimeout(250)
+    const mobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    )
+    expect(mobileOverflow).toBe(true)
     await page.screenshot({
-      path: path.join(ARTIFACT_DIR, 'litmus-v2-desk-mobile.png'),
+      path: path.join(ARTIFACT_DIR, 'litmus-v4-desk-mobile.png'),
       fullPage: false,
     })
 
@@ -79,7 +104,7 @@ test.describe('LITMUS v2 live end-to-end verification', () => {
       if (m.type() === 'error') errors.push(`console.error: ${m.text()}`)
     })
 
-    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.setViewportSize({ width: 1600, height: 900 })
     await page.goto(`/token/${JUP_MINT}`, { waitUntil: 'networkidle' })
 
     await expect(page.getByRole('heading', { name: 'JUP', exact: true })).toBeVisible()
@@ -100,10 +125,17 @@ test.describe('LITMUS v2 live end-to-end verification', () => {
       fullPage: true,
     })
 
-    // Publish Studio share tab + Dark Terminal card switch
-    await page.getByRole('button', { name: 'X Brief & OG PNG' }).click()
+    // Publish Studio share tab + Dark Terminal card switch + Embed & Blink tabs
+    await page.locator('#publish-studio').scrollIntoViewIfNeeded()
     await page.getByRole('button', { name: 'Terminal Dark' }).click()
-    await expect(page.getByRole('button', { name: 'Copy PNG' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Copy PNG Image' })).toBeVisible()
+    await page.waitForTimeout(300)
+    await page.locator('#publish-studio').screenshot({
+      path: path.join(ARTIFACT_DIR, 'litmus-v4-publish-studio.png'),
+    })
+    await page.getByRole('button', { name: '2. Live Embed Widget' }).click()
+    await page.getByRole('button', { name: '3. Solana Proof & Blink' }).click()
+    await page.getByRole('button', { name: '1. Share Card & X Post' }).click()
 
     const ogTokenDark = await request.get(`/api/og/token/${JUP_MINT}?theme=dark`)
     expect(ogTokenDark.status()).toBe(200)
@@ -116,7 +148,7 @@ test.describe('LITMUS v2 live end-to-end verification', () => {
     const blinkGet = await request.get(`/api/actions/audit/${JUP_MINT}`)
     expect(blinkGet.status()).toBe(200)
 
-    await page.goto(`/embed/token/${JUP_MINT}?chart=divergence&theme=paper`, {
+    await page.goto(`/embed/token/${JUP_MINT}?chart=divergence&theme=ink`, {
       waitUntil: 'networkidle',
     })
     await expect(page.getByText('Open Full LITMUS Dossier')).toBeVisible()
@@ -137,7 +169,7 @@ test.describe('LITMUS v2 live end-to-end verification', () => {
       if (m.type() === 'error') errors.push(`console.error: ${m.text()}`)
     })
 
-    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.setViewportSize({ width: 1600, height: 900 })
     await page.goto(`/compare?a=${JUP_MINT}&b=${BONK_MINT}`, { waitUntil: 'networkidle' })
     await expect(page.getByRole('heading', { name: /JUP vs\. BONK/i })).toBeVisible()
     await page.screenshot({

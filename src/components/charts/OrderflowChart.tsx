@@ -35,25 +35,25 @@ export function OrderflowChart({
   const maxAbsNet = Math.max(1, ...cohorts.map(c => Math.abs(c.netUsd)))
 
   return (
-    <div className="broadsheet-card rounded-md p-4 sm:p-5">
+    <div className="editorial-card rounded-lg p-4 sm:p-5">
       <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#5C5952]">
-            Microstructure Tape · Last {sampleSize} Trades
+          <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
+            Microstructure Tape | Last {sampleSize} Trades
           </span>
-          <h3 className="font-serif-display text-xl font-semibold text-[#141412]">
+          <h3 className="font-serif-display text-xl font-semibold text-[var(--text-primary)]">
             Whale vs. Retail Net Orderflow
           </h3>
-          <p className="mt-0.5 text-xs text-[#5C5952]">{summaryLine}</p>
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{summaryLine}</p>
         </div>
         <div className="font-mono-tabular flex flex-wrap gap-2 text-xs">
-          <span className="rounded border border-[#DDD7CA] bg-[#F6F3EC] px-2.5 py-1">
+          <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1">
             Buys <strong className="text-[#0E7650]">{fmtUsd(totalBuyUsd)}</strong>
           </span>
-          <span className="rounded border border-[#DDD7CA] bg-[#F6F3EC] px-2.5 py-1">
+          <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1">
             Sells <strong className="text-[#C12E26]">{fmtUsd(totalSellUsd)}</strong>
           </span>
-          <span className="rounded border border-[#DDD7CA] bg-[#F6F3EC] px-2.5 py-1">
+          <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1">
             Net{' '}
             <strong className={netFlowUsd >= 0 ? 'text-[#0E7650]' : 'text-[#C12E26]'}>
               {fmtUsd(netFlowUsd)}
@@ -70,16 +70,16 @@ export function OrderflowChart({
           return (
             <div key={c.id} className="grid grid-cols-12 items-center gap-2 text-xs">
               <div className="col-span-4 sm:col-span-3">
-                <div className="font-semibold text-[#141412]">{c.label}</div>
-                <div className="font-mono-tabular text-[10px] text-[#5C5952]">
-                  {c.rangeLabel} · {c.tradeCount} txs
+                <div className="font-semibold text-[var(--text-primary)]">{c.label}</div>
+                <div className="font-mono-tabular text-[10px] text-[var(--text-secondary)]">
+                  {c.rangeLabel} | {c.tradeCount} txs
                 </div>
               </div>
 
               <div className="col-span-5 sm:col-span-6">
                 <div className="relative flex h-6 items-center">
                   {/* Center Axis */}
-                  <div className="absolute left-1/2 top-0 bottom-0 w-px bg-[#141412]/30" />
+                  <div className="absolute left-1/2 top-0 bottom-0 w-px bg-[var(--border-hairline)]" />
                   {/* Left half (Sells) */}
                   <div className="flex w-1/2 justify-end pr-0.5">
                     {!isPositive && (
@@ -114,21 +114,21 @@ export function OrderflowChart({
       </div>
 
       {/* Tape Health Strip */}
-      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[#DDD7CA]/70 pt-3 font-mono-tabular text-xs">
+      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[var(--border-hairline)] pt-3 font-mono-tabular text-xs">
         <div>
-          <span className="block text-[10px] uppercase text-[#5C5952]">Unique Wallets</span>
-          <strong className="text-[#141412]">
+          <span className="block text-[10px] uppercase text-[var(--text-secondary)]">Unique Wallets</span>
+          <strong className="text-[var(--text-primary)]">
             {uniqueWallets} ({fmtPct(uniqueWalletRatio * 100, false)})
           </strong>
         </div>
         <div>
-          <span className="block text-[10px] uppercase text-[#5C5952]">Top 5 Wallet Share</span>
-          <strong className={top5WalletVolumeSharePct > 60 ? 'text-[#C12E26]' : 'text-[#141412]'}>
+          <span className="block text-[10px] uppercase text-[var(--text-secondary)]">Top 5 Wallet Share</span>
+          <strong className={top5WalletVolumeSharePct > 60 ? 'text-[#C12E26]' : 'text-[var(--text-primary)]'}>
             {top5WalletVolumeSharePct.toFixed(1)}%
           </strong>
         </div>
         <div>
-          <span className="block text-[10px] uppercase text-[#5C5952]">Flagged Anomalies</span>
+          <span className="block text-[10px] uppercase text-[var(--text-secondary)]">Flagged Anomalies</span>
           <strong className={anomalousCount > 0 ? 'text-[#C12E26]' : 'text-[#0E7650]'}>
             {anomalousCount}
           </strong>
@@ -136,14 +136,14 @@ export function OrderflowChart({
       </div>
 
       {!compact && recentNotable.length > 0 && (
-        <div className="mt-4 border-t border-[#DDD7CA]/70 pt-3">
-          <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#5C5952]">
+        <div className="mt-4 border-t border-[var(--border-hairline)] pt-3">
+          <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
             Largest Prints in Sample
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left font-mono-tabular text-xs">
               <thead>
-                <tr className="border-b border-[#DDD7CA] text-[10px] uppercase text-[#5C5952]">
+                <tr className="border-b border-[var(--border-hairline)] text-[10px] uppercase text-[var(--text-secondary)]">
                   <th className="py-1.5 pr-3">Side</th>
                   <th className="py-1.5 pr-3">Size (USD)</th>
                   <th className="py-1.5 pr-3">Venue</th>
@@ -153,7 +153,7 @@ export function OrderflowChart({
               </thead>
               <tbody>
                 {recentNotable.slice(0, 5).map(t => (
-                  <tr key={t.txHash} className="border-b border-[#DDD7CA]/40 last:border-b-0">
+                  <tr key={t.txHash} className="border-b border-[var(--border-hairline)] last:border-b-0">
                     <td
                       className={`py-1.5 pr-3 font-semibold uppercase ${
                         t.kind === 'buy' ? 'text-[#0E7650]' : 'text-[#C12E26]'
@@ -161,15 +161,15 @@ export function OrderflowChart({
                     >
                       {t.kind}
                     </td>
-                    <td className="py-1.5 pr-3 font-semibold text-[#141412]">{fmtUsd(t.volumeUsd)}</td>
-                    <td className="py-1.5 pr-3 text-[#5C5952]">{t.dex}</td>
-                    <td className="py-1.5 pr-3 text-[#5C5952]">{shortAddr(t.wallet)}</td>
+                    <td className="py-1.5 pr-3 font-semibold text-[var(--text-primary)]">{fmtUsd(t.volumeUsd)}</td>
+                    <td className="py-1.5 pr-3 text-[var(--text-secondary)]">{t.dex}</td>
+                    <td className="py-1.5 pr-3 text-[var(--text-secondary)]">{shortAddr(t.wallet)}</td>
                     <td className="py-1.5 text-right">
                       <a
                         href={`https://solscan.io/tx/${t.txHash}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[#1E4D8C] underline decoration-[#1E4D8C]/40 hover:text-[#141412]"
+                        className="text-[var(--cobalt)] underline"
                       >
                         {shortAddr(t.txHash, 4, 4)} ↗
                       </a>

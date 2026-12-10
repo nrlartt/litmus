@@ -87,7 +87,7 @@ export function DocsPlayground() {
           <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[#0E7650]">
             Interactive API Console
           </span>
-          <h3 className="font-serif-display text-2xl font-semibold text-[#111210]">
+          <h3 className="font-serif-display text-2xl font-semibold text-[var(--text-primary)]">
             Test Live Endpoints
           </h3>
         </div>
@@ -114,7 +114,7 @@ export function DocsPlayground() {
             className={`rounded-md border px-3 py-1.5 font-mono-tabular text-xs font-medium transition ${
               selectedId === ep.id
                 ? 'border-[#101211] bg-[#101211] text-[#F5F3EE]'
-                : 'border-[#E2DDD2] bg-[#F5F3EE] text-[#111210] hover:border-[#111210]'
+                : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
             }`}
           >
             {ep.label}
@@ -122,7 +122,7 @@ export function DocsPlayground() {
         ))}
       </div>
 
-      <p className="text-xs text-[#5C5952]">{active.desc}</p>
+      <p className="text-xs text-[var(--text-secondary)]">{active.desc}</p>
 
       <div className="flex items-center justify-between gap-2 rounded-md border border-[#2A2F2C] bg-[#101211] px-3.5 py-2.5 font-mono-tabular text-xs text-[#F5F3EE]">
         <code className="overflow-x-auto whitespace-nowrap">{curlCmd}</code>

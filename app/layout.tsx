@@ -1,3 +1,4 @@
+import { ThemeProvider } from '@/src/components/ThemeProvider'
 import type { Metadata } from 'next'
 import { JetBrains_Mono, Newsreader, Plus_Jakarta_Sans } from 'next/font/google'
 import './globals.css'
@@ -24,29 +25,39 @@ const mono = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
   title: {
-    default: 'LITMUS | Solana Flow Integrity & Visual Market Wire',
+    default: 'LITMUS | Solana Flow Integrity & Liquidity Verifier',
     template: '%s | LITMUS',
   },
   description:
-    'Audit real Solana liquidity vs. wash churn, compare any two SPL tokens head-to-head, scan Solana wallet exposure, and publish live embeddable market graphics.',
+    'Check any Solana token or wallet for fake volume, wash-bot churn, whale orderflow, and exact exit slippage powered by CoinGecko & Solana RPC.',
   openGraph: {
-    title: 'LITMUS | Solana Market Wire',
+    title: 'LITMUS | Solana Flow Integrity & Liquidity Verifier',
     description:
-      'Live Solana wash-flow detection, holder divergence, wallet risk scanning, and embeddable charts.',
+      'Live Solana wash-flow detection, holder divergence, wallet exposure check, and embeddable charts.',
     images: ['/api/og/wire'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'LITMUS | Solana Market Wire',
+    title: 'LITMUS | Solana Flow Integrity & Liquidity Verifier',
     images: ['/api/og/wire'],
   },
 }
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('litmus-theme');if(t==='dark'||t==='light'){document.documentElement.dataset.theme=t;}else{document.documentElement.dataset.theme='light';}}catch(e){document.documentElement.dataset.theme='light';}})();`
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${serif.variable} ${sans.variable} ${mono.variable}`}>
-      <body className="min-h-screen bg-[#F6F3EC] text-[#141412] antialiased selection:bg-[#141412] selection:text-[#F6F3EC]">
-        {children}
+    <html
+      lang="en"
+      data-theme="light"
+      suppressHydrationWarning
+      className={`${serif.variable} ${sans.variable} ${mono.variable}`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-screen antialiased selection:bg-[#101211] selection:text-[#F5F3EE]">
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   )

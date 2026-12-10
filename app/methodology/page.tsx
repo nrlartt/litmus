@@ -5,18 +5,18 @@ import Link from 'next/link'
 
 export default function MethodologyPage() {
   return (
-    <div className="min-h-screen bg-[#F6F3EC]">
+    <div className="min-h-screen">
       <Masthead activePath="methodology" />
 
-      <main className="mx-auto max-w-4xl space-y-8 px-4 py-10 sm:px-8">
+      <main className="w-full space-y-8 px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
         <section className="double-rule-top pt-6 space-y-3">
-          <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#5C5952]">
+          <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
             Scoring Specification | v2.0
           </span>
-          <h1 className="font-serif-display text-4xl font-bold text-[#141412]">
+          <h1 className="font-serif-display text-4xl font-bold text-[var(--text-primary)]">
             How LITMUS Audits Solana Liquidity &amp; Flow Integrity
           </h1>
-          <p className="text-base leading-relaxed text-[#5C5952]">
+          <p className="max-w-4xl text-base leading-relaxed text-[var(--text-secondary)]">
             Headline DEX volume and 24-hour price changes often conceal circular wash trading, shallow
             orderbooks, and whale selling into retail inflows. LITMUS cross-checks pool breadth,
             30-day holder expansion, size-tiered swap tapes, multi-timeframe velocity, and Solana RPC
@@ -24,56 +24,56 @@ export default function MethodologyPage() {
           </p>
         </section>
 
-        <section className="broadsheet-card rounded-md p-6 space-y-4">
-          <h2 className="font-serif-display text-2xl font-semibold text-[#141412]">
+        <section className="editorial-card rounded-lg p-6 space-y-4">
+          <h2 className="font-serif-display text-2xl font-semibold text-[var(--text-primary)]">
             1. Five Weighted Scoring Pillars (0 to 100)
           </h2>
-          <div className="grid gap-4 text-sm sm:grid-cols-2">
-            <div className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-4">
-              <div className="font-mono-tabular text-xs font-bold uppercase text-[#141412]">
+          <div className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4">
+              <div className="font-mono-tabular text-xs font-bold uppercase text-[var(--text-primary)]">
                 25% | Breadth &amp; Churn Defense
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#5C5952]">
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
                 Computes volume-weighted transactions per unique trader over 24 hours alongside the unique-wallet
                 ratio across up to 300 recent swaps. Elevated repeat churn flags mirage turnover risk.
               </p>
             </div>
-            <div className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-4">
-              <div className="font-mono-tabular text-xs font-bold uppercase text-[#141412]">
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4">
+              <div className="font-mono-tabular text-xs font-bold uppercase text-[var(--text-primary)]">
                 25% | Holder Conviction Divergence
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#5C5952]">
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
                 Matches 30-day daily price candles against daily holder counts in Dual Axis or Base-100 view to
                 separate Accumulation and Stealth Bases from Hollow Rallies. Launches under 4 days switch cleanly
                 to 48h intraday discovery.
               </p>
             </div>
-            <div className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-4">
-              <div className="font-mono-tabular text-xs font-bold uppercase text-[#141412]">
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4">
+              <div className="font-mono-tabular text-xs font-bold uppercase text-[var(--text-primary)]">
                 20% | Whale vs. Retail Swap Tape
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#5C5952]">
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
                 Groups recent swaps into Retail (&lt;$250), Active ($250 to $2.5k), Shark ($2.5k to $25k), and
                 Whale (&gt;$25k) tickets to highlight divergence between large and small participants.
               </p>
             </div>
-            <div className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-4">
-              <div className="font-mono-tabular text-xs font-bold uppercase text-[#141412]">
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4">
+              <div className="font-mono-tabular text-xs font-bold uppercase text-[var(--text-primary)]">
                 15% | Multi-DEX Depth &amp; Exit Stress
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#5C5952]">
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
                 Measures cross-DEX liquidity concentration (HHI) and constant-product exit slippage via{' '}
-                <code className="font-mono-tabular text-[#141412]">
+                <code className="font-mono-tabular text-[var(--text-primary)]">
                   impact = size / (reserve / 2 + size)
                 </code>
                 .
               </p>
             </div>
-            <div className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-4 sm:col-span-2">
-              <div className="font-mono-tabular text-xs font-bold uppercase text-[#141412]">
+            <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4 sm:col-span-2">
+              <div className="font-mono-tabular text-xs font-bold uppercase text-[var(--text-primary)]">
                 15% | Supply &amp; Live Solana RPC Verification
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-[#5C5952]">
+              <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
                 Combines top-10 concentration, developer share, and security ratings with direct Solana Mainnet{' '}
                 <code className="font-mono-tabular">getAccountInfo</code> checks on Mint and Freeze authorities.
               </p>
@@ -81,26 +81,26 @@ export default function MethodologyPage() {
           </div>
         </section>
 
-        <section className="broadsheet-card rounded-md p-6 space-y-3">
-          <h2 className="font-serif-display text-2xl font-semibold text-[#141412]">
+        <section className="editorial-card rounded-lg p-6 space-y-3">
+          <h2 className="font-serif-display text-2xl font-semibold text-[var(--text-primary)]">
             2. Compare Arena, Wallet Exposure Check &amp; On-Chain Proofs
           </h2>
-          <p className="text-sm leading-relaxed text-[#5C5952]">
-            <Link href="/compare" className="underline font-semibold text-[#141412]">
+          <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+            <Link href="/compare" className="underline font-semibold text-[var(--text-primary)]">
               Head-to-Head Compare
             </Link>{' '}
             scores any two SPL tokens side by side with a 1200x630 PNG battle card.{' '}
-            <Link href="/wallet" className="underline font-semibold text-[#141412]">
+            <Link href="/wallet" className="underline font-semibold text-[var(--text-primary)]">
               Wallet Check
             </Link>{' '}
             audits live Solana wallet balances to calculate exact wash-risk exposure and full-position exit slippage.
             Every dossier also generates a SHA-256 hash stampable via SPL Memo or Solana Actions at{' '}
-            <code className="font-mono-tabular text-[#141412]">/api/actions/audit/[mint]</code>.
+            <code className="font-mono-tabular text-[var(--text-primary)]">/api/actions/audit/[mint]</code>.
           </p>
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
             <Link
               href="/"
-              className="inline-block rounded border border-[#141412] bg-[#141412] px-4 py-2 font-mono-tabular text-xs font-semibold text-[#FDFBF7]"
+              className="inline-block rounded border border-[#101211] bg-[#101211] px-4 py-2 font-mono-tabular text-xs font-semibold text-[#F5F3EE]"
             >
               &lt;- Open Today&apos;s Solana Desk
             </Link>

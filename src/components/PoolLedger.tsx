@@ -71,10 +71,10 @@ export function PoolLedger({
     <section className="editorial-card rounded-lg p-4 sm:p-6">
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#5C5952]">
+          <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
             Audited Solana Screener
           </span>
-          <h2 className="font-serif-display text-2xl font-semibold text-[#111210]">
+          <h2 className="font-serif-display text-2xl font-semibold text-[var(--text-primary)]">
             Pool Integrity &amp; Wash-Churn Ledger
           </h2>
         </div>
@@ -86,7 +86,7 @@ export function PoolLedger({
             onChange={e => setTextFilter(e.target.value)}
             placeholder="Filter symbol or DEX..."
             aria-label="Filter screener by symbol or DEX"
-            className="rounded-md border border-[#E2DDD2] bg-[#F5F3EE] px-3 py-1.5 font-mono-tabular text-xs text-[#111210] placeholder-[#5C5952] focus:border-[#111210] focus:bg-white focus:outline-none"
+            className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 font-mono-tabular text-xs text-[var(--text-primary)] placeholder-[var(--text-secondary)] focus:border-[var(--text-primary)] focus:outline-none"
           />
 
           <div className="flex flex-wrap gap-1.5 text-xs font-medium">
@@ -106,7 +106,7 @@ export function PoolLedger({
                 className={`rounded-md border px-3 py-1.5 transition ${
                   activeTab === tab.id
                     ? 'border-[#101211] bg-[#101211] text-[#F5F3EE]'
-                    : 'border-[#E2DDD2] bg-[#F5F3EE] text-[#111210] hover:border-[#111210]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
                 }`}
               >
                 {tab.label}
@@ -119,36 +119,36 @@ export function PoolLedger({
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead>
-            <tr className="border-b-2 border-[#111210]/15 font-mono-tabular text-[10px] uppercase tracking-wider text-[#5C5952]">
+            <tr className="border-b-2 border-[var(--border-hairline)] font-mono-tabular text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
               <th className="py-2 pr-3">Token / Pool</th>
               <th className="py-2 pr-3">
-                <button type="button" onClick={() => toggleSort('quickScore')} className="hover:text-[#111210]">
+                <button type="button" onClick={() => toggleSort('quickScore')} className="hover:text-[var(--text-primary)]">
                   Score {sortBy === 'quickScore' ? (desc ? '↓' : '↑') : ''}
                 </button>
               </th>
               <th className="py-2 pr-3">Regime</th>
               <th className="py-2 pr-3 text-right">
-                <button type="button" onClick={() => toggleSort('priceChange24h')} className="hover:text-[#111210]">
+                <button type="button" onClick={() => toggleSort('priceChange24h')} className="hover:text-[var(--text-primary)]">
                   Price / 24h {sortBy === 'priceChange24h' ? (desc ? '↓' : '↑') : ''}
                 </button>
               </th>
               <th className="py-2 pr-3 text-right">
-                <button type="button" onClick={() => toggleSort('volume24h')} className="hover:text-[#111210]">
+                <button type="button" onClick={() => toggleSort('volume24h')} className="hover:text-[var(--text-primary)]">
                   24h Vol {sortBy === 'volume24h' ? (desc ? '↓' : '↑') : ''}
                 </button>
               </th>
               <th className="py-2 pr-3 text-right">
-                <button type="button" onClick={() => toggleSort('reserveUsd')} className="hover:text-[#111210]">
+                <button type="button" onClick={() => toggleSort('reserveUsd')} className="hover:text-[var(--text-primary)]">
                   Liquidity {sortBy === 'reserveUsd' ? (desc ? '↓' : '↑') : ''}
                 </button>
               </th>
               <th className="py-2 pr-3 text-right">
-                <button type="button" onClick={() => toggleSort('txsPerTrader')} className="hover:text-[#111210]">
+                <button type="button" onClick={() => toggleSort('txsPerTrader')} className="hover:text-[var(--text-primary)]">
                   Txs/Trader {sortBy === 'txsPerTrader' ? (desc ? '↓' : '↑') : ''}
                 </button>
               </th>
               <th className="py-2 pr-3 text-right">
-                <button type="button" onClick={() => toggleSort('turnover24h')} className="hover:text-[#111210]">
+                <button type="button" onClick={() => toggleSort('turnover24h')} className="hover:text-[var(--text-primary)]">
                   Vol/Liq {sortBy === 'turnover24h' ? (desc ? '↓' : '↑') : ''}
                 </button>
               </th>
@@ -158,7 +158,7 @@ export function PoolLedger({
           <tbody>
             {visibleRows.length === 0 ? (
               <tr>
-                <td colSpan={9} className="py-8 text-center text-[#5C5952]">
+                <td colSpan={9} className="py-8 text-center text-[var(--text-secondary)]">
                   No pools matched this filter in the current live snapshot.
                 </td>
               </tr>
@@ -166,7 +166,7 @@ export function PoolLedger({
               visibleRows.map(p => (
                 <tr
                   key={p.poolAddress}
-                  className="border-b border-[#E2DDD2]/60 transition hover:bg-[#F9F7F3] last:border-b-0"
+                  className="border-b border-[var(--border-hairline)] transition hover:bg-[var(--bg-subtle)] last:border-b-0"
                 >
                   <td className="py-2.5 pr-3">
                     <Link href={`/token/${p.mint}`} className="group flex items-center gap-2.5">
@@ -175,7 +175,7 @@ export function PoolLedger({
                         <img
                           src={p.imageUrl}
                           alt={p.symbol}
-                          className="h-7 w-7 rounded-full border border-[#E2DDD2] object-cover"
+                          className="h-7 w-7 rounded-full border border-[var(--border-hairline)] object-cover"
                         />
                       ) : (
                         <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#E8EFF8] text-[10px] font-bold text-[#1E4D8C]">
@@ -183,11 +183,11 @@ export function PoolLedger({
                         </div>
                       )}
                       <div>
-                        <div className="font-semibold text-[#111210] group-hover:underline">
+                        <div className="font-semibold text-[var(--text-primary)] group-hover:underline">
                           {p.symbol}{' '}
-                          <span className="font-normal text-[#5C5952]">| {p.name}</span>
+                          <span className="font-normal text-[var(--text-secondary)]">| {p.name}</span>
                         </div>
-                        <div className="font-mono-tabular text-[10px] text-[#5C5952]">
+                        <div className="font-mono-tabular text-[10px] text-[var(--text-secondary)]">
                           {formatDexLabel(p.dexId)} | {fmtCompact(p.uniqueTraders24h)} traders
                         </div>
                       </div>
@@ -195,8 +195,8 @@ export function PoolLedger({
                   </td>
                   <td className="py-2.5 pr-3 font-mono-tabular">
                     <div className="flex items-center gap-2">
-                      <span className="w-6 font-bold text-[#111210]">{p.quickScore}</span>
-                      <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-[#E2DDD2] sm:block">
+                      <span className="w-6 font-bold text-[var(--text-primary)]">{p.quickScore}</span>
+                      <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-[var(--border-hairline)] sm:block">
                         <div
                           className={`h-full ${
                             p.quickScore >= 68
@@ -214,27 +214,27 @@ export function PoolLedger({
                     <RegimeBadge regime={p.regime} short />
                   </td>
                   <td className="py-2.5 pr-3 text-right font-mono-tabular">
-                    <div className="font-semibold text-[#111210]">{fmtPrice(p.priceUsd)}</div>
+                    <div className="font-semibold text-[var(--text-primary)]">{fmtPrice(p.priceUsd)}</div>
                     <div className={p.priceChange24h >= 0 ? 'text-[#0E7650]' : 'text-[#C12E26]'}>
                       {fmtPct(p.priceChange24h)}
                     </div>
                   </td>
-                  <td className="py-2.5 pr-3 text-right font-mono-tabular font-medium text-[#111210]">
+                  <td className="py-2.5 pr-3 text-right font-mono-tabular font-medium text-[var(--text-primary)]">
                     {fmtUsd(p.volume24h)}
                   </td>
-                  <td className="py-2.5 pr-3 text-right font-mono-tabular text-[#5C5952]">
+                  <td className="py-2.5 pr-3 text-right font-mono-tabular text-[var(--text-secondary)]">
                     {fmtUsd(p.reserveUsd)}
                   </td>
                   <td
                     className={`py-2.5 pr-3 text-right font-mono-tabular font-semibold ${
-                      p.txsPerTrader >= 15 ? 'text-[#C12E26]' : 'text-[#111210]'
+                      p.txsPerTrader >= 15 ? 'text-[#C12E26]' : 'text-[var(--text-primary)]'
                     }`}
                   >
                     {fmtRatio(p.txsPerTrader)}
                   </td>
                   <td
                     className={`py-2.5 pr-3 text-right font-mono-tabular ${
-                      p.turnover24h >= 20 ? 'font-semibold text-[#C12E26]' : 'text-[#5C5952]'
+                      p.turnover24h >= 20 ? 'font-semibold text-[#C12E26]' : 'text-[var(--text-secondary)]'
                     }`}
                   >
                     {fmtRatio(p.turnover24h)}
@@ -243,14 +243,14 @@ export function PoolLedger({
                     <div className="inline-flex items-center gap-1.5">
                       <Link
                         href={`/token/${p.mint}`}
-                        className="rounded border border-[#101211] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[#111210] transition hover:bg-[#101211] hover:text-[#F5F3EE]"
+                        className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[var(--text-primary)] transition hover:border-[var(--text-primary)]"
                       >
                         Audit
                       </Link>
                       {p.mint !== JUP_MINT && (
                         <Link
                           href={`/compare?a=${JUP_MINT}&b=${p.mint}`}
-                          className="rounded border border-[#E2DDD2] bg-[#F5F3EE] px-2 py-1 font-mono-tabular text-[11px] text-[#5C5952] transition hover:border-[#101211] hover:text-[#111210]"
+                          className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-1 font-mono-tabular text-[11px] text-[var(--text-secondary)] transition hover:border-[var(--text-primary)] hover:text-[var(--text-primary)]"
                         >
                           Vs
                         </Link>
@@ -264,17 +264,17 @@ export function PoolLedger({
         </table>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2DDD2]/70 pt-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-3">
         {filtered.length > 12 ? (
           <button
             type="button"
             onClick={() => setShowAll(s => !s)}
-            className="rounded-md border border-[#E2DDD2] bg-[#F5F3EE] px-3 py-1.5 font-mono-tabular text-xs font-semibold text-[#111210] hover:border-[#111210]"
+            className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 font-mono-tabular text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--text-primary)]"
           >
             {showAll ? 'Show top 12 rows' : `Show all ${filtered.length} audited pools`}
           </button>
         ) : (
-          <span className="font-mono-tabular text-[11px] text-[#5C5952]">
+          <span className="font-mono-tabular text-[11px] text-[var(--text-secondary)]">
             Showing {visibleRows.length} pools
           </span>
         )}

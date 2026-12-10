@@ -28,6 +28,7 @@ export default async function EmbedWirePage(props: {
 
   return (
     <div
+      data-theme={dark ? 'dark' : 'light'}
       className={`min-h-screen p-3 sm:p-4 ${
         dark ? 'bg-[#141412] text-[#F6F3EC]' : 'bg-[#F6F3EC] text-[#141412]'
       }`}

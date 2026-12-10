@@ -63,17 +63,17 @@ export default function AboutPage() {
     <div className="min-h-screen">
       <Masthead activePath="about" />
 
-      <main className="mx-auto max-w-7xl space-y-10 px-4 py-10 sm:px-8">
+      <main className="w-full space-y-10 px-4 py-10 sm:px-6 lg:px-8 xl:px-10">
         {/* Hero Manifesto */}
         <section className="double-rule-top grid gap-8 pt-6 lg:grid-cols-12 lg:items-end">
           <div className="space-y-4 lg:col-span-8">
             <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#0E7650]">
               About LITMUS | Editorial Note
             </span>
-            <h1 className="font-serif-display text-4xl font-bold leading-[1.08] tracking-[-0.025em] text-[#111210] sm:text-5xl">
+            <h1 className="font-serif-display text-4xl font-bold leading-[1.08] tracking-[-0.025em] text-[var(--text-primary)] sm:text-5xl">
               Volume is easy to manufacture. Real market breadth is harder.
             </h1>
-            <p className="max-w-3xl text-base leading-relaxed text-[#5C5952] sm:text-lg">
+            <p className="max-w-3xl text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
               Most crypto screeners rank tokens by 24-hour dollar turnover. On fast, low-fee chains
               like Solana, a handful of wallets can print tens of millions in volume over lunch.
               LITMUS exists to answer a more useful question: who is actually trading, how deep is the
@@ -107,8 +107,8 @@ export default function AboutPage() {
 
         {/* Three Structural Flaws */}
         <section className="space-y-4">
-          <div className="flex items-baseline justify-between border-b border-[#E2DDD2] pb-2">
-            <h2 className="font-serif-display text-2xl font-semibold text-[#111210]">
+          <div className="flex items-baseline justify-between border-b border-[var(--border-hairline)] pb-2">
+            <h2 className="font-serif-display text-2xl font-semibold text-[var(--text-primary)]">
               What Raw Rankings Miss
             </h2>
             <Link
@@ -128,10 +128,10 @@ export default function AboutPage() {
                 <span className={`font-mono-tabular text-xs font-bold ${item.tagColor}`}>
                   {item.num}
                 </span>
-                <h3 className="font-serif-display text-xl font-bold text-[#111210]">
+                <h3 className="font-serif-display text-xl font-bold text-[var(--text-primary)]">
                   {item.title}
                 </h3>
-                <p className="text-xs leading-relaxed text-[#5C5952] sm:text-sm">{item.body}</p>
+                <p className="text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">{item.body}</p>
               </article>
             ))}
           </div>
@@ -139,8 +139,8 @@ export default function AboutPage() {
 
         {/* Audience Grid */}
         <section className="space-y-4">
-          <div className="border-b border-[#E2DDD2] pb-2">
-            <h2 className="font-serif-display text-2xl font-semibold text-[#111210]">
+          <div className="border-b border-[var(--border-hairline)] pb-2">
+            <h2 className="font-serif-display text-2xl font-semibold text-[var(--text-primary)]">
               Built for Repeat Market Work
             </h2>
           </div>
@@ -149,12 +149,12 @@ export default function AboutPage() {
             {audiences.map(a => (
               <div key={a.role} className="editorial-card flex flex-col justify-between rounded-lg p-5 space-y-4">
                 <div className="space-y-2">
-                  <h3 className="font-serif-display text-xl font-bold text-[#111210]">{a.role}</h3>
-                  <p className="text-xs leading-relaxed text-[#5C5952] sm:text-sm">{a.summary}</p>
+                  <h3 className="font-serif-display text-xl font-bold text-[var(--text-primary)]">{a.role}</h3>
+                  <p className="text-xs leading-relaxed text-[var(--text-secondary)] sm:text-sm">{a.summary}</p>
                 </div>
                 <Link
                   href={a.href}
-                  className="inline-block font-mono-tabular text-xs font-bold text-[#111210] underline decoration-[#E2DDD2] hover:decoration-[#111210]"
+                  className="inline-block font-mono-tabular text-xs font-bold text-[var(--text-primary)] underline decoration-[var(--border-hairline)] hover:decoration-[var(--text-primary)]"
                 >
                   {a.cta}
                 </Link>

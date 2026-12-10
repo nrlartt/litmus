@@ -39,10 +39,10 @@ export default async function WalletAddressPage(props: {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F3EC]">
+    <div className="min-h-screen">
       <Masthead asOf={report?.asOf} activePath="wallet" />
       {errorMsg && (
-        <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-8">
+        <div className="w-full px-4 pt-6 sm:px-6 lg:px-8 xl:px-10">
           <div className="rounded border border-[#C12E26]/40 bg-[#FCEAE8] p-4 text-sm text-[#C12E26]">
             {errorMsg}
           </div>

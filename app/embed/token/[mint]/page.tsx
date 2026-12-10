@@ -30,7 +30,7 @@ export default async function EmbedTokenPage(props: {
 
   if (!d) {
     return (
-      <div className={wrapperCls}>
+      <div data-theme={dark ? 'dark' : 'light'} className={wrapperCls}>
         <div className="rounded border border-current/20 p-4 text-xs">
           Unable to load live widget for {mint}.
         </div>
@@ -41,7 +41,7 @@ export default async function EmbedTokenPage(props: {
   const impact50k = d.liquidity.slippage.find(s => s.tradeUsd === 50_000)?.aggregatedImpactPct ?? 0
 
   return (
-    <div className={wrapperCls}>
+    <div data-theme={dark ? 'dark' : 'light'} className={wrapperCls}>
       <div className="mx-auto max-w-3xl space-y-2.5">
         {chart === 'divergence' ? (
           <div className={dark ? 'text-[#141412]' : ''}>

@@ -25,14 +25,14 @@ export default async function HomePage() {
     return (
       <div className="min-h-screen">
         <Masthead activePath="wire" />
-        <main className="mx-auto max-w-3xl px-4 py-16 sm:px-8">
-          <div className="editorial-card double-rule-top rounded-md p-6">
-            <h1 className="font-serif-display text-3xl font-bold text-[#111210]">
+        <main className="w-full px-4 py-16 sm:px-6 lg:px-8 xl:px-10">
+          <div className="editorial-card double-rule-top max-w-3xl rounded-md p-6">
+            <h1 className="font-serif-display text-3xl font-bold text-[var(--text-primary)]">
               CoinGecko API Key Required
             </h1>
-            <p className="mt-3 text-sm leading-relaxed text-[#5C5952]">
+            <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">
               LITMUS runs strictly on live market and on-chain data. Set{' '}
-              <code className="font-mono-tabular rounded bg-[#F5F3EE] px-1.5 py-0.5 text-[#111210]">
+              <code className="font-mono-tabular rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[var(--text-primary)]">
                 COINGECKO_API_KEY
               </code>{' '}
               in your environment to enable Today&apos;s Desk and token audits.
@@ -56,13 +56,13 @@ export default async function HomePage() {
     return (
       <div className="min-h-screen">
         <Masthead activePath="wire" />
-        <main className="mx-auto max-w-3xl px-4 py-16 sm:px-8">
-          <div className="editorial-card double-rule-top rounded-md p-6">
-            <h1 className="font-serif-display text-3xl font-bold text-[#111210]">
+        <main className="w-full px-4 py-16 sm:px-6 lg:px-8 xl:px-10">
+          <div className="editorial-card double-rule-top max-w-3xl rounded-md p-6">
+            <h1 className="font-serif-display text-3xl font-bold text-[var(--text-primary)]">
               Live Market Feed Unavailable
             </h1>
-            <p className="mt-2 text-sm text-[#5C5952]">{loadError}</p>
-            <p className="mt-3 text-xs text-[#5C5952]">
+            <p className="mt-2 text-sm text-[var(--text-secondary)]">{loadError}</p>
+            <p className="mt-3 text-xs text-[var(--text-secondary)]">
               You can still audit any Solana SPL mint directly using the search bar above.
             </p>
           </div>
@@ -72,15 +72,25 @@ export default async function HomePage() {
     )
   }
 
-  const tickerItems: TickerItem[] = edition.pools
-    .filter(p => p.regime === 'ORGANIC_CONVICTION' || p.volume24h > 1_000_000)
-    .slice(0, 6)
-    .map(p => ({
+  // Balanced ticker mix: top organic pools + top trending + highest-churn alerts + top RWA
+  const organicTickers = edition.pools.filter(p => p.regime === 'ORGANIC_CONVICTION').slice(0, 4)
+  const mirageTickers = edition.pools
+    .filter(p => p.regime === 'MIRAGE_WASH_RISK' || p.regime === 'THIN_BOOK_PUMP')
+    .slice(0, 3)
+  const rwaTickers = edition.rwaPools.slice(0, 2)
+  const combined = [...organicTickers, ...rwaTickers, ...mirageTickers]
+  const seenTicker = new Set<string>()
+  const tickerItems: TickerItem[] = []
+  for (const p of combined) {
+    if (seenTicker.has(p.mint)) continue
+    seenTicker.add(p.mint)
+    tickerItems.push({
       mint: p.mint,
       symbol: p.symbol,
       quickScore: p.quickScore,
       priceChange24h: p.priceChange24h,
-    }))
+    })
+  }
 
   return (
     <div className="min-h-screen">

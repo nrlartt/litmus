@@ -55,7 +55,6 @@ export function DivergenceChart({
     .filter((h): h is number => h !== null && Number.isFinite(h))
   const hasHolders = holderVals.length >= 2
 
-  // Compute y ranges for dual mode vs indexed-100 mode
   const prices = validPoints.map(p => p.priceUsd)
   const minP = prices.length ? Math.min(...prices) : 0
   const maxP = prices.length ? Math.max(...prices) : 1
@@ -136,44 +135,48 @@ export function DivergenceChart({
       : [0, Math.floor(validPoints.length / 3), Math.floor((validPoints.length * 2) / 3), validPoints.length - 1]
 
   return (
-    <div className="broadsheet-card rounded-md p-4 sm:p-5">
+    <div className="editorial-card rounded-lg p-4 sm:p-5">
       <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#5C5952]">
+          <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
             {mode === 'daily_30d' ? '30-Day Conviction Divergence' : '48-Hour Intraday Discovery'}
           </span>
-          <h3 className="font-serif-display text-xl font-semibold text-[#141412]">
+          <h3 className="font-serif-display text-xl font-semibold text-[var(--text-primary)]">
             {symbol} Price vs. Holders: <span className="italic">{label}</span>
           </h3>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {hasHolders && (
-            <div className="flex rounded border border-[#DDD7CA] bg-[#F6F3EC] p-0.5 text-[11px] font-medium">
+            <div className="flex rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5 text-[11px] font-medium">
               <button
                 type="button"
                 onClick={() => setScaleMode('dual')}
-                className={`rounded px-2 py-0.5 ${scaleMode === 'dual' ? 'bg-[#141412] text-[#FDFBF7]' : 'text-[#5C5952]'}`}
+                className={`rounded px-2 py-0.5 ${
+                  scaleMode === 'dual' ? 'bg-[#101211] text-[#F5F3EE]' : 'text-[var(--text-secondary)]'
+                }`}
               >
                 Dual Axis
               </button>
               <button
                 type="button"
                 onClick={() => setScaleMode('indexed')}
-                className={`rounded px-2 py-0.5 ${scaleMode === 'indexed' ? 'bg-[#141412] text-[#FDFBF7]' : 'text-[#5C5952]'}`}
+                className={`rounded px-2 py-0.5 ${
+                  scaleMode === 'indexed' ? 'bg-[#101211] text-[#F5F3EE]' : 'text-[var(--text-secondary)]'
+                }`}
               >
                 Base 100
               </button>
             </div>
           )}
           <div className="font-mono-tabular flex flex-wrap gap-2 text-xs">
-            <span className="rounded border border-[#DDD7CA] bg-[#F6F3EC] px-2 py-1">
+            <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-1">
               Price:{' '}
               <strong className={priceChangePct >= 0 ? 'text-[#0E7650]' : 'text-[#C12E26]'}>
                 {fmtPct(priceChangePct)}
               </strong>
             </span>
             {holderChangePct !== null && (
-              <span className="rounded border border-[#DDD7CA] bg-[#F6F3EC] px-2 py-1">
+              <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-1">
                 Holders:{' '}
                 <strong className={holderChangePct >= 0 ? 'text-[#1E4D8C]' : 'text-[#C12E26]'}>
                   {fmtPct(holderChangePct)}
@@ -190,7 +193,7 @@ export function DivergenceChart({
       </div>
 
       {validPoints.length < 2 ? (
-        <div className="flex h-44 items-center justify-center rounded border border-dashed border-[#DDD7CA] text-sm text-[#5C5952]">
+        <div className="flex h-44 items-center justify-center rounded border border-dashed border-[var(--border-hairline)] text-sm text-[var(--text-secondary)]">
           Insufficient historical candles available yet for this mint.
         </div>
       ) : (
@@ -210,7 +213,7 @@ export function DivergenceChart({
                     y1={y}
                     x2={PAD.left + plotW}
                     y2={y}
-                    stroke="#DDD7CA"
+                    stroke="var(--border-hairline)"
                     strokeDasharray="3 3"
                   />
                 )
@@ -222,32 +225,30 @@ export function DivergenceChart({
                   y1={yIndexed(100)}
                   x2={PAD.left + plotW}
                   y2={yIndexed(100)}
-                  stroke="#5C5952"
+                  stroke="var(--text-secondary)"
                   strokeOpacity={0.35}
                 />
               )}
 
-              {/* Left axis */}
-              <text x={PAD.left - 8} y={PAD.top + 8} textAnchor="end" className="fill-[#141412] text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
+              <text x={PAD.left - 8} y={PAD.top + 8} textAnchor="end" fill="var(--text-primary)" className="text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
                 {scaleMode === 'indexed' ? `${(maxIdx + padIdx).toFixed(0)}` : fmtPrice(maxP + padP)}
               </text>
-              <text x={PAD.left - 8} y={PAD.top + plotH} textAnchor="end" className="fill-[#141412] text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
+              <text x={PAD.left - 8} y={PAD.top + plotH} textAnchor="end" fill="var(--text-primary)" className="text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
                 {scaleMode === 'indexed' ? `${Math.max(0, minIdx - padIdx).toFixed(0)}` : fmtPrice(Math.max(0, minP - padP))}
               </text>
-              <text x={14} y={PAD.top + plotH / 2} textAnchor="middle" transform={`rotate(-90 14 ${PAD.top + plotH / 2})`} className="fill-[#141412] text-[10px] font-semibold">
+              <text x={14} y={PAD.top + plotH / 2} textAnchor="middle" transform={`rotate(-90 14 ${PAD.top + plotH / 2})`} fill="var(--text-primary)" className="text-[10px] font-semibold">
                 {scaleMode === 'indexed' ? 'Index (Day 1 = 100)' : 'Price (USD)'}
               </text>
 
-              {/* Right axis */}
               {hasHolders && scaleMode === 'dual' && (
                 <>
-                  <text x={PAD.left + plotW + 8} y={PAD.top + 8} textAnchor="start" className="fill-[#1E4D8C] text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
+                  <text x={PAD.left + plotW + 8} y={PAD.top + 8} textAnchor="start" fill="var(--cobalt)" className="text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
                     {(Math.round(maxH + padH)).toLocaleString('en-US')}
                   </text>
-                  <text x={PAD.left + plotW + 8} y={PAD.top + plotH} textAnchor="start" className="fill-[#1E4D8C] text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
+                  <text x={PAD.left + plotW + 8} y={PAD.top + plotH} textAnchor="start" fill="var(--cobalt)" className="text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
                     {Math.max(0, Math.round(minH - padH)).toLocaleString('en-US')}
                   </text>
-                  <text x={W - 12} y={PAD.top + plotH / 2} textAnchor="middle" transform={`rotate(90 ${W - 12} ${PAD.top + plotH / 2})`} className="fill-[#1E4D8C] text-[10px] font-semibold">
+                  <text x={W - 12} y={PAD.top + plotH / 2} textAnchor="middle" transform={`rotate(90 ${W - 12} ${PAD.top + plotH / 2})`} fill="var(--cobalt)" className="text-[10px] font-semibold">
                     Holders
                   </text>
                 </>
@@ -259,7 +260,8 @@ export function DivergenceChart({
                   x={xAt(idx)}
                   y={PAD.top + plotH + 18}
                   textAnchor="middle"
-                  className="fill-[#5C5952] text-[10px]"
+                  fill="var(--text-secondary)"
+                  className="text-[10px]"
                   style={{ fontFamily: 'var(--font-mono)' }}
                 >
                   {validPoints[idx].dateLabel}
@@ -268,16 +270,16 @@ export function DivergenceChart({
 
               {hasHolders && holderAreaPath && (
                 <>
-                  <path d={holderAreaPath} fill="#1E4D8C" fillOpacity={0.1} />
-                  <path d={holderLinePath} fill="none" stroke="#1E4D8C" strokeWidth={2} strokeDasharray="5 3" />
+                  <path d={holderAreaPath} fill="var(--cobalt)" fillOpacity={0.12} />
+                  <path d={holderLinePath} fill="none" stroke="var(--cobalt)" strokeWidth={2} strokeDasharray="5 3" />
                 </>
               )}
 
-              <path d={pricePath} fill="none" stroke="#141412" strokeWidth={2.5} strokeLinejoin="round" />
+              <path d={pricePath} fill="none" stroke="var(--text-primary)" strokeWidth={2.5} strokeLinejoin="round" />
 
               {hoverIdx !== null && validPoints[hoverIdx] && (
                 <>
-                  <line x1={xAt(hoverIdx)} y1={PAD.top} x2={xAt(hoverIdx)} y2={PAD.top + plotH} stroke="#141412" strokeOpacity={0.35} />
+                  <line x1={xAt(hoverIdx)} y1={PAD.top} x2={xAt(hoverIdx)} y2={PAD.top + plotH} stroke="var(--text-primary)" strokeOpacity={0.35} />
                   <circle
                     cx={xAt(hoverIdx)}
                     cy={
@@ -286,8 +288,8 @@ export function DivergenceChart({
                         : yPrice(validPoints[hoverIdx].priceUsd)
                     }
                     r={4.5}
-                    fill="#141412"
-                    stroke="#FDFBF7"
+                    fill="var(--text-primary)"
+                    stroke="var(--bg-surface)"
                     strokeWidth={1.5}
                   />
                   {hasHolders &&
@@ -301,8 +303,8 @@ export function DivergenceChart({
                             : yHolders(validPoints[hoverIdx].holders!)
                         }
                         r={4.5}
-                        fill="#1E4D8C"
-                        stroke="#FDFBF7"
+                        fill="var(--cobalt)"
+                        stroke="var(--bg-surface)"
                         strokeWidth={1.5}
                       />
                     )}
@@ -326,10 +328,10 @@ export function DivergenceChart({
             </svg>
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#DDD7CA]/70 pt-2 text-xs text-[#5C5952]">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2 text-xs text-[var(--text-secondary)]">
             <div className="flex items-center gap-4">
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#141412]">
-                <span className="h-0.5 w-4 bg-[#141412]" /> Price
+              <span className="inline-flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
+                <span className="h-0.5 w-4 bg-[var(--text-primary)]" /> Price
               </span>
               {hasHolders && (
                 <span className="inline-flex items-center gap-1.5 font-medium text-[#1E4D8C]">
@@ -338,7 +340,7 @@ export function DivergenceChart({
               )}
             </div>
             {activePoint && (
-              <div className="font-mono-tabular text-[#141412]">
+              <div className="font-mono-tabular text-[var(--text-primary)]">
                 {activePoint.dateLabel} | Price <strong>{fmtPrice(activePoint.priceUsd)}</strong>
                 {activePoint.holders !== null && (
                   <> | Holders <strong>{activePoint.holders.toLocaleString('en-US')}</strong></>

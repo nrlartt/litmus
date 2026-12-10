@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function WalletIndexPage() {
   return (
-    <div className="min-h-screen bg-[#F6F3EC]">
+    <div className="min-h-screen">
       <Masthead activePath="wallet" />
       <WalletScannerView report={null} />
       <BroadsheetFooter />

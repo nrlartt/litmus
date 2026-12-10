@@ -15,7 +15,7 @@ export function CoinGeckoAttribution({
       className={`inline-flex items-center gap-1.5 text-[11px] font-medium transition ${
         inverted
           ? 'text-[#A6A39B] hover:text-[#F5F3EE]'
-          : 'text-[#5C5952] hover:text-[#141412]'
+          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
       } ${className}`}
       style={{ fontFamily: 'var(--font-sans)' }}
     >

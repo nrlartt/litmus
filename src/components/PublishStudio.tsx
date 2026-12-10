@@ -3,34 +3,39 @@
 import { fmtPct, fmtPrice, fmtRatio, fmtUsd, shortAddr } from '@/src/lib/forensics/format'
 import type { TokenDossier } from '@/src/lib/forensics/types'
 import { useState, useSyncExternalStore } from 'react'
+import { CoinGeckoAttribution } from './CoinGeckoAttribution'
 import { SolanaStampPanel } from './SolanaStampPanel'
 
 const noopSubscribe = () => () => {}
 
 export function PublishStudio({ dossier }: { dossier: TokenDossier }) {
-  const [tab, setTab] = useState<'embed' | 'share' | 'solana'>('embed')
+  const [tab, setTab] = useState<'share' | 'embed' | 'solana'>('share')
   const [chart, setChart] = useState<'verdict' | 'divergence' | 'tape'>('divergence')
-  const [theme, setTheme] = useState<'paper' | 'ink'>('paper')
-  const [cardTheme, setCardTheme] = useState<'paper' | 'dark'>('paper')
+  const [embedTheme, setEmbedTheme] = useState<'paper' | 'ink'>('paper')
+  const [cardTheme, setCardTheme] = useState<'paper' | 'dark'>('dark')
   const [copied, setCopied] = useState<string | null>(null)
+
   const origin = useSyncExternalStore(
     noopSubscribe,
     () => window.location.origin,
     () => 'http://localhost:3000',
   )
 
-  const embedSrc = `/embed/token/${dossier.mint}?chart=${chart}&theme=${theme}`
-  const iframeCode = `<iframe src="${origin}${embedSrc}" width="100%" height="${chart === 'verdict' ? 240 : 380}" style="border:1px solid #DDD7CA;border-radius:8px;overflow:hidden;" loading="lazy" title="LITMUS ${dossier.symbol} Live Audit"></iframe>`
+  const embedSrc = `/embed/token/${dossier.mint}?chart=${chart}&theme=${embedTheme}`
+  const iframeCode = `<iframe src="${origin}${embedSrc}" width="100%" height="${chart === 'verdict' ? 240 : 380}" style="border:1px solid #E2DDD2;border-radius:8px;overflow:hidden;" loading="lazy" title="LITMUS ${dossier.symbol} Live Audit"></iframe>`
 
   const impact50k =
     dossier.liquidity.slippage.find(s => s.tradeUsd === 50_000)?.aggregatedImpactPct ?? 0
 
   const threadDraft = [
-    `1/ Flow Audit | $${dossier.symbol} (${shortAddr(dossier.mint)}): ${dossier.integrityScore}/100 Integrity (${dossier.regimeLabel}).`,
+    `1/ Solana Flow Audit | $${dossier.symbol} (${shortAddr(dossier.mint)}): ${dossier.integrityScore}/100 Integrity (${dossier.regimeLabel}).`,
     `Price: ${fmtPrice(dossier.priceUsd)} (${fmtPct(dossier.priceChange24h)} 24h) across ${fmtUsd(dossier.totalReserveUsd)} depth in ${dossier.liquidity.poolCount} pools.`,
     `2/ Conviction & Tape: ${dossier.divergence.label} (${dossier.divergence.holderChangePct !== null ? `Holders ${fmtPct(dossier.divergence.holderChangePct)} vs Price ${fmtPct(dossier.divergence.priceChangePct)}` : `Price ${fmtPct(dossier.divergence.priceChangePct)}`}). ${dossier.orderflow.summaryLine}`,
-    `3/ Churn & Exit Stress: ${fmtRatio(dossier.metrics.weightedTxsPerTrader)} trades/unique wallet | $50K aggregated exit slip = ${impact50k.toFixed(2)}%. Live chart: ${origin}/token/${dossier.mint}`,
+    `3/ Churn & Exit Stress: ${fmtRatio(dossier.metrics.weightedTxsPerTrader)} trades/wallet | $50K sell impact = ${impact50k.toFixed(2)}%. Live dossier: ${origin}/token/${dossier.mint}`,
   ].join('\n\n')
+
+  const xIntentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(threadDraft)}`
+  const cardSrc = `/api/og/token/${dossier.mint}?theme=${cardTheme}`
 
   function copyText(id: string, text: string) {
     navigator.clipboard?.writeText(text)
@@ -40,7 +45,7 @@ export function PublishStudio({ dossier }: { dossier: TokenDossier }) {
 
   async function copyPng() {
     try {
-      const res = await fetch(`/api/og/token/${dossier.mint}?theme=${cardTheme}`)
+      const res = await fetch(cardSrc)
       const blob = await res.blob()
       if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
@@ -53,34 +58,38 @@ export function PublishStudio({ dossier }: { dossier: TokenDossier }) {
     }
   }
 
-  const cardSrc = `/api/og/token/${dossier.mint}?theme=${cardTheme}`
-
   return (
-    <section className="broadsheet-card rounded-md p-4 sm:p-6">
-      <div className="mb-4 flex flex-col gap-3 border-b border-[#DDD7CA] pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#5C5952]">
+    <section
+      id="publish-studio"
+      className="editorial-card overflow-hidden rounded-lg"
+    >
+      {/* Top Studio Header Bar */}
+      <div className="flex flex-col gap-4 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 font-mono-tabular text-[10px] font-bold uppercase tracking-widest text-[#0E7650]">
+            <span>Distribution &amp; Verification Workbench</span>
+            <span className="text-[var(--border-hairline)]">|</span>
+            <span className="text-[var(--text-secondary)]">#{dossier.snapshotHash}</span>
+          </div>
+          <h2 className="font-serif-display text-2xl font-bold text-[var(--text-primary)]">
             Publishing &amp; On-Chain Stamp Studio
-          </span>
-          <h2 className="font-serif-display text-2xl font-semibold text-[#141412]">
-            Embed Live Charts, Copy Share Card, or Stamp on Solana
           </h2>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
+        <div className="flex flex-wrap gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 text-xs font-semibold">
           {[
-            { id: 'embed', label: 'Live Iframe Embed' },
-            { id: 'share', label: 'X Brief & OG PNG' },
-            { id: 'solana', label: 'Solana Proof & Blink' },
+            { id: 'share', label: '1. Share Card & X Post' },
+            { id: 'embed', label: '2. Live Embed Widget' },
+            { id: 'solana', label: '3. Solana Proof & Blink' },
           ].map(t => (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id as typeof tab)}
-              className={`rounded border px-3 py-1.5 transition ${
+              className={`rounded px-3 py-1.5 font-mono-tabular text-xs transition ${
                 tab === t.id
-                  ? 'border-[#141412] bg-[#141412] text-[#FDFBF7]'
-                  : 'border-[#DDD7CA] bg-[#F6F3EC] text-[#141412] hover:border-[#141412]'
+                  ? 'bg-[#101211] text-[#F5F3EE]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {t.label}
@@ -89,145 +98,216 @@ export function PublishStudio({ dossier }: { dossier: TokenDossier }) {
         </div>
       </div>
 
-      {tab === 'embed' && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-semibold text-[#5C5952]">Widget:</span>
-              {(['verdict', 'divergence', 'tape'] as const).map(c => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setChart(c)}
-                  className={`rounded border px-2.5 py-1 capitalize ${
-                    chart === c
-                      ? 'border-[#141412] bg-[#141412] text-[#FDFBF7]'
-                      : 'border-[#DDD7CA] bg-[#F6F3EC]'
-                  }`}
-                >
-                  {c}
-                </button>
-              ))}
-              <span className="ml-2 font-semibold text-[#5C5952]">Theme:</span>
-              {(['paper', 'ink'] as const).map(th => (
-                <button
-                  key={th}
-                  type="button"
-                  onClick={() => setTheme(th)}
-                  className={`rounded border px-2.5 py-1 capitalize ${
-                    theme === th
-                      ? 'border-[#141412] bg-[#141412] text-[#FDFBF7]'
-                      : 'border-[#DDD7CA] bg-[#F6F3EC]'
-                  }`}
-                >
-                  {th}
-                </button>
-              ))}
-            </div>
+      {/* Body */}
+      <div className="p-5 sm:p-6">
+        {tab === 'share' && (
+          <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+            {/* Left Controls & Copyable X Thread */}
+            <div className="space-y-4 lg:col-span-5">
+              <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                    Tearsheet Style (1200x630 PNG)
+                  </span>
+                  <div className="flex rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 text-[11px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setCardTheme('dark')}
+                      className={`rounded px-2.5 py-0.5 ${
+                        cardTheme === 'dark'
+                          ? 'bg-[#101211] text-[#F5F3EE]'
+                          : 'text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      Terminal Dark
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCardTheme('paper')}
+                      className={`rounded px-2.5 py-0.5 ${
+                        cardTheme === 'paper'
+                          ? 'bg-[#101211] text-[#F5F3EE]'
+                          : 'text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      Light Paper
+                    </button>
+                  </div>
+                </div>
 
-            <button
-              type="button"
-              onClick={() => copyText('iframe', iframeCode)}
-              className="rounded border border-[#141412] bg-[#141412] px-3 py-1.5 font-mono-tabular text-xs font-semibold text-[#FDFBF7]"
-            >
-              {copied === 'iframe' ? 'Copied <iframe>!' : 'Copy Embed Code'}
-            </button>
-          </div>
-
-          <pre className="overflow-x-auto rounded border border-[#DDD7CA] bg-[#F6F3EC] p-3 font-mono-tabular text-[11px] text-[#141412]">
-            {iframeCode}
-          </pre>
-
-          <div className="overflow-hidden rounded border border-[#DDD7CA] bg-[#F6F3EC]">
-            <iframe
-              src={embedSrc}
-              title={`LITMUS Embed Preview ${dossier.symbol}`}
-              className="w-full border-0"
-              style={{ height: chart === 'verdict' ? 240 : 380 }}
-            />
-          </div>
-        </div>
-      )}
-
-      {tab === 'share' && (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#5C5952]">
-                Auto-Cited Research Brief (X / Newsletter)
-              </span>
-              <button
-                type="button"
-                onClick={() => copyText('thread', threadDraft)}
-                className="rounded border border-[#141412] bg-[#141412] px-3 py-1 font-mono-tabular text-xs font-semibold text-[#FDFBF7]"
-              >
-                {copied === 'thread' ? 'Copied Brief!' : 'Copy Brief'}
-              </button>
-            </div>
-            <textarea
-              readOnly
-              rows={9}
-              value={threadDraft}
-              className="w-full rounded border border-[#DDD7CA] bg-[#F6F3EC] p-3 font-mono-tabular text-xs leading-relaxed text-[#141412]"
-            />
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#5C5952]">
-                  Share Card (1200x630 PNG)
-                </span>
-                <div className="flex rounded border border-[#DDD7CA] bg-[#F6F3EC] p-0.5 text-[11px]">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setCardTheme('paper')}
-                    className={`rounded px-2 py-0.5 ${cardTheme === 'paper' ? 'bg-[#141412] text-[#FDFBF7]' : 'text-[#5C5952]'}`}
+                    onClick={copyPng}
+                    className="flex-1 rounded-md bg-[#101211] px-3.5 py-2 font-mono-tabular text-xs font-bold text-[#F5F3EE] transition hover:bg-[#252926]"
                   >
-                    Paper
+                    {copied === 'png'
+                      ? 'Copied PNG!'
+                      : copied === 'png-err'
+                        ? 'Use Download'
+                        : 'Copy PNG Image'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setCardTheme('dark')}
-                    className={`rounded px-2 py-0.5 ${cardTheme === 'dark' ? 'bg-[#141412] text-[#FDFBF7]' : 'text-[#5C5952]'}`}
+                  <a
+                    href={cardSrc}
+                    download={`litmus-${dossier.symbol.toLowerCase()}-${cardTheme}.png`}
+                    className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 font-mono-tabular text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--text-primary)]"
                   >
-                    Terminal Dark
-                  </button>
+                    Download ↓
+                  </a>
+                  <a
+                    href={xIntentUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-md border border-[#1E4D8C]/40 bg-[#E8EFF8] px-3.5 py-2 font-mono-tabular text-xs font-semibold text-[#1E4D8C] hover:bg-[#1E4D8C] hover:text-white"
+                  >
+                    Post on X ↗
+                  </a>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={copyPng}
-                  className="rounded border border-[#141412] bg-[#141412] px-2.5 py-1 font-mono-tabular text-xs font-semibold text-[#FDFBF7]"
-                >
-                  {copied === 'png'
-                    ? 'PNG Copied!'
-                    : copied === 'png-err'
-                      ? 'Use Download'
-                      : 'Copy PNG'}
-                </button>
-                <a
-                  href={cardSrc}
-                  download={`litmus-${dossier.symbol.toLowerCase()}-${cardTheme}.png`}
-                  className="rounded border border-[#141412] bg-[#FDFBF7] px-2.5 py-1 font-mono-tabular text-xs font-semibold text-[#141412] hover:bg-[#141412] hover:text-[#FDFBF7]"
-                >
-                  Download ↓
-                </a>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                    Cited Research Post ({threadDraft.length} chars)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => copyText('thread', threadDraft)}
+                    className="rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--text-primary)]"
+                  >
+                    {copied === 'thread' ? 'Copied Brief!' : 'Copy Text'}
+                  </button>
+                </div>
+                <textarea
+                  readOnly
+                  rows={8}
+                  value={threadDraft}
+                  className="w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 font-mono-tabular text-xs leading-relaxed text-[var(--text-primary)] focus:outline-none"
+                />
+              </div>
+
+              <CoinGeckoAttribution />
+            </div>
+
+            {/* Right Framed Tearsheet Preview Stage */}
+            <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4 sm:p-5 lg:col-span-7 space-y-2.5">
+              <div className="flex items-center justify-between font-mono-tabular text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
+                <span>Live OpenGraph / Social Card Preview</span>
+                <span>1200 x 630 PNG</span>
+              </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={cardSrc}
+                alt={`${dossier.symbol} Editorial Tearsheet`}
+                className="w-full rounded-md border border-[var(--border-hairline)] shadow-md"
+              />
+            </div>
+          </div>
+        )}
+
+        {tab === 'embed' && (
+          <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+            {/* Left Widget Controls */}
+            <div className="space-y-4 lg:col-span-5">
+              <div className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4 space-y-3">
+                <div className="font-mono-tabular text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                  Select Auto-Refreshing Chart
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 text-xs font-medium">
+                  {[
+                    { id: 'verdict', label: 'Verdict' },
+                    { id: 'divergence', label: 'Holders Chart' },
+                    { id: 'tape', label: 'Whale Tape' },
+                  ].map(c => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setChart(c.id as typeof chart)}
+                      className={`rounded border px-2 py-1.5 font-mono-tabular text-[11px] transition ${
+                        chart === c.id
+                          ? 'border-[#101211] bg-[#101211] text-[#F5F3EE]'
+                          : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                    Widget Theme
+                  </span>
+                  <div className="flex rounded border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5 text-[11px] font-semibold">
+                    {(['paper', 'ink'] as const).map(th => (
+                      <button
+                        key={th}
+                        type="button"
+                        onClick={() => setEmbedTheme(th)}
+                        className={`rounded px-2.5 py-0.5 capitalize ${
+                          embedTheme === th
+                            ? 'bg-[#101211] text-[#F5F3EE]'
+                            : 'text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {th === 'paper' ? 'Paper' : 'Obsidian'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono-tabular text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                    Drop-In Iframe Snippet
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={embedSrc}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-mono-tabular text-[11px] text-[#1E4D8C] underline"
+                    >
+                      Open ↗
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => copyText('iframe', iframeCode)}
+                      className="rounded bg-[#101211] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[#F5F3EE]"
+                    >
+                      {copied === 'iframe' ? 'Copied!' : 'Copy HTML'}
+                    </button>
+                  </div>
+                </div>
+                <pre className="overflow-x-auto rounded-md border border-[#2A2F2C] bg-[#101211] p-3.5 font-mono-tabular text-[11px] text-[#E5E2DA]">
+                  {iframeCode}
+                </pre>
               </div>
             </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={cardSrc}
-              alt={`${dossier.symbol} Editorial Tearsheet`}
-              className="w-full rounded border border-[#DDD7CA] shadow-sm"
-            />
-          </div>
-        </div>
-      )}
 
-      {tab === 'solana' && <SolanaStampPanel mint={dossier.mint} memoPayload={dossier.memoPayload} />}
+            {/* Right Framed Live Iframe Bezel */}
+            <div className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4 lg:col-span-7 space-y-2">
+              <div className="flex items-center justify-between font-mono-tabular text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
+                <span>Live Auto-Updating Embed Preview</span>
+                <span>frame-ancestors *</span>
+              </div>
+              <div className="overflow-hidden rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+                <iframe
+                  src={embedSrc}
+                  title={`LITMUS Embed Preview ${dossier.symbol}`}
+                  className="w-full border-0"
+                  style={{ height: chart === 'verdict' ? 250 : 380 }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {tab === 'solana' && (
+          <SolanaStampPanel mint={dossier.mint} memoPayload={dossier.memoPayload} />
+        )}
+      </div>
     </section>
   )
 }

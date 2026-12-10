@@ -1,8 +1,9 @@
 'use client'
 
-import { fmtCompact, fmtPct, fmtPrice, fmtRatio, fmtUsd } from '@/src/lib/forensics/format'
+import { fmtCompact, fmtPct, fmtPrice, fmtRatio, fmtUsd, isValidSolanaMint } from '@/src/lib/forensics/format'
 import type { PoolSignal, WireEdition } from '@/src/lib/forensics/types'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { MirageMap } from './charts/MirageMap'
 import { CoinGeckoAttribution } from './CoinGeckoAttribution'
@@ -42,42 +43,45 @@ function SpotlightCard({
   return (
     <Link
       href={`/token/${pool.mint}`}
-      className={`editorial-card group rounded-md p-4 transition hover:-translate-y-0.5 hover:border-[#111210]/40 ${borderCls}`}
+      className={`editorial-card group rounded-md p-4 transition hover:-translate-y-0.5 hover:border-[var(--text-primary)]/40 ${borderCls}`}
     >
       <div className="flex items-center justify-between">
         <span className={`font-mono-tabular text-[10px] font-bold uppercase tracking-widest ${kickerCls}`}>
           {kicker}
         </span>
-        <span className="font-mono-tabular rounded bg-[#F5F3EE] px-2 py-0.5 text-[11px] font-bold text-[#111210]">
+        <span className="font-mono-tabular rounded bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-bold text-[var(--text-primary)]">
           Score {pool.quickScore}/100
         </span>
       </div>
 
       <div className="mt-2.5 flex items-baseline justify-between gap-2">
         <div className="truncate">
-          <span className="font-serif-display text-2xl font-bold text-[#111210] group-hover:underline">
+          <span className="font-serif-display text-2xl font-bold text-[var(--text-primary)] group-hover:underline">
             {pool.symbol}
           </span>
-          <span className="ml-2 text-xs text-[#5C5952]">{pool.name}</span>
+          <span className="ml-2 text-xs text-[var(--text-secondary)]">{pool.name}</span>
         </div>
-        <span className="font-mono-tabular shrink-0 text-sm font-semibold text-[#111210]">
+        <span className="font-mono-tabular shrink-0 text-sm font-semibold text-[var(--text-primary)]">
           {fmtPrice(pool.priceUsd)}
         </span>
       </div>
 
-      <div className="mt-3 flex items-center justify-between border-t border-[#E2DDD2]/70 pt-2.5 font-mono-tabular text-xs">
+      <div className="mt-3 flex items-center justify-between border-t border-[var(--border-hairline)] pt-2.5 font-mono-tabular text-xs">
         <div>
-          <span className="text-[#5C5952]">{metricLabel}: </span>
-          <strong className="text-[#111210]">{metricValue}</strong>
+          <span className="text-[var(--text-secondary)]">{metricLabel}: </span>
+          <strong className="text-[var(--text-primary)]">{metricValue}</strong>
         </div>
-        <span className="text-[#5C5952]">Vol {fmtUsd(pool.volume24h)}</span>
+        <span className="text-[var(--text-secondary)]">Vol {fmtUsd(pool.volume24h)}</span>
       </div>
     </Link>
   )
 }
 
 export function WireDesk({ edition }: { edition: WireEdition }) {
+  const router = useRouter()
   const [activeTab, setActiveTab] = useState<'all' | 'organic' | 'mirage' | 'rwa'>('all')
+  const [heroInput, setHeroInput] = useState('')
+  const [heroSearching, setHeroSearching] = useState(false)
 
   const mapPools = useMemo(() => {
     if (activeTab === 'rwa') return edition.rwaPools
@@ -111,64 +115,136 @@ export function WireDesk({ edition }: { edition: WireEdition }) {
   const crdPct = (edition.summary.crowdedVolumeUsd / totalVol) * 100
   const mirPct = (edition.summary.mirageVolumeUsd / totalVol) * 100
 
+  async function submitHeroAudit(e: React.FormEvent) {
+    e.preventDefault()
+    const q = heroInput.trim()
+    if (!q) return
+    if (isValidSolanaMint(q)) {
+      router.push(`/token/${q}`)
+      return
+    }
+    setHeroSearching(true)
+    try {
+      const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`)
+      if (res.ok) {
+        const json = (await res.json()) as { results?: Array<{ mint: string }> }
+        if (json.results && json.results.length > 0) {
+          router.push(`/token/${json.results[0].mint}`)
+          return
+        }
+      }
+    } finally {
+      setHeroSearching(false)
+    }
+  }
+
   return (
-    <main className="mx-auto max-w-7xl space-y-7 px-4 py-8 sm:px-8">
-      {/* Asymmetric Editorial Lead + Obsidian Quality Monitor */}
+    <main className="w-full space-y-7 px-4 py-8 sm:px-6 lg:px-8 xl:px-10">
+      {/* Clear Hero Pitch + Live Market Proof Panel */}
       <section className="grid gap-6 lg:grid-cols-12 lg:items-stretch">
         <div className="double-rule-top flex flex-col justify-between pt-5 lg:col-span-7">
           <div className="space-y-4">
-            <div className="font-mono-tabular flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-[#0E7650]">
-              <span>Solana Spot Market Audit</span>
-              <span className="text-[#D4CFC2]">|</span>
-              <span className="text-[#5C5952]">{edition.pools.length} Audited Pools</span>
-              <span className="text-[#D4CFC2]">|</span>
-              <span className="text-[#5C5952]">{edition.rwaPools.length} Tokenized Equities</span>
+            <div className="font-mono-tabular flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#0E7650]">
+              <span>Solana Volume &amp; Liquidity Verifier</span>
+              <span className="text-[var(--border-hairline)]">|</span>
+              <span className="text-[var(--text-secondary)]">
+                Live CoinGecko + Solana RPC Audit
+              </span>
             </div>
 
-            <h1 className="font-serif-display text-4xl font-bold leading-[1.06] tracking-[-0.025em] text-[#111210] sm:text-5xl">
-              {edition.summary.headline}
+            <h1 className="font-serif-display text-4xl font-bold leading-[1.05] tracking-[-0.025em] text-[var(--text-primary)] sm:text-5xl">
+              Is a Solana token&apos;s volume real, or just wash bots?
             </h1>
 
-            <p className="max-w-2xl text-base leading-relaxed text-[#5C5952] sm:text-lg">
-              {edition.summary.subhead}
+            <p className="max-w-2xl text-base leading-relaxed text-[var(--text-secondary)] sm:text-lg">
+              Inspect any Solana token or wallet in seconds. Spot recirculated bot churn, whale vs.
+              retail dumps, and exact exit slippage before you trade.
             </p>
+
+            {/* Direct Hero Audit Form */}
+            <form onSubmit={submitHeroAudit} className="flex max-w-2xl flex-col gap-2 pt-1 sm:flex-row">
+              <input
+                type="text"
+                value={heroInput}
+                onChange={e => setHeroInput(e.target.value)}
+                placeholder="Enter token symbol or paste Solana mint (e.g. JUP, BONK)..."
+                aria-label="Hero token audit input"
+                className="flex-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-secondary)] shadow-xs focus:border-[var(--text-primary)] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={heroSearching}
+                className="shrink-0 rounded-md bg-[#101211] px-5 py-3 font-mono-tabular text-xs font-bold uppercase tracking-wider text-[#F5F3EE] transition hover:bg-[#252926] disabled:opacity-60"
+              >
+                {heroSearching ? 'Searching...' : 'Audit Token ->'}
+              </button>
+            </form>
+
+            {/* Quick Action Pills */}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Link
+                href={`/token/${JUP_MINT}`}
+                className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono-tabular text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--text-primary)]"
+              >
+                Try JUP Audit
+              </Link>
+              <Link
+                href={`/compare?a=${JUP_MINT}&b=${BONK_MINT}`}
+                className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-mono-tabular text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--text-primary)]"
+              >
+                Compare JUP vs BONK
+              </Link>
+              <Link
+                href="/wallet"
+                className="rounded-md border border-[var(--cobalt)]/45 bg-[#1E4D8C]/10 px-3 py-1.5 font-mono-tabular text-xs font-semibold text-[var(--cobalt)] transition hover:bg-[#1E4D8C] hover:text-white"
+              >
+                Scan Wallet Exposure
+              </Link>
+              <Link
+                href="/docs"
+                className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 font-mono-tabular text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                API &amp; Embeds
+              </Link>
+            </div>
           </div>
 
-          <div className="flex flex-wrap gap-2.5 pt-6">
-            <Link
-              href={`/compare?a=${JUP_MINT}&b=${BONK_MINT}`}
-              className="rounded-md border border-[#101211] bg-[#101211] px-4 py-2 font-mono-tabular text-xs font-semibold text-[#F5F3EE] transition hover:bg-[#252926]"
-            >
-              Compare JUP vs BONK -&gt;
-            </Link>
-            <Link
-              href="/wallet"
-              className="rounded-md border border-[#1E4D8C]/40 bg-white px-4 py-2 font-mono-tabular text-xs font-semibold text-[#1E4D8C] shadow-xs transition hover:border-[#1E4D8C] hover:bg-[#E8EFF8]"
-            >
-              Scan Wallet Exposure -&gt;
-            </Link>
-            <Link
-              href={`/token/${JUP_MINT}`}
-              className="rounded-md border border-[#E2DDD2] bg-white px-3.5 py-2 font-mono-tabular text-xs font-semibold text-[#111210] shadow-xs transition hover:border-[#111210]"
-            >
-              Audit JUP
-            </Link>
-            <Link
-              href="/docs"
-              className="rounded-md border border-[#E2DDD2] bg-white px-3.5 py-2 font-mono-tabular text-xs font-medium text-[#5C5952] transition hover:border-[#111210] hover:text-[#111210]"
-            >
-              API &amp; Embeds
-            </Link>
+          {/* 3 Clear Capabilities */}
+          <div className="mt-6 grid grid-cols-1 gap-3 border-t border-[var(--border-hairline)] pt-4 sm:grid-cols-3">
+            <div>
+              <div className="font-mono-tabular text-[11px] font-bold uppercase text-[#0E7650]">
+                01. Wash-Bot Check
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                Separates wide unique-wallet buying from repetitive circular churn.
+              </p>
+            </div>
+            <div>
+              <div className="font-mono-tabular text-[11px] font-bold uppercase text-[#1E4D8C]">
+                02. Whale vs. Retail
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                Tracks 30d holder growth and net flows by trade size tier.
+              </p>
+            </div>
+            <div>
+              <div className="font-mono-tabular text-[11px] font-bold uppercase text-[#B5680A]">
+                03. Exit &amp; Share
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                Simulates exit slippage, exports share cards, and stamps Solana proofs.
+              </p>
+            </div>
           </div>
         </div>
 
-        {/* Obsidian Volume Quality Panel */}
+        {/* Obsidian Market Proof Panel */}
         <div className="obsidian-panel flex flex-col justify-between rounded-lg p-5 lg:col-span-5">
           <div className="space-y-4">
             <div className="flex items-start justify-between border-b border-[#2A2F2C] pb-3">
               <div>
                 <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[#9C988E]">
-                  24h Audited Turnover
+                  Live 24h Solana Audit ({edition.pools.length} Top Pools)
                 </span>
                 <div className="font-mono-tabular mt-0.5 text-3xl font-extrabold tracking-tight text-[#F5F3EE]">
                   {fmtUsd(edition.summary.totalAuditedVolume24h)}
@@ -184,11 +260,15 @@ export function WireDesk({ edition }: { edition: WireEdition }) {
             </div>
 
             <div>
+              <div className="mb-1.5 flex justify-between font-mono-tabular text-[11px] text-[#D7D4CC]">
+                <span>Real Breadth Share</span>
+                <strong className="text-[#34D399]">{fmtPct(orgPct, false)}</strong>
+              </div>
               <div className="flex h-3.5 w-full overflow-hidden rounded bg-[#1D201E]">
                 <div
                   style={{ width: `${Math.max(1.5, orgPct)}%` }}
                   className="bg-[#10B981]"
-                  title={`Organic: ${fmtUsd(edition.summary.organicVolumeUsd)}`}
+                  title={`Real Buying: ${fmtUsd(edition.summary.organicVolumeUsd)}`}
                 />
                 <div
                   style={{ width: `${Math.max(1.5, crdPct)}%` }}
@@ -198,14 +278,14 @@ export function WireDesk({ edition }: { edition: WireEdition }) {
                 <div
                   style={{ width: `${Math.max(1.5, mirPct)}%` }}
                   className="bg-[#EF4444]"
-                  title={`Mirage / Thin: ${fmtUsd(edition.summary.mirageVolumeUsd)}`}
+                  title={`Bot / Thin Churn: ${fmtUsd(edition.summary.mirageVolumeUsd)}`}
                 />
               </div>
 
               <div className="mt-3 grid grid-cols-3 gap-2 font-mono-tabular text-xs">
                 <div>
                   <span className="flex items-center gap-1.5 text-[10px] uppercase text-[#34D399]">
-                    <span className="h-2 w-2 rounded-sm bg-[#10B981]" /> Organic
+                    <span className="h-2 w-2 rounded-sm bg-[#10B981]" /> Real Breadth
                   </span>
                   <strong className="text-[#F5F3EE]">{fmtUsd(edition.summary.organicVolumeUsd)}</strong>
                   <div className="text-[10px] text-[#9C988E]">{fmtPct(orgPct, false)}</div>
@@ -226,6 +306,16 @@ export function WireDesk({ edition }: { edition: WireEdition }) {
                 </div>
               </div>
             </div>
+
+            {edition.treasury && edition.treasury.totalHoldingsSol > 0 && (
+              <div className="rounded border border-[#2A2F2C] bg-[#171A18] px-3 py-2 font-mono-tabular text-[11px] text-[#D7D4CC]">
+                Institutional SOL Treasuries:{' '}
+                <strong className="text-[#F5F3EE]">
+                  {fmtCompact(edition.treasury.totalHoldingsSol)} SOL
+                </strong>{' '}
+                held across {edition.treasury.companies.length} public companies.
+              </div>
+            )}
           </div>
 
           <div className="mt-5 flex items-end justify-between border-t border-[#2A2F2C] pt-3.5 font-mono-tabular text-xs">
@@ -248,7 +338,7 @@ export function WireDesk({ edition }: { edition: WireEdition }) {
         </div>
       </section>
 
-      {/* 3 Spotlight Cards: Live Tape Highlights */}
+      {/* 3 Spotlight Cards */}
       <section className="grid gap-4 md:grid-cols-3">
         {topOrganic && (
           <SpotlightCard

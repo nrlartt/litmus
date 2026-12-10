@@ -14,37 +14,37 @@ export function MacroBand({
   return (
     <section className="grid gap-6 lg:grid-cols-2">
       {/* Corporate SOL Treasuries */}
-      <div className="editorial-card rounded-lg p-5 flex flex-col justify-between">
+      <div className="editorial-card flex flex-col justify-between rounded-lg p-5">
         <div>
           <div className="mb-3">
-            <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#5C5952]">
+            <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
               Public Balance Sheets
             </span>
-            <h2 className="font-serif-display text-2xl font-semibold text-[#141412]">
+            <h2 className="font-serif-display text-2xl font-semibold text-[var(--text-primary)]">
               Corporate Solana Treasuries
             </h2>
-            <p className="text-xs text-[#5C5952]">
+            <p className="text-xs text-[var(--text-secondary)]">
               Listed equities holding SOL directly on balance sheets.
             </p>
           </div>
 
           {!treasury ? (
-            <div className="py-6 text-xs text-[#5C5952]">
+            <div className="py-6 text-xs text-[var(--text-secondary)]">
               Public Solana treasury ledger temporarily unavailable.
             </div>
           ) : (
             <>
-              <div className="mb-4 grid grid-cols-3 gap-3 rounded border border-[#DDD7CA] bg-[#F6F3EC] p-3 font-mono-tabular">
+              <div className="mb-4 grid grid-cols-3 gap-3 rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 font-mono-tabular">
                 <div>
-                  <span className="block text-[10px] uppercase text-[#5C5952]">Total SOL Held</span>
-                  <strong className="text-base text-[#141412]">{fmtCompact(treasury.totalHoldingsSol)} SOL</strong>
+                  <span className="block text-[10px] uppercase text-[var(--text-secondary)]">Total SOL Held</span>
+                  <strong className="text-base text-[var(--text-primary)]">{fmtCompact(treasury.totalHoldingsSol)} SOL</strong>
                 </div>
                 <div>
-                  <span className="block text-[10px] uppercase text-[#5C5952]">Mark-to-Market</span>
-                  <strong className="text-base text-[#141412]">{fmtUsd(treasury.totalValueUsd)}</strong>
+                  <span className="block text-[10px] uppercase text-[var(--text-secondary)]">Mark-to-Market</span>
+                  <strong className="text-base text-[var(--text-primary)]">{fmtUsd(treasury.totalValueUsd)}</strong>
                 </div>
                 <div>
-                  <span className="block text-[10px] uppercase text-[#5C5952]">Supply Share</span>
+                  <span className="block text-[10px] uppercase text-[var(--text-secondary)]">Supply Share</span>
                   <strong className="text-base text-[#0E7650]">{treasury.supplyDominancePct.toFixed(2)}%</strong>
                 </div>
               </div>
@@ -52,7 +52,7 @@ export function MacroBand({
               <div className="overflow-x-auto">
                 <table className="w-full text-left font-mono-tabular text-xs">
                   <thead>
-                    <tr className="border-b border-[#DDD7CA] text-[10px] uppercase text-[#5C5952]">
+                    <tr className="border-b border-[var(--border-hairline)] text-[10px] uppercase text-[var(--text-secondary)]">
                       <th className="py-1.5 pr-2">Entity</th>
                       <th className="py-1.5 pr-2">Ticker</th>
                       <th className="py-1.5 pr-2 text-right">SOL Holdings</th>
@@ -61,11 +61,11 @@ export function MacroBand({
                   </thead>
                   <tbody>
                     {treasury.companies.map(c => (
-                      <tr key={`${c.symbol}-${c.name}`} className="border-b border-[#DDD7CA]/50 last:border-b-0">
-                        <td className="py-2 pr-2 font-sans font-medium text-[#141412]">{c.name}</td>
-                        <td className="py-2 pr-2 text-[#5C5952]">{c.symbol}</td>
-                        <td className="py-2 pr-2 text-right font-semibold">{fmtCompact(c.holdings)}</td>
-                        <td className="py-2 text-right text-[#5C5952]">{fmtUsd(c.currentValueUsd)}</td>
+                      <tr key={`${c.symbol}-${c.name}`} className="border-b border-[var(--border-hairline)] last:border-b-0">
+                        <td className="py-2 pr-2 font-sans font-medium text-[var(--text-primary)]">{c.name}</td>
+                        <td className="py-2 pr-2 text-[var(--text-secondary)]">{c.symbol}</td>
+                        <td className="py-2 pr-2 text-right font-semibold text-[var(--text-primary)]">{fmtCompact(c.holdings)}</td>
+                        <td className="py-2 text-right text-[var(--text-secondary)]">{fmtUsd(c.currentValueUsd)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -75,28 +75,28 @@ export function MacroBand({
           )}
         </div>
 
-        <div className="mt-4 border-t border-[#DDD7CA]/60 pt-2.5 flex justify-end">
+        <div className="mt-4 flex justify-end border-t border-[var(--border-hairline)] pt-2.5">
           <CoinGeckoAttribution compact />
         </div>
       </div>
 
       {/* Sector & Narrative Rotation */}
-      <div className="editorial-card rounded-lg p-5 flex flex-col justify-between">
+      <div className="editorial-card flex flex-col justify-between rounded-lg p-5">
         <div>
           <div className="mb-3">
-            <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#5C5952]">
+            <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
               24h Capital Rotation
             </span>
-            <h2 className="font-serif-display text-2xl font-semibold text-[#141412]">
+            <h2 className="font-serif-display text-2xl font-semibold text-[var(--text-primary)]">
               Sector &amp; Narrative Flows
             </h2>
-            <p className="text-xs text-[#5C5952]">
+            <p className="text-xs text-[var(--text-secondary)]">
               24-hour market-cap momentum and spot turnover across Solana and adjacent categories.
             </p>
           </div>
 
           {categories.length === 0 ? (
-            <div className="py-6 text-xs text-[#5C5952]">Category flow feed unavailable.</div>
+            <div className="py-6 text-xs text-[var(--text-secondary)]">Category flow feed unavailable.</div>
           ) : (
             <div className="space-y-3">
               {categories.map(cat => {
@@ -105,15 +105,15 @@ export function MacroBand({
                 return (
                   <div key={cat.id} className="space-y-1">
                     <div className="flex items-baseline justify-between text-xs">
-                      <span className="font-semibold text-[#141412]">{cat.name}</span>
+                      <span className="font-semibold text-[var(--text-primary)]">{cat.name}</span>
                       <div className="font-mono-tabular flex items-center gap-3">
-                        <span className="text-[#5C5952]">Vol {fmtUsd(cat.volume24hUsd)}</span>
+                        <span className="text-[var(--text-secondary)]">Vol {fmtUsd(cat.volume24hUsd)}</span>
                         <span className={`font-bold ${pos ? 'text-[#0E7650]' : 'text-[#C12E26]'}`}>
                           {fmtPct(cat.change24hPct)}
                         </span>
                       </div>
                     </div>
-                    <div className="h-2.5 w-full overflow-hidden rounded-sm border border-[#DDD7CA]/70 bg-[#F6F3EC]">
+                    <div className="h-2.5 w-full overflow-hidden rounded-sm border border-[var(--border-hairline)] bg-[var(--bg-subtle)]">
                       <div
                         className={`h-full ${pos ? 'bg-[#0E7650]' : 'bg-[#C12E26]'}`}
                         style={{ width: `${Math.max(3, w)}%` }}
@@ -126,7 +126,7 @@ export function MacroBand({
           )}
         </div>
 
-        <div className="mt-4 border-t border-[#DDD7CA]/60 pt-2.5 flex justify-end">
+        <div className="mt-4 flex justify-end border-t border-[var(--border-hairline)] pt-2.5">
           <CoinGeckoAttribution compact />
         </div>
       </div>
