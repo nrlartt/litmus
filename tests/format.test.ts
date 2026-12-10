@@ -19,14 +19,14 @@ describe('forensics/format', () => {
     expect(toNum(Infinity)).toBeNull()
   })
 
-  it('formats USD, percentages, prices, and compact values cleanly', () => {
+  it('formats USD, percentages, prices, and compact values cleanly without em-dashes', () => {
     expect(fmtUsd(1_450_000)).toBe('$1.45M')
     expect(fmtUsd(-25_400)).toBe('-$25.4K')
-    expect(fmtUsd(null)).toBe('—')
+    expect(fmtUsd(null)).toBe('--')
     expect(fmtCompact(824_806)).toBe('824.8K')
     expect(fmtPct(14.32)).toBe('+14.3%')
     expect(fmtPct(-4.2)).toBe('-4.20%')
     expect(fmtPrice(0.000245)).toBe('$0.000245')
-    expect(shortAddr('JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN')).toBe('JUPy…DvCN')
+    expect(shortAddr('JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN')).toBe('JUPy...DvCN')
   })
 })

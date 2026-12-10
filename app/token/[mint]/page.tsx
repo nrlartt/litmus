@@ -15,23 +15,23 @@ export async function generateMetadata(props: {
   try {
     const d = await getTokenDossier(mint)
     return {
-      title: `${d.symbol} (${d.integrityScore}/100) · ${d.regimeLabel}`,
+      title: `${d.symbol} (${d.integrityScore}/100) | ${d.regimeLabel}`,
       description: d.thesis,
       openGraph: {
-        title: `${d.symbol} Forensic Audit — ${d.integrityScore}/100 (${d.regimeLabel})`,
+        title: `${d.symbol} Flow Audit: ${d.integrityScore}/100 (${d.regimeLabel})`,
         description: d.headline,
         images: [`/api/og/token/${d.mint}`],
       },
       twitter: {
         card: 'summary_large_image',
-        title: `${d.symbol} Forensic Audit — ${d.integrityScore}/100`,
+        title: `${d.symbol} Flow Audit: ${d.integrityScore}/100`,
         description: d.headline,
         images: [`/api/og/token/${d.mint}`],
       },
     }
   } catch {
     return {
-      title: `Token Audit · ${mint.slice(0, 8)}`,
+      title: `Token Audit | ${mint.slice(0, 8)}`,
     }
   }
 }
@@ -62,14 +62,14 @@ export default async function TokenPage(props: {
         <main className="mx-auto max-w-2xl px-4 py-16 sm:px-8">
           <div className="broadsheet-card double-rule-top rounded-md p-6 space-y-3">
             <h1 className="font-serif-display text-3xl font-bold text-[#141412]">{errorTitle}</h1>
-            <p className="font-mono-tabular text-xs text-[#5C5952] break-all">{mint}</p>
+            <p className="font-mono-tabular break-all text-xs text-[#5C5952]">{mint}</p>
             <p className="text-sm text-[#5C5952]">{errorMessage}</p>
             <div className="pt-2">
               <Link
                 href="/"
                 className="inline-block rounded border border-[#141412] px-3.5 py-1.5 font-mono-tabular text-xs font-semibold text-[#141412] hover:bg-[#141412] hover:text-[#FDFBF7]"
               >
-                ← Return to Daily Edition
+                &lt;- Return to Today&apos;s Desk
               </Link>
             </div>
           </div>

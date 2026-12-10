@@ -27,18 +27,33 @@ export const PoolItemSchema = z
         reserve_in_usd: NumLike,
         price_change_percentage: z
           .object({
+            m5: NumLike,
+            m15: NumLike,
+            m30: NumLike,
+            h1: NumLike,
+            h6: NumLike,
             h24: NumLike,
           })
           .passthrough()
           .optional(),
         volume_usd: z
           .object({
+            m5: NumLike,
+            m15: NumLike,
+            m30: NumLike,
+            h1: NumLike,
+            h6: NumLike,
             h24: NumLike,
           })
           .passthrough()
           .optional(),
         transactions: z
           .object({
+            m5: TxWindowSchema.optional(),
+            m15: TxWindowSchema.optional(),
+            m30: TxWindowSchema.optional(),
+            h1: TxWindowSchema.optional(),
+            h6: TxWindowSchema.optional(),
             h24: TxWindowSchema.optional(),
           })
           .passthrough()
@@ -195,7 +210,16 @@ export const TokenOhlcvResponseSchema = z
         attributes: z
           .object({
             ohlcv_list: z
-              .array(z.tuple([z.coerce.number(), z.coerce.number(), z.coerce.number(), z.coerce.number(), z.coerce.number(), z.coerce.number()]))
+              .array(
+                z.tuple([
+                  z.coerce.number(),
+                  z.coerce.number(),
+                  z.coerce.number(),
+                  z.coerce.number(),
+                  z.coerce.number(),
+                  z.coerce.number(),
+                ]),
+              )
               .optional()
               .default([]),
           })
@@ -251,5 +275,41 @@ export const SolCoinResponseSchema = z
       })
       .passthrough()
       .optional(),
+  })
+  .passthrough()
+
+export const WalletBalancesResponseSchema = z
+  .object({
+    data: z
+      .object({
+        attributes: z
+          .object({
+            wallet_address: z.string().optional(),
+            total_value_usd: NumLike,
+            total_holdings: z.coerce.number().optional().default(0),
+            balances: z
+              .array(
+                z
+                  .object({
+                    network: z.string().optional(),
+                    address: z.string(),
+                    token_type: z.string().optional(),
+                    name: z.string().nullable().optional(),
+                    symbol: z.string().nullable().optional(),
+                    decimals: z.coerce.number().optional(),
+                    balance: NumLike,
+                    price_usd: NumLike,
+                    value_usd: NumLike,
+                    h24_price_change_percentage: NumLike,
+                    total_reserve_in_usd: NumLike,
+                  })
+                  .passthrough(),
+              )
+              .optional()
+              .default([]),
+          })
+          .passthrough(),
+      })
+      .passthrough(),
   })
   .passthrough()

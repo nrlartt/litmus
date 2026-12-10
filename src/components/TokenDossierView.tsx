@@ -1,14 +1,19 @@
 'use client'
 
-import { fmtPct, fmtPrice, fmtUsd, shortAddr } from '@/src/lib/forensics/format'
+import { fmtCompact, fmtPct, fmtPrice, fmtRatio, fmtUsd, shortAddr } from '@/src/lib/forensics/format'
 import type { TokenDossier } from '@/src/lib/forensics/types'
+import Link from 'next/link'
 import { useState } from 'react'
+import { CoinGeckoAttribution } from './CoinGeckoAttribution'
 import { DivergenceChart } from './charts/DivergenceChart'
 import { LiquidityPanel } from './charts/LiquidityPanel'
 import { OrderflowChart } from './charts/OrderflowChart'
 import { SupplyPanel } from './charts/SupplyPanel'
 import { PublishStudio } from './PublishStudio'
 import { RegimeBadge } from './RegimeBadge'
+
+const JUP_MINT = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
+const BONK_MINT = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
 
 export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
   const [copiedMint, setCopiedMint] = useState(false)
@@ -19,11 +24,14 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
     setTimeout(() => setCopiedMint(false), 1500)
   }
 
+  const comparePeer = dossier.mint === JUP_MINT ? BONK_MINT : JUP_MINT
+  const comparePeerLabel = dossier.mint === JUP_MINT ? 'BONK' : 'JUP'
+
   const pillars: Array<{ label: string; score: number | null; detail: string }> = [
     {
       label: 'Breadth & Churn',
       score: dossier.subScores.breadth,
-      detail: `${dossier.metrics.weightedTxsPerTrader.toFixed(1)}× txs/wallet`,
+      detail: `${dossier.metrics.weightedTxsPerTrader.toFixed(1)}x txs/wallet`,
     },
     {
       label: 'Holder Conviction',
@@ -38,7 +46,7 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
     {
       label: 'Liquidity & Exit',
       score: dossier.subScores.liquidity,
-      detail: `${dossier.liquidity.poolCount} pools · HHI ${dossier.liquidity.hhi.toFixed(2)}`,
+      detail: `${dossier.liquidity.poolCount} pools | HHI ${dossier.liquidity.hhi.toFixed(2)}`,
     },
     {
       label: 'Supply & Authority',
@@ -78,7 +86,7 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
                   <button
                     type="button"
                     onClick={copyMint}
-                    className="hover:text-[#141412] underline decoration-[#DDD7CA]"
+                    className="underline decoration-[#DDD7CA] hover:text-[#141412]"
                   >
                     {copiedMint ? 'Copied Mint!' : shortAddr(dossier.mint, 6, 6)}
                   </button>
@@ -86,13 +94,19 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
                     href={dossier.links.solscan}
                     target="_blank"
                     rel="noreferrer"
-                    className="hover:text-[#141412] underline decoration-[#DDD7CA]"
+                    className="underline decoration-[#DDD7CA] hover:text-[#141412]"
                   >
                     Solscan ↗
                   </a>
+                  <Link
+                    href={`/compare?a=${dossier.mint}&b=${comparePeer}`}
+                    className="rounded border border-[#141412] bg-[#F6F3EC] px-2 py-0.5 font-semibold text-[#141412] hover:bg-[#141412] hover:text-[#FDFBF7]"
+                  >
+                    Compare vs {comparePeerLabel} -&gt;
+                  </Link>
                   {dossier.onChain.verified && (
                     <span className="rounded bg-[#E4F3EC] px-2 py-0.5 text-[11px] font-semibold text-[#0E7650]">
-                      RPC Verified · Slot #{dossier.onChain.slot?.toLocaleString('en-US')}
+                      RPC Verified | Slot #{dossier.onChain.slot?.toLocaleString('en-US')}
                     </span>
                   )}
                 </div>
@@ -111,7 +125,7 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
                 {fmtPct(dossier.priceChange24h)} (24h)
               </span>
               <span className="font-mono-tabular text-xs text-[#5C5952]">
-                MCap {fmtUsd(dossier.marketCapUsd)} · FDV {fmtUsd(dossier.fdvUsd)}
+                MCap {fmtUsd(dossier.marketCapUsd)} | FDV {fmtUsd(dossier.fdvUsd)}
               </span>
             </div>
 
@@ -143,7 +157,7 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
               <div className="flex items-baseline justify-between text-xs">
                 <span className="font-semibold text-[#141412]">{p.label}</span>
                 <span className="font-mono-tabular font-bold text-[#141412]">
-                  {p.score !== null ? p.score : '—'}
+                  {p.score !== null ? p.score : '--'}
                 </span>
               </div>
               <div className="mt-2 h-1.5 w-full overflow-hidden rounded bg-[#DDD7CA]">
@@ -164,7 +178,55 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
             </div>
           ))}
         </div>
+
+        <div className="mt-4 flex justify-end">
+          <CoinGeckoAttribution compact />
+        </div>
       </section>
+
+      {/* Multi-Timeframe Velocity Strip (5m -> 24h) */}
+      {dossier.windows.length > 0 && (
+        <section className="broadsheet-card rounded-md p-4 sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[#5C5952]">
+                Live Flow Velocity
+              </span>
+              <h3 className="font-serif-display text-lg font-semibold text-[#141412]">
+                Buy/Sell Pressure Across Timeframes
+              </h3>
+            </div>
+            <CoinGeckoAttribution compact />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
+            {dossier.windows.map(w => {
+              const totalTx = Math.max(1, w.buys + w.sells)
+              const buyPct = (w.buys / totalTx) * 100
+              return (
+                <div key={w.window} className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-3 font-mono-tabular text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold uppercase text-[#141412]">{w.label}</span>
+                    {w.priceChangePct !== null && (
+                      <span className={w.priceChangePct >= 0 ? 'text-[#0E7650]' : 'text-[#C12E26]'}>
+                        {fmtPct(w.priceChangePct)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1.5 text-sm font-bold text-[#141412]">{fmtUsd(w.volumeUsd)}</div>
+                  <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded bg-[#C12E26]">
+                    <div className="h-full bg-[#0E7650]" style={{ width: `${buyPct}%` }} />
+                  </div>
+                  <div className="mt-1.5 flex justify-between text-[10px] text-[#5C5952]">
+                    <span>{fmtCompact(w.uniqueTraders)} traders</span>
+                    <span>{fmtRatio(w.txsPerTrader)}</span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Primary Charts Grid */}
       <div className="grid gap-6 lg:grid-cols-2">

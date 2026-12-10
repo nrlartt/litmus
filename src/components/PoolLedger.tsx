@@ -5,9 +5,12 @@ import { formatDexLabel } from '@/src/lib/forensics/scoring'
 import type { PoolSignal } from '@/src/lib/forensics/types'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
+import { CoinGeckoAttribution } from './CoinGeckoAttribution'
 import { RegimeBadge } from './RegimeBadge'
 
 type SortKey = 'quickScore' | 'volume24h' | 'txsPerTrader' | 'turnover24h' | 'reserveUsd' | 'priceChange24h'
+
+const JUP_MINT = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
 
 export function PoolLedger({
   pools,
@@ -55,16 +58,16 @@ export function PoolLedger({
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#5C5952]">
-            Exhibit 02 · Audited Solana Market Ledger
+            Audited Solana Screener
           </span>
           <h2 className="font-serif-display text-2xl font-semibold text-[#141412]">
-            Pool Integrity &amp; Wash-Churn Screener
+            Pool Integrity &amp; Wash-Churn Ledger
           </h2>
         </div>
 
         <div className="flex flex-wrap gap-1.5 text-xs font-medium">
           {[
-            { id: 'all', label: `All Audited (${pools.length})` },
+            { id: 'all', label: `All Active (${pools.length})` },
             { id: 'organic', label: `Organic (${pools.filter(p => p.regime === 'ORGANIC_CONVICTION').length})` },
             {
               id: 'mirage',
@@ -124,7 +127,7 @@ export function PoolLedger({
                   Vol/Liq {sortBy === 'turnover24h' ? (desc ? '↓' : '↑') : ''}
                 </button>
               </th>
-              <th className="py-2 text-right">Dossier</th>
+              <th className="py-2 text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -141,7 +144,7 @@ export function PoolLedger({
                   className="border-b border-[#DDD7CA]/60 hover:bg-[#F6F3EC]/70 last:border-b-0"
                 >
                   <td className="py-2.5 pr-3">
-                    <Link href={`/token/${p.mint}`} className="flex items-center gap-2.5 group">
+                    <Link href={`/token/${p.mint}`} className="group flex items-center gap-2.5">
                       {p.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -157,10 +160,10 @@ export function PoolLedger({
                       <div>
                         <div className="font-semibold text-[#141412] group-hover:underline">
                           {p.symbol}{' '}
-                          <span className="font-normal text-[#5C5952]">· {p.name}</span>
+                          <span className="font-normal text-[#5C5952]">| {p.name}</span>
                         </div>
                         <div className="font-mono-tabular text-[10px] text-[#5C5952]">
-                          {formatDexLabel(p.dexId)} · {fmtCompact(p.uniqueTraders24h)} traders
+                          {formatDexLabel(p.dexId)} | {fmtCompact(p.uniqueTraders24h)} traders
                         </div>
                       </div>
                     </Link>
@@ -198,19 +201,33 @@ export function PoolLedger({
                   >
                     {fmtRatio(p.turnover24h)}
                   </td>
-                  <td className="py-2.5 text-right">
-                    <Link
-                      href={`/token/${p.mint}`}
-                      className="inline-block rounded border border-[#141412] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[#141412] hover:bg-[#141412] hover:text-[#FDFBF7]"
-                    >
-                      Inspect →
-                    </Link>
+                  <td className="py-2.5 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center gap-1.5">
+                      <Link
+                        href={`/token/${p.mint}`}
+                        className="rounded border border-[#141412] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[#141412] hover:bg-[#141412] hover:text-[#FDFBF7]"
+                      >
+                        Audit
+                      </Link>
+                      {p.mint !== JUP_MINT && (
+                        <Link
+                          href={`/compare?a=${JUP_MINT}&b=${p.mint}`}
+                          className="rounded border border-[#DDD7CA] bg-[#F6F3EC] px-2 py-1 font-mono-tabular text-[11px] text-[#5C5952] hover:border-[#141412] hover:text-[#141412]"
+                        >
+                          Vs
+                        </Link>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))
             )}
           </tbody>
         </table>
+      </div>
+
+      <div className="mt-3 flex justify-end border-t border-[#DDD7CA]/60 pt-2.5">
+        <CoinGeckoAttribution />
       </div>
     </section>
   )

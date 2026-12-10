@@ -1,4 +1,5 @@
 import { BroadsheetFooter } from '@/src/components/BroadsheetFooter'
+import { CoinGeckoAttribution } from '@/src/components/CoinGeckoAttribution'
 import { Masthead } from '@/src/components/Masthead'
 import Link from 'next/link'
 
@@ -10,60 +11,58 @@ export default function MethodologyPage() {
       <main className="mx-auto max-w-4xl space-y-8 px-4 py-10 sm:px-8">
         <section className="double-rule-top pt-6 space-y-3">
           <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#5C5952]">
-            Forensic Specification · v1.0
+            Scoring Specification | v2.0
           </span>
           <h1 className="font-serif-display text-4xl font-bold text-[#141412]">
-            How LITMUS Audits Solana Flow Integrity
+            How LITMUS Audits Solana Liquidity &amp; Flow Integrity
           </h1>
           <p className="text-base leading-relaxed text-[#5C5952]">
-            Raw DEX volume and 24-hour price candles routinely disguise circular wash trading, shallow
-            order-book squeezes, and large-holder distribution into retail inflows. LITMUS cross-examines
-            multi-pool microstructure, 30-day holder growth, size-bucketed swap tapes, and live Solana SPL
-            mint state to score whether a market move rests on genuine breadth.
+            Headline DEX volume and 24-hour price changes often conceal circular wash trading, shallow
+            orderbooks, and whale selling into retail inflows. LITMUS cross-checks pool breadth,
+            30-day holder expansion, size-tiered swap tapes, multi-timeframe velocity, and Solana RPC
+            mint controls to score whether price action has durable market support.
           </p>
         </section>
 
         <section className="broadsheet-card rounded-md p-6 space-y-4">
           <h2 className="font-serif-display text-2xl font-semibold text-[#141412]">
-            1. Five Weighted Forensic Pillars (0–100)
+            1. Five Weighted Scoring Pillars (0 to 100)
           </h2>
-          <div className="grid gap-4 sm:grid-cols-2 text-sm">
+          <div className="grid gap-4 text-sm sm:grid-cols-2">
             <div className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-4">
               <div className="font-mono-tabular text-xs font-bold uppercase text-[#141412]">
-                25% · Breadth &amp; Wash Defense
+                25% | Breadth &amp; Churn Defense
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-[#5C5952]">
-                Measures volume-weighted transactions per unique wallet over 24 hours alongside the unique-wallet
-                ratio and top-5 maker dominance across up to 300 recent trades. Ratios exceeding 15×–22× trades per
-                wallet trigger heavy penalties.
+                Computes volume-weighted transactions per unique trader over 24 hours alongside the unique-wallet
+                ratio across up to 300 recent swaps. Elevated repeat churn flags mirage turnover risk.
               </p>
             </div>
             <div className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-4">
               <div className="font-mono-tabular text-xs font-bold uppercase text-[#141412]">
-                25% · Holder Conviction Divergence
+                25% | Holder Conviction Divergence
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-[#5C5952]">
-                Aligns 30-day daily price candles against daily holder counts to surface Accumulation, Stealth Base
-                (holders growing during price pullbacks), Hollow Rallies, or Distribution. New launches (&lt;4 days)
-                switch cleanly to 48h intraday discovery.
+                Matches 30-day daily price candles against daily holder counts in Dual Axis or Base-100 view to
+                separate Accumulation and Stealth Bases from Hollow Rallies. Launches under 4 days switch cleanly
+                to 48h intraday discovery.
               </p>
             </div>
             <div className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-4">
               <div className="font-mono-tabular text-xs font-bold uppercase text-[#141412]">
-                20% · Whale vs. Retail Tape
+                20% | Whale vs. Retail Swap Tape
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-[#5C5952]">
-                Buckets every swap into Retail (&lt;$250), Active ($250–$2.5k), Shark ($2.5k–$25k), and Whale
-                (&gt;$25k) tickets to expose divergence between large sellers and retail buyers.
+                Groups recent swaps into Retail (&lt;$250), Active ($250 to $2.5k), Shark ($2.5k to $25k), and
+                Whale (&gt;$25k) tickets to highlight divergence between large and small participants.
               </p>
             </div>
             <div className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-4">
               <div className="font-mono-tabular text-xs font-bold uppercase text-[#141412]">
-                15% · Multi-DEX Depth &amp; HHI
+                15% | Multi-DEX Depth &amp; Exit Stress
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-[#5C5952]">
-                Computes cross-venue Herfindahl-Hirschman concentration (HHI), 24h turnover stress, and simulated
-                constant-product exit impact via{' '}
+                Measures cross-DEX liquidity concentration (HHI) and constant-product exit slippage via{' '}
                 <code className="font-mono-tabular text-[#141412]">
                   impact = size / (reserve / 2 + size)
                 </code>
@@ -72,12 +71,11 @@ export default function MethodologyPage() {
             </div>
             <div className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-4 sm:col-span-2">
               <div className="font-mono-tabular text-xs font-bold uppercase text-[#141412]">
-                15% · Supply Concentration &amp; Live Solana RPC Verification
+                15% | Supply &amp; Live Solana RPC Verification
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-[#5C5952]">
-                Combines top-10 holder concentration, developer balance share, and CoinGecko GT security scores with
-                direct Solana Mainnet <code className="font-mono-tabular">getAccountInfo</code> inspection of Mint
-                and Freeze authorities.
+                Combines top-10 concentration, developer share, and security ratings with direct Solana Mainnet{' '}
+                <code className="font-mono-tabular">getAccountInfo</code> checks on Mint and Freeze authorities.
               </p>
             </div>
           </div>
@@ -85,22 +83,28 @@ export default function MethodologyPage() {
 
         <section className="broadsheet-card rounded-md p-6 space-y-3">
           <h2 className="font-serif-display text-2xl font-semibold text-[#141412]">
-            2. Verifiable Snapshots &amp; Live Publishing
+            2. Compare Arena, Wallet Exposure Check &amp; On-Chain Proofs
           </h2>
           <p className="text-sm leading-relaxed text-[#5C5952]">
-            Every token dossier generates a deterministic 12-hex SHA-256 fingerprint and an immutable SPL Memo
-            string (<code className="font-mono-tabular text-[#141412]">LITMUS|v1|mint|score|regime|hash</code>).
-            Writers can embed auto-refreshing widgets anywhere via <code className="font-mono-tabular">/embed/token/[mint]</code>,
-            download high-resolution 1200×630 PNG tearsheets, or anchor/execute audits via Solana Actions at{' '}
-            <code className="font-mono-tabular">/api/actions/audit/[mint]</code>.
+            <Link href="/compare" className="underline font-semibold text-[#141412]">
+              Head-to-Head Compare
+            </Link>{' '}
+            scores any two SPL tokens side by side with a 1200x630 PNG battle card.{' '}
+            <Link href="/wallet" className="underline font-semibold text-[#141412]">
+              Wallet Check
+            </Link>{' '}
+            audits live Solana wallet balances to calculate exact wash-risk exposure and full-position exit slippage.
+            Every dossier also generates a SHA-256 hash stampable via SPL Memo or Solana Actions at{' '}
+            <code className="font-mono-tabular text-[#141412]">/api/actions/audit/[mint]</code>.
           </p>
-          <div className="pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
             <Link
               href="/"
               className="inline-block rounded border border-[#141412] bg-[#141412] px-4 py-2 font-mono-tabular text-xs font-semibold text-[#FDFBF7]"
             >
-              ← Explore Today&apos;s Live Mirage Map
+              &lt;- Open Today&apos;s Solana Desk
             </Link>
+            <CoinGeckoAttribution />
           </div>
         </section>
       </main>

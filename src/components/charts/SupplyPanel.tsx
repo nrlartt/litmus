@@ -71,7 +71,7 @@ export function SupplyPanel({
               ? onChain.mintAuthority === null
                 ? 'Revoked'
                 : shortAddr(onChain.mintAuthority)
-              : '—'}
+              : '--'}
           </strong>
         </div>
         <div className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-2.5">
@@ -81,7 +81,7 @@ export function SupplyPanel({
               ? onChain.freezeAuthority === null
                 ? 'Revoked'
                 : shortAddr(onChain.freezeAuthority)
-              : '—'}
+              : '--'}
           </strong>
         </div>
         <div className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-2.5">

@@ -29,11 +29,11 @@ export function isValidSolanaMint(addr: string): boolean {
 
 export function shortAddr(addr: string, head = 4, tail = 4): string {
   if (!addr || addr.length <= head + tail + 3) return addr
-  return `${addr.slice(0, head)}…${addr.slice(-tail)}`
+  return `${addr.slice(0, head)}...${addr.slice(-tail)}`
 }
 
 export function fmtUsd(n: number | null | undefined, compact = true): string {
-  if (n === null || n === undefined || !Number.isFinite(n)) return '—'
+  if (n === null || n === undefined || !Number.isFinite(n)) return '--'
   const sign = n < 0 ? '-' : ''
   const abs = Math.abs(n)
   if (!compact) {
@@ -48,7 +48,7 @@ export function fmtUsd(n: number | null | undefined, compact = true): string {
 }
 
 export function fmtCompact(n: number | null | undefined): string {
-  if (n === null || n === undefined || !Number.isFinite(n)) return '—'
+  if (n === null || n === undefined || !Number.isFinite(n)) return '--'
   const sign = n < 0 ? '-' : ''
   const abs = Math.abs(n)
   if (abs >= 1e9) return `${sign}${(abs / 1e9).toFixed(2)}B`
@@ -58,14 +58,14 @@ export function fmtCompact(n: number | null | undefined): string {
 }
 
 export function fmtPct(n: number | null | undefined, showPlus = true): string {
-  if (n === null || n === undefined || !Number.isFinite(n)) return '—'
+  if (n === null || n === undefined || !Number.isFinite(n)) return '--'
   const prefix = n > 0 && showPlus ? '+' : ''
   const decimals = Math.abs(n) >= 100 ? 0 : Math.abs(n) >= 10 ? 1 : 2
   return `${prefix}${n.toFixed(decimals)}%`
 }
 
 export function fmtPrice(n: number | null | undefined): string {
-  if (n === null || n === undefined || !Number.isFinite(n)) return '—'
+  if (n === null || n === undefined || !Number.isFinite(n)) return '--'
   if (n === 0) return '$0.00'
   if (n >= 1000) return `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
   if (n >= 1) return `$${n.toFixed(3)}`
@@ -74,8 +74,8 @@ export function fmtPrice(n: number | null | undefined): string {
   return `$${n.toExponential(2)}`
 }
 
-export function fmtRatio(n: number | null | undefined, suffix = '×'): string {
-  if (n === null || n === undefined || !Number.isFinite(n)) return '—'
+export function fmtRatio(n: number | null | undefined, suffix = 'x'): string {
+  if (n === null || n === undefined || !Number.isFinite(n)) return '--'
   if (n >= 1000) return `${fmtCompact(n)}${suffix}`
   if (n >= 100) return `${Math.round(n)}${suffix}`
   if (n >= 10) return `${n.toFixed(1)}${suffix}`

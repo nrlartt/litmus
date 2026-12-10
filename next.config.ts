@@ -13,7 +13,6 @@ const SOLANA_ACTION_HEADERS = [
 ]
 
 const nextConfig: NextConfig = {
-  output: 'standalone',
   allowedDevOrigins: ['127.0.0.1', 'localhost'],
   devIndicators: false,
   images: {

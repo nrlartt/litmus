@@ -5,6 +5,7 @@ import type { SearchTokenResult } from '@/src/lib/forensics/types'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
+import { CoinGeckoAttribution } from './CoinGeckoAttribution'
 
 interface MastheadProps {
   solSpot?: {
@@ -13,10 +14,10 @@ interface MastheadProps {
     marketCapUsd: number
   }
   asOf?: string
-  activePath?: 'pulse' | 'token' | 'methodology'
+  activePath?: 'wire' | 'token' | 'compare' | 'wallet' | 'methodology'
 }
 
-export function Masthead({ solSpot, asOf, activePath = 'pulse' }: MastheadProps) {
+export function Masthead({ solSpot, asOf, activePath = 'wire' }: MastheadProps) {
   const router = useRouter()
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchTokenResult[]>([])
@@ -83,7 +84,14 @@ export function Masthead({ solSpot, asOf, activePath = 'pulse' }: MastheadProps)
 
   const utcStamp = asOf
     ? new Date(asOf).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
-    : 'LIVE EDITION'
+    : 'LIVE WIRE'
+
+  const navLinks: Array<{ id: MastheadProps['activePath']; href: string; label: string }> = [
+    { id: 'wire', href: '/', label: "Today's Desk" },
+    { id: 'compare', href: '/compare', label: 'Compare' },
+    { id: 'wallet', href: '/wallet', label: 'Wallet Check' },
+    { id: 'methodology', href: '/methodology', label: 'Methodology' },
+  ]
 
   return (
     <header className="border-b border-[#DDD7CA] bg-[#FDFBF7]">
@@ -91,10 +99,11 @@ export function Masthead({ solSpot, asOf, activePath = 'pulse' }: MastheadProps)
       <div className="border-b border-[#DDD7CA]/70 bg-[#F6F3EC] px-4 py-1.5 text-[11px] text-[#5C5952] sm:px-8">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <span className="font-mono-tabular font-medium uppercase tracking-wider text-[#141412]">
-              Solana Flow Forensics
+            <span className="inline-flex items-center gap-1.5 font-mono-tabular font-semibold uppercase tracking-wider text-[#141412]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#0E7650]" />
+              Solana Market Wire
             </span>
-            <span className="hidden sm:inline text-[#DDD7CA]">|</span>
+            <span className="hidden text-[#DDD7CA] sm:inline">|</span>
             <span className="font-mono-tabular hidden sm:inline">{utcStamp}</span>
           </div>
           <div className="flex items-center gap-4 font-mono-tabular">
@@ -106,56 +115,42 @@ export function Masthead({ solSpot, asOf, activePath = 'pulse' }: MastheadProps)
                 </span>
               </span>
             )}
-            <a
-              href="https://www.coingecko.com"
-              target="_blank"
-              rel="noreferrer"
-              className="hover:text-[#141412] underline decoration-[#DDD7CA] underline-offset-2"
-            >
-              Data: CoinGecko API
-            </a>
+            <CoinGeckoAttribution compact />
           </div>
         </div>
       </div>
 
       {/* Main Masthead */}
-      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:px-8 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-baseline justify-between gap-4">
+      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3.5 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-baseline justify-between gap-4">
           <Link href="/" className="group flex items-baseline gap-2.5 shrink-0">
             <span className="font-serif-display text-3xl font-bold tracking-tight text-[#141412]">
               LITMUS
             </span>
-            <span className="hidden text-xs font-medium uppercase tracking-[0.2em] text-[#5C5952] group-hover:text-[#141412] sm:inline">
-              Solana Desk
+            <span className="hidden text-[11px] font-semibold uppercase tracking-[0.2em] text-[#5C5952] group-hover:text-[#141412] sm:inline">
+              Flow Desk
             </span>
           </Link>
 
-          <nav className="flex items-center gap-4 text-xs font-medium sm:gap-5 sm:text-sm shrink-0">
-            <Link
-              href="/"
-              className={
-                activePath === 'pulse'
-                  ? 'border-b-2 border-[#141412] pb-0.5 text-[#141412]'
-                  : 'text-[#5C5952] hover:text-[#141412]'
-              }
-            >
-              Daily Edition
-            </Link>
-            <Link
-              href="/methodology"
-              className={
-                activePath === 'methodology'
-                  ? 'border-b-2 border-[#141412] pb-0.5 text-[#141412]'
-                  : 'text-[#5C5952] hover:text-[#141412]'
-              }
-            >
-              Methodology
-            </Link>
+          <nav className="flex flex-wrap items-center gap-3.5 text-xs font-medium sm:gap-5 sm:text-sm">
+            {navLinks.map(n => (
+              <Link
+                key={n.id}
+                href={n.href}
+                className={
+                  activePath === n.id
+                    ? 'border-b-2 border-[#141412] pb-0.5 font-semibold text-[#141412]'
+                    : 'text-[#5C5952] hover:text-[#141412]'
+                }
+              >
+                {n.label}
+              </Link>
+            ))}
           </nav>
         </div>
 
         {/* Live Search Combobox */}
-        <div ref={containerRef} className="relative w-full md:w-[400px]">
+        <div ref={containerRef} className="relative w-full lg:w-[380px]">
           <form onSubmit={onSubmit} className="flex items-center">
             <input
               type="text"
@@ -164,7 +159,7 @@ export function Masthead({ solSpot, asOf, activePath = 'pulse' }: MastheadProps)
               onFocus={() => {
                 if (results.length > 0) setOpen(true)
               }}
-              placeholder="Audit Solana symbol or paste mint address…"
+              placeholder="Audit Solana symbol or paste mint address..."
               aria-label="Search Solana token or mint address"
               className="w-full rounded-l border border-[#DDD7CA] bg-[#F6F3EC] px-3.5 py-2 text-sm text-[#141412] placeholder-[#5C5952] focus:border-[#141412] focus:bg-white focus:outline-none"
             />
@@ -172,7 +167,7 @@ export function Masthead({ solSpot, asOf, activePath = 'pulse' }: MastheadProps)
               type="submit"
               className="rounded-r border border-l-0 border-[#141412] bg-[#141412] px-4 py-2 text-sm font-semibold text-[#FDFBF7] transition hover:bg-[#2a2a26]"
             >
-              {loading ? '…' : 'Audit'}
+              {loading ? '...' : 'Audit'}
             </button>
           </form>
 
@@ -185,7 +180,7 @@ export function Masthead({ solSpot, asOf, activePath = 'pulse' }: MastheadProps)
                   onClick={() => setOpen(false)}
                   className="flex items-center justify-between border-b border-[#DDD7CA]/60 px-3.5 py-2.5 text-sm hover:bg-[#F6F3EC] last:border-b-0"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     {item.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -201,14 +196,14 @@ export function Masthead({ solSpot, asOf, activePath = 'pulse' }: MastheadProps)
                     <div className="min-w-0">
                       <div className="truncate font-semibold text-[#141412]">
                         {item.symbol}{' '}
-                        <span className="font-normal text-[#5C5952]">· {item.name}</span>
+                        <span className="font-normal text-[#5C5952]">| {item.name}</span>
                       </div>
                       <div className="font-mono-tabular truncate text-[11px] text-[#5C5952]">
                         {item.mint}
                       </div>
                     </div>
                   </div>
-                  <div className="text-right font-mono-tabular text-xs shrink-0 pl-2">
+                  <div className="font-mono-tabular shrink-0 pl-2 text-right text-xs">
                     <div className="font-semibold text-[#141412]">{fmtPrice(item.priceUsd)}</div>
                     <div className="text-[#5C5952]">Vol {fmtUsd(item.volume24h)}</div>
                   </div>

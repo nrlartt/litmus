@@ -4,16 +4,20 @@ import { clamp, fmtCompact, fmtPct, fmtRatio, fmtUsd } from './format'
 import type {
   DivergenceLabel,
   DivergencePoint,
+  HoldingClassification,
   LiquidityVenue,
   OrderflowCohort,
   PoolSignal,
   PoolSignalInput,
-  PulseSummary,
   RawDossierInput,
   RegimeId,
   SlippageTier,
   TokenDossier,
   TreasurySummary,
+  WalletHoldingAudit,
+  WalletHoldingInput,
+  WalletRiskReport,
+  WireSummary,
 } from './types'
 
 export const REGIME_META: Record<
@@ -87,28 +91,20 @@ export function computePoolQuickIntegrity(input: PoolSignalInput): PoolSignal {
   const totalTxs = Math.max(0, input.buys24h + input.sells24h)
   const traders = Math.max(1, input.uniqueTraders24h)
   const txsPerTrader = totalTxs > 0 ? totalTxs / traders : 1
-  const turnover24h = input.reserveUsd > 0 ? input.volume24h / input.reserveUsd : input.volume24h > 0 ? 999 : 0
+  const turnover24h =
+    input.reserveUsd > 0 ? input.volume24h / input.reserveUsd : input.volume24h > 0 ? 999 : 0
 
   const buyerTotal = input.buyers24h + input.sellers24h
   const buySellBalance =
     buyerTotal > 0 ? clamp(1 - Math.abs(input.buyers24h - input.sellers24h) / buyerTotal, 0, 1) : 0.5
 
-  // 1) Breadth score (35%): penalizes repetitive bot churn above ~3.5 txs/trader
   const breadthScore = clamp(100 - Math.max(0, txsPerTrader - 3.2) * 4.1, 0, 100)
-
-  // 2) Liquidity depth (25%): log scale from $10k (0) to $10M+ (100)
   const logLiq = input.reserveUsd > 1 ? Math.log10(input.reserveUsd) : 0
   const liquidityScore = clamp(((logLiq - 4) / 3) * 100, 0, 100)
-
-  // 3) Turnover sanity (20%): moderate turnover (0.2x-6x) healthy; >18x signals thin-book or churn
   const turnoverPenalty = Math.max(0, turnover24h - 5) * 2.7
   const turnoverScore = clamp(100 - turnoverPenalty, 0, 100)
-
-  // 4) Trader breadth count (10%): log scale from 20 traders (0) to 15k+ traders (100)
   const logTraders = input.uniqueTraders24h > 1 ? Math.log10(input.uniqueTraders24h) : 0
   const traderCountScore = clamp(((logTraders - 1.3) / 2.8) * 100, 0, 100)
-
-  // 5) Two-sided participation (10%)
   const balanceScore = buySellBalance * 100
 
   const quickScore = Math.round(
@@ -131,7 +127,8 @@ export function computePoolQuickIntegrity(input: PoolSignalInput): PoolSignal {
   } else if (quickScore >= 68 && input.uniqueTraders24h >= 250) {
     regime = 'ORGANIC_CONVICTION'
   } else if (quickScore >= 46) {
-    regime = input.priceChange24h <= -10 && buySellBalance < 0.5 ? 'WHALE_DISTRIBUTION' : 'CROWDED_MOMENTUM'
+    regime =
+      input.priceChange24h <= -10 && buySellBalance < 0.5 ? 'WHALE_DISTRIBUTION' : 'CROWDED_MOMENTUM'
   } else {
     regime = txsPerTrader > 9 ? 'MIRAGE_WASH_RISK' : 'THIN_BOOK_PUMP'
   }
@@ -159,19 +156,22 @@ function formatShortDate(tsMs: number, intraday: boolean): string {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
-export function buildPulseNarrative(
+export function buildWireNarrative(
   pools: PoolSignal[],
   rwaPools: PoolSignal[],
   treasury: TreasurySummary | null,
-): PulseSummary {
+): WireSummary {
   const totalAuditedVolume24h = pools.reduce((s, p) => s + p.volume24h, 0)
   const organicPools = pools.filter(p => p.regime === 'ORGANIC_CONVICTION')
   const miragePools = pools.filter(
     p => p.regime === 'MIRAGE_WASH_RISK' || p.regime === 'THIN_BOOK_PUMP',
   )
-  const organicVol = organicPools.reduce((s, p) => s + p.volume24h, 0)
+  const organicVolumeUsd = organicPools.reduce((s, p) => s + p.volume24h, 0)
+  const mirageVolumeUsd = miragePools.reduce((s, p) => s + p.volume24h, 0)
+  const crowdedVolumeUsd = Math.max(0, totalAuditedVolume24h - organicVolumeUsd - mirageVolumeUsd)
+
   const organicVolumeSharePct =
-    totalAuditedVolume24h > 0 ? (organicVol / totalAuditedVolume24h) * 100 : 0
+    totalAuditedVolume24h > 0 ? (organicVolumeUsd / totalAuditedVolume24h) * 100 : 0
 
   const sortedTxs = [...pools].map(p => p.txsPerTrader).sort((a, b) => a - b)
   const medianTxsPerTrader =
@@ -180,32 +180,35 @@ export function buildPulseNarrative(
   const topMirage = [...miragePools].sort((a, b) => b.volume24h - a.volume24h)[0]
   const topOrganic = [...organicPools].sort((a, b) => b.volume24h - a.volume24h)[0]
 
-  let headline = `Auditing ${pools.length} live Solana liquidity hubs covering ${fmtUsd(totalAuditedVolume24h)} in 24h flow.`
+  let headline = `${pools.length} Solana spot markets moved ${fmtUsd(totalAuditedVolume24h)} over 24h.`
   if (miragePools.length > 0 && organicPools.length > 0) {
-    headline = `${organicVolumeSharePct.toFixed(0)}% of audited Solana DEX volume passes organic breadth checks; ${miragePools.length} high-churn venues flagged.`
+    headline = `Only ${organicVolumeSharePct.toFixed(0)}% of top Solana DEX turnover came from wide wallet participation.`
   } else if (organicPools.length === pools.length && pools.length > 0) {
-    headline = `Broad spot participation across top Solana venues with ${fmtRatio(medianTxsPerTrader)} median trades per wallet.`
+    headline = `Broad wallet participation holds across ${pools.length} top Solana pools (${fmtRatio(medianTxsPerTrader)} median churn).`
   }
 
   const parts: string[] = []
   if (topOrganic) {
     parts.push(
-      `${topOrganic.symbol} leads organic flow (${fmtUsd(topOrganic.volume24h)} across ${fmtCompact(topOrganic.uniqueTraders24h)} traders)`,
+      `${topOrganic.symbol} topped genuine breadth with ${fmtUsd(topOrganic.volume24h)} across ${fmtCompact(topOrganic.uniqueTraders24h)} unique traders`,
     )
   }
   if (topMirage) {
     parts.push(
-      `${topMirage.symbol} exhibits ${fmtRatio(topMirage.txsPerTrader)} trades/wallet churn`,
+      `${topMirage.symbol} logged ${fmtRatio(topMirage.txsPerTrader)} trades per wallet across ${fmtUsd(topMirage.volume24h)}`,
     )
   }
   if (treasury && treasury.totalHoldingsSol > 0) {
     parts.push(
-      `${treasury.companies.length} public treasuries hold ${fmtCompact(treasury.totalHoldingsSol)} SOL`,
+      `${treasury.companies.length} listed companies hold ${fmtCompact(treasury.totalHoldingsSol)} SOL`,
     )
   }
 
   return {
     totalAuditedVolume24h,
+    organicVolumeUsd,
+    crowdedVolumeUsd,
+    mirageVolumeUsd,
     organicVolumeSharePct,
     mirageAlertCount: miragePools.length,
     organicCount: organicPools.length,
@@ -214,13 +217,12 @@ export function buildPulseNarrative(
     headline,
     subhead:
       parts.length > 0
-        ? `${parts.join('; ')}.`
-        : 'Real-time wash-flow separation powered by CoinGecko Onchain API & Solana Mainnet RPC.',
+        ? `${parts.join('. ')}.`
+        : 'Live cross-pool tape check across Solana liquidity venues.',
   }
 }
 
 export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
-  // 1. Liquidity & Venues
   const totalReserveUsd = raw.pools.reduce((s, p) => s + p.reserveUsd, 0)
   const totalPoolVolume24h = raw.pools.reduce((s, p) => s + p.volume24h, 0)
   const primaryPool = [...raw.pools].sort((a, b) => b.reserveUsd - a.reserveUsd)[0]
@@ -259,7 +261,6 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
     aggregatedImpactPct: constantProductImpactPct(tradeUsd, totalReserveUsd),
   }))
 
-  // Weighted pool churn & unique traders across all discovered pools
   let weightedTxsPerTrader = 1
   if (totalPoolVolume24h > 0) {
     let sumWeight = 0
@@ -275,7 +276,6 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
   }
   const uniqueTraders24h = raw.pools.reduce((s, p) => s + p.uniqueTraders24h, 0)
 
-  // 2. Orderflow & Trade Cohort Tape
   const walletVolume = new Map<string, number>()
   let anomalousCount = 0
   let totalBuyUsd = 0
@@ -294,7 +294,7 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
     active: {
       id: 'active',
       label: 'Active',
-      rangeLabel: '$250 – $2.5k',
+      rangeLabel: '$250 - $2.5k',
       buyUsd: 0,
       sellUsd: 0,
       netUsd: 0,
@@ -303,7 +303,7 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
     shark: {
       id: 'shark',
       label: 'Shark',
-      rangeLabel: '$2.5k – $25k',
+      rangeLabel: '$2.5k - $25k',
       buyUsd: 0,
       sellUsd: 0,
       netUsd: 0,
@@ -362,20 +362,19 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
   const sharkNet = buckets.shark.buyUsd - buckets.shark.sellUsd
   const largeNet = whaleNet + sharkNet
   const retailNet = buckets.retail.buyUsd - buckets.retail.sellUsd
-  let orderflowSummaryLine = `Balanced tape with ${fmtUsd(netFlowUsd)} net flow across ${sampleSize} recent trades.`
+  let orderflowSummaryLine = `Balanced orderbook with ${fmtUsd(netFlowUsd)} net flow across ${sampleSize} prints.`
   if (sampleSize === 0) {
     orderflowSummaryLine = 'Recent trade tape unavailable for this mint.'
   } else if (largeNet < -5000 && retailNet > 500) {
-    orderflowSummaryLine = `Sharks & whales net-sold ${fmtUsd(largeNet)} while retail absorbed +${fmtUsd(retailNet)} across ${sampleSize} trades.`
+    orderflowSummaryLine = `Large wallets net-sold ${fmtUsd(largeNet)} while retail tickets added +${fmtUsd(retailNet)} across ${sampleSize} prints.`
   } else if (largeNet > 5000 && retailNet < -500) {
-    orderflowSummaryLine = `Larger tickets accumulated +${fmtUsd(largeNet)} into retail selling (${fmtUsd(retailNet)}) across ${sampleSize} trades.`
+    orderflowSummaryLine = `Large tickets accumulated +${fmtUsd(largeNet)} against retail selling (${fmtUsd(retailNet)}) across ${sampleSize} prints.`
   } else if (netFlowUsd >= 0) {
-    orderflowSummaryLine = `Buyers lead recent tape by +${fmtUsd(netFlowUsd)} across ${uniqueWallets} unique wallets.`
+    orderflowSummaryLine = `Buyers hold +${fmtUsd(netFlowUsd)} net edge across ${uniqueWallets} wallets.`
   } else {
-    orderflowSummaryLine = `Sellers outweigh buyers by ${fmtUsd(netFlowUsd)} across ${uniqueWallets} unique wallets.`
+    orderflowSummaryLine = `Sellers hold ${fmtUsd(netFlowUsd)} net edge across ${uniqueWallets} wallets.`
   }
 
-  // 3. Divergence: Daily 30d vs Intraday 48h fallback
   const holderByDay = new Map<string, number>()
   for (const h of raw.holdersSeries) {
     holderByDay.set(isoDateKey(h.ts), h.holders)
@@ -396,7 +395,8 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
 
   let priceChangePct = raw.priceChange24h
   if (points.length >= 2 && points[0].priceUsd > 0) {
-    priceChangePct = ((points[points.length - 1].priceUsd - points[0].priceUsd) / points[0].priceUsd) * 100
+    priceChangePct =
+      ((points[points.length - 1].priceUsd - points[0].priceUsd) / points[0].priceUsd) * 100
   }
 
   const holderPoints = points.filter((p): p is DivergencePoint & { holders: number } => p.holders !== null)
@@ -422,7 +422,6 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
     else if (priceChangePct < -5 && holderChangePct <= -1) divergenceLabel = 'Distribution'
   }
 
-  // 4. Five Forensic Sub-Scores (0..100, skip null cleanly)
   const breadthSub =
     raw.pools.length > 0 || sampleSize > 0
       ? Math.round(
@@ -476,7 +475,6 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
     let scoreAcc = 0
     let wAcc = 0
     if (raw.distribution.top10Pct !== null) {
-      // In Solana DEX pools, LP vaults often hold 15-35%, so <= 40% is clean; > 75% is concentrated
       const top10Score = clamp(100 - Math.max(0, raw.distribution.top10Pct - 35) * 1.8, 10, 100)
       scoreAcc += top10Score * 0.45
       wAcc += 0.45
@@ -512,7 +510,6 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
       ? Math.round(activeParts.reduce((s, p) => s + p.score * p.weight, 0) / totalWeight)
       : 50
 
-  // 5. Regime classification
   let regime: RegimeId
   if (
     weightedTxsPerTrader >= 22 ||
@@ -525,7 +522,11 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
     regime = 'THIN_BOOK_PUMP'
   } else if (divergenceLabel === 'Stealth Base' && integrityScore >= 52) {
     regime = 'STEALTH_ACCUMULATION'
-  } else if (largeNet < -15_000 && retailNet > 1000 && (raw.priceChange24h < 0 || divergenceLabel === 'Distribution')) {
+  } else if (
+    largeNet < -15_000 &&
+    retailNet > 1000 &&
+    (raw.priceChange24h < 0 || divergenceLabel === 'Distribution')
+  ) {
     regime = 'WHALE_DISTRIBUTION'
   } else if (integrityScore >= 67) {
     regime = 'ORGANIC_CONVICTION'
@@ -534,33 +535,31 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
   }
 
   const regimeLabel = REGIME_META[regime].label
-
-  // 6. Sharp deterministic headline & thesis
   const symbol = raw.symbol || 'TOKEN'
   const windowStr = useDaily ? `${points.length}d` : '48h'
-  let headline = `${symbol} posts ${integrityScore}/100 flow integrity (${regimeLabel}).`
+
+  let headline = `${symbol} scores ${integrityScore}/100 flow integrity (${regimeLabel}).`
   if (regime === 'MIRAGE_WASH_RISK') {
-    headline = `${symbol} flashes Mirage Wash Risk: ${fmtRatio(weightedTxsPerTrader)} trades per wallet.`
+    headline = `${symbol} flags Mirage Wash Risk at ${fmtRatio(weightedTxsPerTrader)} trades per wallet.`
   } else if (regime === 'THIN_BOOK_PUMP') {
-    headline = `${symbol} shows Thin-Book Pump dynamics on ${fmtUsd(totalReserveUsd)} depth.`
+    headline = `${symbol} runs on a thin book with ${fmtUsd(totalReserveUsd)} total pool depth.`
   } else if (regime === 'STEALTH_ACCUMULATION') {
-    headline = `${symbol} draws stealth holder growth despite ${fmtPct(priceChangePct)} price pullback.`
+    headline = `${symbol} adds holders steadily even after a ${fmtPct(priceChangePct)} price pullback.`
   } else if (regime === 'WHALE_DISTRIBUTION') {
-    headline = `${symbol} shows whale net selling into smaller-ticket demand.`
+    headline = `${symbol} sees large-wallet net selling into retail buys.`
   } else if (regime === 'ORGANIC_CONVICTION') {
-    headline = `${symbol} demonstrates broad organic conviction across ${venues.length || 1} Solana DEX venue${venues.length === 1 ? '' : 's'}.`
+    headline = `${symbol} shows healthy two-sided spot breadth across ${venues.length || 1} Solana DEX venue${venues.length === 1 ? '' : 's'}.`
   }
 
   const holderPhrase =
     holderChangePct !== null
-      ? `Holder count shifted ${fmtPct(holderChangePct)} over ${windowStr} against a ${fmtPct(priceChangePct)} price move (${divergenceLabel}).`
-      : `Price moved ${fmtPct(priceChangePct)} over ${windowStr}; live holder history is still forming.`
+      ? `Holders moved ${fmtPct(holderChangePct)} over ${windowStr} against a ${fmtPct(priceChangePct)} price shift (${divergenceLabel}).`
+      : `Price moved ${fmtPct(priceChangePct)} over ${windowStr}; holder series is still building.`
 
   const impact50k = slippage.find(s => s.tradeUsd === 50_000)?.aggregatedImpactPct ?? 0
-  const liqPhrase = `Across ${raw.pools.length} pool${raw.pools.length === 1 ? '' : 's'} totaling ${fmtUsd(totalReserveUsd)} liquidity, a $50K exit models ${impact50k.toFixed(2)}% aggregated impact.`
+  const liqPhrase = `Across ${raw.pools.length} pool${raw.pools.length === 1 ? '' : 's'} holding ${fmtUsd(totalReserveUsd)}, a $50K sell moves price ${impact50k.toFixed(2)}%.`
   const thesis = `${holderPhrase} ${orderflowSummaryLine} ${liqPhrase}`
 
-  // Deterministic 12-hex snapshot fingerprint + SPL Memo payload (<= 110 bytes)
   const digestInput = `${raw.mint}|${integrityScore}|${regime}|${Math.round(totalPoolVolume24h)}|${Math.round(totalReserveUsd)}|${raw.holderCount ?? 0}`
   const snapshotHash = bytesToHex(sha256(new TextEncoder().encode(digestInput))).slice(0, 12)
   const memoPayload = `LITMUS|v1|${raw.mint.slice(0, 8)}|${integrityScore}|${regime}|${snapshotHash}`
@@ -597,6 +596,7 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
       uniqueTraders24h,
       turnover24h,
     },
+    windows: raw.windows ?? [],
     divergence: {
       mode,
       priceChangePct,
@@ -655,5 +655,118 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
       twitter: raw.links.twitter,
       solscan: `https://solscan.io/token/${raw.mint}`,
     },
+  }
+}
+
+export function computeWalletRiskReport(raw: {
+  address: string
+  asOf: string
+  reportedTotalUsd: number
+  holdingsCount: number
+  items: WalletHoldingInput[]
+}): WalletRiskReport {
+  const sumItemsUsd = raw.items.reduce((s, x) => s + x.valueUsd, 0)
+  const denominator = Math.max(1, raw.reportedTotalUsd, sumItemsUsd)
+
+  let coreValueUsd = 0
+  let organicValueUsd = 0
+  let crowdedValueUsd = 0
+  let mirageValueUsd = 0
+  let weightedScoreAcc = 0
+  let scoredWeightAcc = 0
+  let weightedSlipAcc = 0
+
+  const holdings: WalletHoldingAudit[] = [...raw.items]
+    .sort((a, b) => b.valueUsd - a.valueUsd)
+    .map(item => {
+      const weightPct = (item.valueUsd / denominator) * 100
+      const pool = item.poolSignal ?? null
+      const reserve = Math.max(item.totalReserveUsd ?? 0, pool?.reserveUsd ?? 0)
+      const exitSlippagePct = constantProductImpactPct(item.valueUsd, reserve)
+
+      let classification: HoldingClassification = 'unrated'
+      let quickScore: number | null = pool?.quickScore ?? null
+      let regime: RegimeId | null = pool?.regime ?? null
+      const txsPerTrader: number | null = pool?.txsPerTrader ?? null
+
+      if (item.isNativeOrStable) {
+        classification = 'core'
+        quickScore = 95
+        regime = 'ORGANIC_CONVICTION'
+        coreValueUsd += item.valueUsd
+      } else if (pool) {
+        if (pool.regime === 'MIRAGE_WASH_RISK' || pool.regime === 'THIN_BOOK_PUMP') {
+          classification = 'mirage'
+          mirageValueUsd += item.valueUsd
+        } else if (pool.regime === 'ORGANIC_CONVICTION' || pool.regime === 'STEALTH_ACCUMULATION') {
+          classification = 'organic'
+          organicValueUsd += item.valueUsd
+        } else {
+          classification = 'crowded'
+          crowdedValueUsd += item.valueUsd
+        }
+      } else if (reserve > 0 && reserve < 50_000 && item.valueUsd > 250) {
+        classification = 'mirage'
+        quickScore = 30
+        mirageValueUsd += item.valueUsd
+      } else {
+        classification = 'unrated'
+      }
+
+      if (quickScore !== null && item.valueUsd > 0) {
+        weightedScoreAcc += quickScore * item.valueUsd
+        scoredWeightAcc += item.valueUsd
+      }
+      if (item.valueUsd > 0) {
+        weightedSlipAcc += exitSlippagePct * item.valueUsd
+      }
+
+      return {
+        mint: item.mint,
+        symbol: item.symbol,
+        name: item.name,
+        balance: item.balance,
+        priceUsd: item.priceUsd,
+        valueUsd: item.valueUsd,
+        portfolioWeightPct: weightPct,
+        priceChange24h: item.priceChange24h,
+        totalReserveUsd: reserve,
+        quickScore,
+        regime,
+        txsPerTrader,
+        classification,
+        exitSlippagePct,
+      }
+    })
+
+  const portfolioScore =
+    scoredWeightAcc > 0 ? Math.round(clamp(weightedScoreAcc / scoredWeightAcc, 0, 100)) : 50
+  const avgExitImpactPct = sumItemsUsd > 0 ? weightedSlipAcc / sumItemsUsd : 0
+  const mirageExposurePct = (mirageValueUsd / denominator) * 100
+
+  let headline = `${holdings.length} active Solana positions valued at ${fmtUsd(raw.reportedTotalUsd)} with a ${portfolioScore}/100 liquidity score.`
+  if (raw.reportedTotalUsd < 1 && holdings.length === 0) {
+    headline = 'No priced SPL token balances detected on Solana for this wallet.'
+  } else if (mirageExposurePct >= 25) {
+    headline = `${mirageExposurePct.toFixed(0)}% of wallet value (${fmtUsd(mirageValueUsd)}) sits in mirage-churn or thin-liquidity pools.`
+  } else if (coreValueUsd + organicValueUsd >= denominator * 0.75) {
+    headline = `Clean portfolio allocation: ${(((coreValueUsd + organicValueUsd) / denominator) * 100).toFixed(0)}% sits in SOL, stables, or high-breadth organic pools.`
+  }
+
+  return {
+    address: raw.address,
+    asOf: raw.asOf,
+    totalValueUsd: raw.reportedTotalUsd,
+    auditedValueUsd: sumItemsUsd,
+    holdingsCount: raw.holdingsCount,
+    portfolioScore,
+    coreValueUsd,
+    organicValueUsd,
+    crowdedValueUsd,
+    mirageValueUsd,
+    mirageExposurePct,
+    avgExitImpactPct,
+    headline,
+    holdings,
   }
 }

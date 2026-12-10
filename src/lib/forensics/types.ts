@@ -68,8 +68,11 @@ export interface CategoryFlow {
   change24hPct: number
 }
 
-export interface PulseSummary {
+export interface WireSummary {
   totalAuditedVolume24h: number
+  organicVolumeUsd: number
+  crowdedVolumeUsd: number
+  mirageVolumeUsd: number
   organicVolumeSharePct: number
   mirageAlertCount: number
   organicCount: number
@@ -79,14 +82,14 @@ export interface PulseSummary {
   subhead: string
 }
 
-export interface PulseEdition {
+export interface WireEdition {
   asOf: string
   solSpot: {
     priceUsd: number
     change24h: number
     marketCapUsd: number
   }
-  summary: PulseSummary
+  summary: WireSummary
   pools: PoolSignal[]
   rwaPools: PoolSignal[]
   treasury: TreasurySummary | null
@@ -155,6 +158,19 @@ export interface TopHolderEntry {
   valueUsd: number | null
 }
 
+export interface TimeframeSnapshot {
+  window: 'm5' | 'm15' | 'h1' | 'h6' | 'h24'
+  label: string
+  buys: number
+  sells: number
+  buyers: number
+  sellers: number
+  uniqueTraders: number
+  volumeUsd: number
+  priceChangePct: number | null
+  txsPerTrader: number
+}
+
 export interface RawTradeInput {
   txHash: string
   timestamp: string
@@ -211,6 +227,7 @@ export interface RawDossierInput {
   trades: RawTradeInput[]
   topHolders: TopHolderEntry[]
   pools: RawPoolInput[]
+  windows?: TimeframeSnapshot[]
   onChain: SolanaMintVerification
 }
 
@@ -246,6 +263,7 @@ export interface TokenDossier {
     uniqueTraders24h: number
     turnover24h: number
   }
+  windows: TimeframeSnapshot[]
   divergence: {
     mode: 'daily_30d' | 'intraday_48h'
     priceChangePct: number
@@ -313,4 +331,53 @@ export interface SearchTokenResult {
   volume24h: number
   reserveUsd: number
   dexId: string
+}
+
+export type HoldingClassification = 'core' | 'organic' | 'crowded' | 'mirage' | 'unrated'
+
+export interface WalletHoldingInput {
+  mint: string
+  symbol: string
+  name: string
+  balance: number
+  priceUsd: number
+  valueUsd: number
+  priceChange24h: number | null
+  totalReserveUsd: number | null
+  isNativeOrStable: boolean
+  poolSignal?: PoolSignal | null
+}
+
+export interface WalletHoldingAudit {
+  mint: string
+  symbol: string
+  name: string
+  balance: number
+  priceUsd: number
+  valueUsd: number
+  portfolioWeightPct: number
+  priceChange24h: number | null
+  totalReserveUsd: number
+  quickScore: number | null
+  regime: RegimeId | null
+  txsPerTrader: number | null
+  classification: HoldingClassification
+  exitSlippagePct: number
+}
+
+export interface WalletRiskReport {
+  address: string
+  asOf: string
+  totalValueUsd: number
+  auditedValueUsd: number
+  holdingsCount: number
+  portfolioScore: number
+  coreValueUsd: number
+  organicValueUsd: number
+  crowdedValueUsd: number
+  mirageValueUsd: number
+  mirageExposurePct: number
+  avgExitImpactPct: number
+  headline: string
+  holdings: WalletHoldingAudit[]
 }

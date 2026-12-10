@@ -24,21 +24,21 @@ const mono = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
   title: {
-    default: 'LITMUS — Solana Flow Forensics & Live Visual Publishing',
-    template: '%s — LITMUS',
+    default: 'LITMUS | Solana Flow Integrity & Visual Market Wire',
+    template: '%s | LITMUS',
   },
   description:
-    'Separating organic Solana market conviction from wash-flow mirage. Cross-pool forensics, whale-vs-retail orderflow, holder divergence, live embeddable charts, and Solana Actions.',
+    'Audit real Solana liquidity vs. wash churn, compare any two SPL tokens head-to-head, scan Solana wallet exposure, and publish live embeddable market graphics.',
   openGraph: {
-    title: 'LITMUS — Solana Flow Forensics',
+    title: 'LITMUS | Solana Market Wire',
     description:
-      'Live Solana wash-flow detection, holder divergence, exit slippage stress tests, and embeddable visual charts.',
-    images: ['/api/og/pulse'],
+      'Live Solana wash-flow detection, holder divergence, wallet risk scanning, and embeddable charts.',
+    images: ['/api/og/wire'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'LITMUS — Solana Flow Forensics',
-    images: ['/api/og/pulse'],
+    title: 'LITMUS | Solana Market Wire',
+    images: ['/api/og/wire'],
   },
 }
 

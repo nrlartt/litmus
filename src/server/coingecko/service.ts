@@ -1,12 +1,20 @@
 import { isValidSolanaMint, toNum } from '@/src/lib/forensics/format'
-import { buildPulseNarrative, computePoolQuickIntegrity, computeTokenDossier } from '@/src/lib/forensics/scoring'
+import {
+  buildWireNarrative,
+  computePoolQuickIntegrity,
+  computeTokenDossier,
+  computeWalletRiskReport,
+} from '@/src/lib/forensics/scoring'
 import type {
   CategoryFlow,
   PoolSignal,
-  PulseEdition,
   SearchTokenResult,
+  TimeframeSnapshot,
   TokenDossier,
   TreasurySummary,
+  WalletHoldingInput,
+  WalletRiskReport,
+  WireEdition,
 } from '@/src/lib/forensics/types'
 import { z } from 'zod'
 import { dedupeInFlight, getFreshCache, getStaleCache, setCache } from '../cache'
@@ -22,12 +30,21 @@ import {
   TokenOhlcvResponseSchema,
   TokenTradesResponseSchema,
   TopHoldersResponseSchema,
+  WalletBalancesResponseSchema,
 } from './schemas'
 
 export class TokenNotFoundError extends Error {}
 export class InvalidMintError extends Error {}
 
-// Stablecoins and base-quote assets excluded from main alpha leaderboard unless explicitly inspected
+const CORE_OR_STABLE_MINTS = new Set([
+  '11111111111111111111111111111111',
+  'So11111111111111111111111111111111111111112',
+  'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+  'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB',
+  '2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo',
+  'USDSwr9ApdHk5bvJKMjzff41FfuX8bSxdKcR81vTwcA',
+])
+
 const SKIP_BASE_MINTS = new Set([
   'So11111111111111111111111111111111111111112',
   'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
@@ -108,9 +125,58 @@ function normalizePoolSignals(
   return out
 }
 
-export async function getMarketPulse(): Promise<PulseEdition> {
-  const cacheKey = 'litmus:pulse:v1'
-  const fresh = await getFreshCache<PulseEdition>(cacheKey)
+function aggregateTimeframes(pools: z.infer<typeof PoolsListResponseSchema>['data']): TimeframeSnapshot[] {
+  const keys: Array<{ key: TimeframeSnapshot['window']; label: string }> = [
+    { key: 'm5', label: '5m' },
+    { key: 'm15', label: '15m' },
+    { key: 'h1', label: '1h' },
+    { key: 'h6', label: '6h' },
+    { key: 'h24', label: '24h' },
+  ]
+  const topPool = [...pools].sort(
+    (a, b) => (toNum(b.attributes.reserve_in_usd) ?? 0) - (toNum(a.attributes.reserve_in_usd) ?? 0),
+  )[0]
+
+  return keys.map(({ key, label }) => {
+    let buys = 0
+    let sells = 0
+    let buyers = 0
+    let sellers = 0
+    let uniqueTraders = 0
+    let volumeUsd = 0
+
+    for (const p of pools) {
+      const tx = p.attributes.transactions?.[key]
+      buys += tx?.buys ?? 0
+      sells += tx?.sells ?? 0
+      buyers += tx?.buyers ?? 0
+      sellers += tx?.sellers ?? 0
+      uniqueTraders += tx?.unique_traders ?? 0
+      volumeUsd += toNum(p.attributes.volume_usd?.[key]) ?? 0
+    }
+
+    const totalTxs = buys + sells
+    const txsPerTrader = uniqueTraders > 0 ? totalTxs / uniqueTraders : totalTxs > 0 ? 1 : 0
+    const priceChangePct = topPool ? toNum(topPool.attributes.price_change_percentage?.[key]) : null
+
+    return {
+      window: key,
+      label,
+      buys,
+      sells,
+      buyers,
+      sellers,
+      uniqueTraders,
+      volumeUsd,
+      priceChangePct,
+      txsPerTrader,
+    }
+  })
+}
+
+export async function getMarketWire(): Promise<WireEdition> {
+  const cacheKey = 'litmus:wire:v2'
+  const fresh = await getFreshCache<WireEdition>(cacheKey)
   if (fresh) return fresh.data
 
   try {
@@ -148,7 +214,6 @@ export async function getMarketPulse(): Promise<PulseEdition> {
       const trendingSignals = normalizePoolSignals(trendingRes, 'trending')
       const rwaRaw = normalizePoolSignals(rwaRes, 'rwa')
 
-      // Merge volume + trending pools deduplicated by mint, keeping the highest-reserve pool per mint
       const byMint = new Map<string, PoolSignal>()
       for (const item of [...trendingSignals, ...volumeSignals]) {
         const existing = byMint.get(item.mint)
@@ -162,7 +227,6 @@ export async function getMarketPulse(): Promise<PulseEdition> {
         .sort((a, b) => b.volume24h - a.volume24h)
         .slice(0, 32)
 
-      // Deduplicate RWA tokenized equity pools by pool address, keep top 12 by volume
       const rwaByPool = new Map<string, PoolSignal>()
       for (const r of rwaRaw) {
         if (!rwaByPool.has(r.poolAddress)) rwaByPool.set(r.poolAddress, r)
@@ -205,10 +269,10 @@ export async function getMarketPulse(): Promise<PulseEdition> {
         marketCapUsd: solRes?.market_data?.market_cap?.usd ?? 0,
       }
 
-      const edition: PulseEdition = {
+      const edition: WireEdition = {
         asOf: new Date().toISOString(),
         solSpot,
-        summary: buildPulseNarrative(pools, rwaPools, treasury),
+        summary: buildWireNarrative(pools, rwaPools, treasury),
         pools,
         rwaPools,
         treasury,
@@ -219,7 +283,7 @@ export async function getMarketPulse(): Promise<PulseEdition> {
       return edition
     })
   } catch (err) {
-    const stale = await getStaleCache<PulseEdition>(cacheKey)
+    const stale = await getStaleCache<WireEdition>(cacheKey)
     if (stale) return stale.data
     throw err
   }
@@ -231,7 +295,7 @@ export async function getTokenDossier(mint: string): Promise<TokenDossier> {
     throw new InvalidMintError('Invalid Solana SPL mint address')
   }
 
-  const cacheKey = `litmus:token:v1:${cleanMint}`
+  const cacheKey = `litmus:token:v2:${cleanMint}`
   const fresh = await getFreshCache<TokenDossier>(cacheKey)
   if (fresh) return fresh.data
 
@@ -285,8 +349,7 @@ export async function getTokenDossier(mint: string): Promise<TokenDossier> {
       const infoAttr = infoRes?.data?.attributes
       const primaryPool = poolsRaw[0]?.attributes
       const priceUsd =
-        toNum(primaryPool?.base_token_price_usd) ??
-        (dailyList.length > 0 ? dailyList[0][4] : 0)
+        toNum(primaryPool?.base_token_price_usd) ?? (dailyList.length > 0 ? dailyList[0][4] : 0)
       const priceChange24h = toNum(primaryPool?.price_change_percentage?.h24) ?? 0
       const marketCapUsd = toNum(primaryPool?.market_cap_usd)
       const fdvUsd = toNum(primaryPool?.fdv_usd)
@@ -361,6 +424,7 @@ export async function getTokenDossier(mint: string): Promise<TokenDossier> {
             marketCapUsd: toNum(a.market_cap_usd),
           }
         }),
+        windows: aggregateTimeframes(poolsRaw),
         onChain,
       })
 
@@ -375,6 +439,117 @@ export async function getTokenDossier(mint: string): Promise<TokenDossier> {
       throw new TokenNotFoundError(`No Solana market data found for ${cleanMint}`)
     }
     const stale = await getStaleCache<TokenDossier>(cacheKey)
+    if (stale) return stale.data
+    throw err
+  }
+}
+
+export async function getWalletRiskReport(address: string): Promise<WalletRiskReport> {
+  const cleanAddr = address.trim()
+  if (!isValidSolanaMint(cleanAddr)) {
+    throw new InvalidMintError('Invalid Solana wallet address')
+  }
+
+  const cacheKey = `litmus:wallet:v1:${cleanAddr}`
+  const fresh = await getFreshCache<WalletRiskReport>(cacheKey)
+  if (fresh) return fresh.data
+
+  try {
+    return await dedupeInFlight(cacheKey, async () => {
+      const balRes = await cgFetch(
+        `/onchain/wallets/${cleanAddr}/balances?networks=solana&per_page=20`,
+        WalletBalancesResponseSchema,
+        { timeoutMs: 9000, allow404: true },
+      )
+
+      const attr = balRes?.data?.attributes
+      const balances = (attr?.balances ?? []).filter(b => {
+        const val = toNum(b.value_usd) ?? 0
+        const amt = toNum(b.balance) ?? 0
+        return val > 0.01 || amt > 0
+      })
+
+      // Audit top 6 non-core SPL holdings via live pools endpoint in parallel
+      const candidates = balances
+        .filter(b => !CORE_OR_STABLE_MINTS.has(b.address) && (toNum(b.value_usd) ?? 0) >= 1)
+        .sort((a, b) => (toNum(b.value_usd) ?? 0) - (toNum(a.value_usd) ?? 0))
+        .slice(0, 6)
+
+      const poolByMint = new Map<string, PoolSignal>()
+      await Promise.all(
+        candidates.map(async c => {
+          const pRes = await cgFetch(
+            `/onchain/networks/solana/tokens/${c.address}/pools?page=1`,
+            PoolsListResponseSchema,
+            { allow404: true, timeoutMs: 6000 },
+          ).catch(() => null)
+          const topPool = pRes?.data?.[0]
+          if (!topPool) return
+          const a = topPool.attributes
+          const tx24 = a.transactions?.h24
+          const totalReserve = pRes.data.reduce(
+            (s, item) => s + (toNum(item.attributes.reserve_in_usd) ?? 0),
+            0,
+          )
+          const totalVol = pRes.data.reduce(
+            (s, item) => s + (toNum(item.attributes.volume_usd?.h24) ?? 0),
+            0,
+          )
+          const signal = computePoolQuickIntegrity({
+            mint: c.address,
+            poolAddress: a.address,
+            name: a.name,
+            symbol: c.symbol || a.name.split('/')[0]?.trim() || 'TOKEN',
+            imageUrl: null,
+            dexId: topPool.relationships?.dex?.data?.id ?? 'solana-dex',
+            category: 'volume',
+            priceUsd: toNum(a.base_token_price_usd) ?? (toNum(c.price_usd) ?? 0),
+            priceChange24h: toNum(a.price_change_percentage?.h24) ?? (toNum(c.h24_price_change_percentage) ?? 0),
+            volume24h: totalVol,
+            reserveUsd: totalReserve,
+            fdvUsd: toNum(a.fdv_usd),
+            marketCapUsd: toNum(a.market_cap_usd),
+            buys24h: tx24?.buys ?? 0,
+            sells24h: tx24?.sells ?? 0,
+            buyers24h: tx24?.buyers ?? 0,
+            sellers24h: tx24?.sellers ?? 0,
+            uniqueTraders24h: tx24?.unique_traders ?? 0,
+            poolCreatedAt: a.pool_created_at ?? null,
+          })
+          poolByMint.set(c.address, signal)
+        }),
+      )
+
+      const items: WalletHoldingInput[] = balances.map(b => {
+        const isNativeOrStable = CORE_OR_STABLE_MINTS.has(b.address) || b.token_type === 'native'
+        return {
+          mint: b.address,
+          symbol: b.symbol || b.name || 'TOKEN',
+          name: b.name || b.symbol || 'Solana Asset',
+          balance: toNum(b.balance) ?? 0,
+          priceUsd: toNum(b.price_usd) ?? 0,
+          valueUsd: toNum(b.value_usd) ?? 0,
+          priceChange24h: toNum(b.h24_price_change_percentage),
+          totalReserveUsd: toNum(b.total_reserve_in_usd),
+          isNativeOrStable,
+          poolSignal: poolByMint.get(b.address) ?? null,
+        }
+      })
+
+      const report = computeWalletRiskReport({
+        address: cleanAddr,
+        asOf: new Date().toISOString(),
+        reportedTotalUsd: toNum(attr?.total_value_usd) ?? 0,
+        holdingsCount: attr?.total_holdings ?? items.length,
+        items,
+      })
+
+      await setCache(cacheKey, report, 90, 600)
+      return report
+    })
+  } catch (err) {
+    if (err instanceof InvalidMintError) throw err
+    const stale = await getStaleCache<WalletRiskReport>(cacheKey)
     if (stale) return stale.data
     throw err
   }

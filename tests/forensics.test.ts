@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildPulseNarrative,
+  buildWireNarrative,
   computePoolQuickIntegrity,
   computeTokenDossier,
+  computeWalletRiskReport,
   constantProductImpactPct,
 } from '@/src/lib/forensics/scoring'
 import type { RawDossierInput } from '@/src/lib/forensics/types'
@@ -231,7 +232,7 @@ describe('forensics/scoring', () => {
     expect(a.liquidity.hhi).toBeCloseTo(0.5556, 2)
   })
 
-  it('builds coherent pulse summary narrative from live pools', () => {
+  it('builds coherent market wire summary narrative from live pools', () => {
     const p1 = computePoolQuickIntegrity({
       mint: 'm1',
       poolAddress: 'p1',
@@ -253,9 +254,72 @@ describe('forensics/scoring', () => {
       uniqueTraders24h: 5_000,
       poolCreatedAt: null,
     })
-    const summary = buildPulseNarrative([p1], [], null)
+    const summary = buildWireNarrative([p1], [], null)
     expect(summary.totalAuditedVolume24h).toBe(10_000_000)
     expect(summary.organicCount).toBe(1)
+    expect(summary.organicVolumeUsd).toBe(10_000_000)
     expect(summary.headline.length).toBeGreaterThan(20)
+  })
+
+  it('computes wallet wash-risk exposure and weighted exit slippage accurately', () => {
+    const miragePool = computePoolQuickIntegrity({
+      mint: 'mirageMint',
+      poolAddress: 'pM',
+      name: 'WASH / SOL',
+      symbol: 'WASH',
+      imageUrl: null,
+      dexId: 'pumpswap',
+      category: 'trending',
+      priceUsd: 0.01,
+      priceChange24h: 88,
+      volume24h: 5_000_000,
+      reserveUsd: 20_000,
+      fdvUsd: 2_000_000,
+      marketCapUsd: null,
+      buys24h: 15_000,
+      sells24h: 14_000,
+      buyers24h: 300,
+      sellers24h: 290,
+      uniqueTraders24h: 500,
+      poolCreatedAt: null,
+    })
+
+    const report = computeWalletRiskReport({
+      address: 'vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg',
+      asOf: '2026-12-10T12:00:00Z',
+      reportedTotalUsd: 10_000,
+      holdingsCount: 2,
+      items: [
+        {
+          mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+          symbol: 'USDC',
+          name: 'USD Coin',
+          balance: 6000,
+          priceUsd: 1,
+          valueUsd: 6000,
+          priceChange24h: 0,
+          totalReserveUsd: 250_000_000,
+          isNativeOrStable: true,
+        },
+        {
+          mint: 'mirageMint',
+          symbol: 'WASH',
+          name: 'Wash Token',
+          balance: 400_000,
+          priceUsd: 0.01,
+          valueUsd: 4000,
+          priceChange24h: 88,
+          totalReserveUsd: 20_000,
+          isNativeOrStable: false,
+          poolSignal: miragePool,
+        },
+      ],
+    })
+
+    expect(report.coreValueUsd).toBe(6000)
+    expect(report.mirageValueUsd).toBe(4000)
+    expect(report.mirageExposurePct).toBeCloseTo(40, 1)
+    expect(report.portfolioScore).toBeLessThan(80)
+    expect(report.holdings[1].exitSlippagePct).toBeGreaterThan(20)
   })
 })

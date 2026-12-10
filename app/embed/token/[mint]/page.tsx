@@ -1,3 +1,4 @@
+import { CoinGeckoAttribution } from '@/src/components/CoinGeckoAttribution'
 import { DivergenceChart } from '@/src/components/charts/DivergenceChart'
 import { OrderflowChart } from '@/src/components/charts/OrderflowChart'
 import { RegimeBadge } from '@/src/components/RegimeBadge'
@@ -118,8 +119,8 @@ export default async function EmbedTokenPage(props: {
           </div>
         )}
 
-        <div className="flex items-center justify-between px-1 font-mono-tabular text-[10px] opacity-75">
-          <span>Live Data: CoinGecko API &amp; Solana RPC</span>
+        <div className="flex items-center justify-between px-1 font-mono-tabular text-[10px] opacity-85">
+          <CoinGeckoAttribution compact />
           <Link href={`/token/${d.mint}`} target="_blank" className="underline">
             Open Full LITMUS Dossier ↗
           </Link>

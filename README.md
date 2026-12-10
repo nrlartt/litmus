@@ -1,46 +1,75 @@
-# LITMUS — Solana Flow Forensics & Live Visual Publishing
+# LITMUS | Solana Flow Integrity & Visual Market Wire
 
-LITMUS separates genuine Solana spot conviction from wash-flow mirage. Using live **CoinGecko Onchain & Market APIs** alongside direct **Solana Mainnet RPC** inspection, LITMUS audits multi-pool breadth, 30-day holder divergence, whale-vs-retail orderflow tapes, and exit slippage — then turns every audit into live embeddable widgets, dynamic 1200×630 tearsheets, and verifiable Solana SPL Memo attestations & Actions (Blinks).
+LITMUS audits where Solana DEX volume comes from real market breadth versus recirculated wash churn or shallow orderbooks. Powered by live **CoinGecko Onchain & Market APIs** alongside direct **Solana Mainnet RPC** inspection, LITMUS delivers a daily Solana broadsheet, 5-pillar token flow dossiers, a head-to-head token battle arena, a connected Solana wallet wash-risk scanner, embeddable writer widgets, and Solana Actions (Blinks).
 
-## Core Capabilities
+## Features
 
-- **The Solana Mirage Map (`/`)**: Log-log cross-pool dispersion plot comparing repeat wallet churn (`Trades / Unique Trader`) against capital turnover (`24h Volume / Liquidity`), paired with a sortable pool screener including Tokenized Equities (`rwa_stock`), Public Solana Treasury holdings, and 24h sector rotation.
-- **Forensic Token Dossier (`/token/[mint]`)**:
-  - **5-Pillar Integrity Index (0–100)**: Breadth & Wash Defense, 30-Day Holder Conviction Divergence (with automatic 48h intraday fallback for brand-new tokens), Whale vs. Retail Size-Bucketed Tape, Multi-DEX HHI & Exit Slippage Simulator, and Live Solana RPC Mint/Freeze Authority verification.
-- **Live Writer Embeds (`/embed/token/[mint]`, `/embed/pulse`)**: Auto-refreshing, chrome-free `<iframe>` charts (`verdict`, `divergence`, `tape`) in `paper` or `ink` themes.
-- **Shareable Tearsheets & Briefs**: Server-rendered dynamic OpenGraph PNGs (`/api/og/token/[mint]`, `/api/og/pulse`) and one-click cited X/newsletter research threads.
-- **Solana SPL Memo Proofs & Actions/Blinks**: Wallet Adapter integration to stamp deterministic audit hashes (`LITMUS|v1|...`) on Solana Devnet or Mainnet, transaction verification (`/api/attest/verify`), and Blink endpoints (`/actions.json`, `/api/actions/audit/[mint]`).
+- **Today's Solana Desk (`/`)**: Cross-pool spot dispersion map comparing 24h `Trades / Unique Wallet` against `Volume / Pool Liquidity`, plus Zoom-to-Organic mode, a pinned pool inspector, sortable token screener (including Tokenized Stocks), corporate SOL balance sheets, and 24h sector rotation.
+- **Token Flow Dossier (`/token/[mint]`)**:
+  - **5-Pillar Integrity Index (0 to 100)**: Breadth & Churn Defense, 30-Day Holder vs. Price Divergence (`Dual Axis` and `Base 100` modes, with automatic 48h intraday discovery for launches under 4 days), Size-Tiered Whale vs. Retail Tape, Multi-DEX Exit Slippage Simulator (`$5K` to `$1M`), and live Solana RPC Mint/Freeze Authority checks.
+  - **Multi-Timeframe Velocity (`5m`, `15m`, `1h`, `6h`, `24h`)**: Live buy/sell ratio, trader counts, and price deltas across 5 windows.
+- **Head-to-Head Compare (`/compare`)**: Side-by-side comparison of any two SPL tokens across Integrity Score, Churn Ratio, Holder Growth, Net Orderflow, Liquidity Depth, and `$50K` Exit Slippage, with a rebased-100 price chart and downloadable `1200x630` Battle PNG.
+- **Solana Wallet Exposure Check (`/wallet`, `/wallet/[address]`)**: Connect Phantom or Solflare (or paste any Solana address) to score portfolio liquidity quality, calculate USD exposure to high-churn/thin pools, and model full-position exit slippage per holding.
+- **Live Writer Embeds & Share Studio (`/embed/token/[mint]`, `/embed/wire`)**: Self-updating `<iframe>` widgets, 1-click clipboard copy for `1200x630` Paper or Terminal Dark tearsheet PNGs, and cited X/newsletter research briefs.
+
+## Screenshots
+
+| Today's Solana Desk | Token Flow Dossier |
+| --- | --- |
+| ![Today's Solana Desk](docs/media/desk-overview.png) | ![Token Flow Dossier](docs/media/token-audit.png) |
+
+| Head-to-Head Compare Arena | Solana Wallet Exposure Check |
+| --- | --- |
+| ![Head-to-Head Compare](docs/media/compare-battle.png) | ![Wallet Exposure Check](docs/media/wallet-scanner.png) |
+
+## How CoinGecko API is Used
+
+LITMUS uses CoinGecko Pro/Analyst API endpoints (`pro-api.coingecko.com/api/v3`) server-side with token-bucket rate limiting and SWR caching (`src/server/coingecko/`):
+
+1. `/onchain/pools/megafilter` (`networks=solana`, `h24_volume_usd_desc` & `quote_token_preset=rwa_stock`): powers Today's Desk volume quality breakdown, spot dispersion map, and tokenized stock tracking.
+2. `/onchain/networks/solana/trending_pools` & `/onchain/search/pools`: surfaces emerging Solana pools and powers live token search.
+3. `/onchain/networks/solana/tokens/{mint}/info`, `pools`, `ohlcv/day`, `ohlcv/hour`, `holders_chart`, `top_holders`, and `trades`: drives every 5-pillar Token Dossier, `5m-24h` velocity strip, Holder Divergence chart, Whale-vs-Retail swap tape, and Head-to-Head Compare.
+4. `/onchain/wallets/{address}/balances`: retrieves live Solana token holdings for the Wallet Exposure Check before cross-auditing each holding against its active DEX pools.
+5. `/companies/public_treasury/solana`, `/coins/categories`, and `/coins/solana`: powers institutional SOL treasury cushions, 24h sector flows, and live SOL header pricing.
+
+## How Solana is Used
+
+- **Mainnet SPL Mint Verification (`src/server/solana/mintRpc.ts`)**: Direct JSON-RPC `getAccountInfo` (`jsonParsed`) calls confirm live slot, token program (`SPL Token` vs. `Token-2022`), decimals, supply, Mint Authority, and Freeze Authority status for every audited token.
+- **Wallet Adapter & Portfolio Scan (`src/components/WalletScannerView.tsx`)**: Users connect Phantom or Solflare directly to jump straight into a live exposure scan of their holdings.
+- **On-Chain Audit Attestations (`src/components/SolanaStampPanel.tsx`, `/api/attest/verify`)**: Signs and broadcasts deterministic SHA-256 audit digests (`LITMUS|v1|mint|score|regime|hash`) via `@solana/spl-memo` on Solana Devnet or Mainnet, and verifies confirmed memo signatures against RPC.
+- **Solana Actions & Blinks (`/actions.json`, `/api/actions/audit/[mint]`)**: Spec-compliant Action endpoints build unsigned SPL Memo transactions so any audit can be stamped directly from a Blink card.
 
 ## Local Setup & Quickstart
 
-### 1. Prerequisites
+### 1. Requirements
 - Node.js `>= 22.0.0`
 - `pnpm` (`corepack enable`)
-- A CoinGecko Analyst / Pro API key (set in `.env`)
+- CoinGecko API key (`COINGECKO_API_KEY`)
 
-### 2. Environment Configuration
+### 2. Configure Environment
 ```bash
 cp .env.example .env
 ```
-Add your `COINGECKO_API_KEY` inside `.env` (never commit `.env`).
+Populate `COINGECKO_API_KEY` (and optional `SOLANA_RPC_URL` / `COINGECKO_PLAN=analyst`) inside `.env`. Never commit `.env`.
 
-### 3. Install & Run
+### 3. Install & Start
 ```bash
 pnpm install
 pnpm dev
 ```
 Open [http://localhost:3000](http://localhost:3000).
 
-## Quality Checks & Tests
+## Verification Scripts
 
 ```bash
-pnpm typecheck     # TypeScript strict check
+pnpm typecheck     # Strict TypeScript check
 pnpm lint          # ESLint check
-pnpm test          # Vitest unit tests for forensic scoring & math
-pnpm secrets:scan  # Static scan ensuring zero leaked keys
-pnpm build         # Production Next.js standalone build
+pnpm test          # Vitest unit suite for scoring, slippage, and wallet risk math
+pnpm secrets:scan  # Scans tracked files and built static bundles for leaked keys
+pnpm build         # Production standalone Next.js build
+pnpm e2e           # Playwright end-to-end suite (desktop & mobile)
 ```
 
 ## Attribution
 
-Market prices, DEX pool metrics, holder history, trade tapes, category rotation, and public treasury data are powered by **CoinGecko** and **GeckoTerminal**. Mint authority inspection and SPL Memo attestations interact directly with **Solana RPC**.
+Data provided by [CoinGecko API](https://www.coingecko.com/en/api) & GeckoTerminal. On-chain mint verification and SPL Memo attestations use Solana RPC.

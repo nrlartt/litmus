@@ -31,8 +31,8 @@ export async function GET(
       {
         type: 'action',
         icon: `${origin}/api/og/token/${dossier.mint}`,
-        title: `Litmus Forensic Stamp: ${dossier.symbol} (${dossier.integrityScore}/100)`,
-        description: `${dossier.regimeLabel} — ${dossier.thesis}`,
+        title: `Litmus Flow Stamp: ${dossier.symbol} (${dossier.integrityScore}/100)`,
+        description: `${dossier.regimeLabel}: ${dossier.thesis}`,
         label: 'Stamp Audit On-Chain',
         links: {
           actions: [
