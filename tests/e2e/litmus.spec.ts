@@ -133,8 +133,13 @@ test.describe('LITMUS v4 live end-to-end verification', () => {
       fullPage: true,
     })
 
-    // Publish Studio share tab + Dark Terminal card switch + Embed & Blink tabs
+    // Publish Studio share tab + multi-format brief + feed/raw preview + Embed & Blink tabs
     await page.locator('#publish-studio').scrollIntoViewIfNeeded()
+    await page.getByRole('button', { name: 'Single Post' }).click()
+    await page.getByRole('button', { name: 'Markdown' }).click()
+    await page.getByRole('button', { name: 'X Thread' }).click()
+    await page.getByRole('button', { name: 'Raw 1200x630 PNG' }).click()
+    await page.getByRole('button', { name: 'Social Feed Preview' }).click()
     await page.getByRole('button', { name: 'Terminal Dark' }).click()
     await expect(page.getByRole('button', { name: 'Copy PNG Image' })).toBeVisible()
     await page.waitForTimeout(300)

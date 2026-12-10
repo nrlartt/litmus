@@ -110,7 +110,7 @@ export async function GET(req: NextRequest) {
               }}
             >
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: 34, fontWeight: 800 }}>{a.symbol}</span>
+                <span style={{ fontSize: 34, fontWeight: 800, color: '#0E7650' }}>{a.symbol}</span>
                 <span style={{ fontSize: 15, color: '#5C5952' }}>{a.regimeLabel}</span>
               </div>
               <span style={{ fontSize: 42, fontWeight: 800, color: '#0E7650' }}>{a.integrityScore}</span>
@@ -125,16 +125,16 @@ export async function GET(req: NextRequest) {
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 backgroundColor: '#FDFBF7',
-                border: '2px solid #141412',
+                border: '2px solid #C12E26',
                 borderRadius: '8px',
                 padding: '14px 20px',
               }}
             >
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: 34, fontWeight: 800 }}>{b.symbol}</span>
+                <span style={{ fontSize: 34, fontWeight: 800, color: '#C12E26' }}>{b.symbol}</span>
                 <span style={{ fontSize: 15, color: '#5C5952' }}>{b.regimeLabel}</span>
               </div>
-              <span style={{ fontSize: 42, fontWeight: 800, color: '#1E4D8C' }}>{b.integrityScore}</span>
+              <span style={{ fontSize: 42, fontWeight: 800, color: '#C12E26' }}>{b.integrityScore}</span>
             </div>
           </div>
 
@@ -172,7 +172,7 @@ export async function GET(req: NextRequest) {
                     textAlign: 'right',
                     fontSize: 22,
                     fontWeight: r.winner === 'B' ? 800 : 500,
-                    color: r.winner === 'B' ? '#0E7650' : '#141412',
+                    color: r.winner === 'B' ? '#C12E26' : '#141412',
                   }}
                 >
                   {r.winner === 'B' ? '[WIN] ' : ''}{r.bText}

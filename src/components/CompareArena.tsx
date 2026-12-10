@@ -22,7 +22,7 @@ function TokenSlotPicker({
   side: 'A' | 'B'
   current: TokenDossier
   otherMint: string
-  accent: 'emerald' | 'cobalt'
+  accent: 'emerald' | 'vermilion'
   onPick: (mint: string) => void
 }) {
   const [query, setQuery] = useState('')
@@ -64,7 +64,7 @@ function TokenSlotPicker({
   return (
     <div
       className={`editorial-card relative rounded-lg border-t-[3px] p-4 space-y-3 ${
-        accent === 'emerald' ? 'border-t-[#0E7650]' : 'border-t-[#1E4D8C]'
+        accent === 'emerald' ? 'border-t-[var(--emerald)]' : 'border-t-[var(--vermilion)]'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -367,15 +367,15 @@ export function CompareArena({
               />
               <div
                 style={{ width: `${(bWins / rows.length) * 100}%` }}
-                className="bg-[#3B82F6]"
+                className="bg-[#EF4444]"
               />
             </div>
           </div>
 
           <div className="flex items-center justify-between gap-4 rounded-md border border-[var(--panel-border)] bg-[var(--panel-inset)] p-4">
-            <ScoreGauge score={tokenB.integrityScore} label="Score" size={96} toneOverride="cobalt" />
+            <ScoreGauge score={tokenB.integrityScore} label="Score" size={96} toneOverride="vermilion" />
             <div className="text-right">
-              <span className="font-mono-tabular text-[10px] uppercase tracking-widest text-[var(--cobalt)]">
+              <span className="font-mono-tabular text-[10px] uppercase tracking-widest text-[var(--vermilion)]">
                 Side B
               </span>
               <div className="font-serif-display text-2xl font-bold text-[var(--text-primary)]">{tokenB.symbol}</div>
@@ -398,7 +398,7 @@ export function CompareArena({
           side="B"
           current={tokenB}
           otherMint={tokenA.mint}
-          accent="cobalt"
+          accent="vermilion"
           onPick={m => router.push(`/compare?a=${tokenA.mint}&b=${m}`)}
         />
       </div>
@@ -406,9 +406,9 @@ export function CompareArena({
       {/* Tug-of-War Metric Comparison Rows */}
       <section className="editorial-card rounded-lg p-4 sm:p-6 space-y-3">
         <div className="flex items-center justify-between border-b border-[var(--border-hairline)] pb-2 font-mono-tabular text-[11px] uppercase text-[var(--text-secondary)]">
-          <span className="font-bold text-[#0E7650]">{tokenA.symbol}</span>
+          <span className="font-bold text-[var(--emerald)]">{tokenA.symbol}</span>
           <span>Metric Advantage Split</span>
-          <span className="font-bold text-[#1E4D8C]">{tokenB.symbol}</span>
+          <span className="font-bold text-[var(--vermilion)]">{tokenB.symbol}</span>
         </div>
 
         <div className="divide-y divide-[var(--border-hairline)]">
@@ -422,37 +422,37 @@ export function CompareArena({
                 </div>
 
                 <div className="font-mono-tabular text-sm md:col-span-2 md:text-right">
-                  <span className={r.winner === 'A' ? 'font-extrabold text-[#0E7650]' : 'text-[var(--text-primary)]'}>
+                  <span className={r.winner === 'A' ? 'font-extrabold text-[var(--emerald)]' : 'text-[var(--text-primary)]'}>
                     {r.aText}
                   </span>
                 </div>
 
                 <div className="md:col-span-3">
-                  <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#E8EFF8]">
+                  <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--panel-track)]">
                     <div
                       style={{ width: `${clampedA}%` }}
-                      className="bg-[#0E7650] transition-all"
+                      className="bg-[#10B981] transition-all"
                     />
                     <div
                       style={{ width: `${100 - clampedA}%` }}
-                      className="bg-[#1E4D8C] transition-all"
+                      className="bg-[#EF4444] transition-all"
                     />
                   </div>
                 </div>
 
                 <div className="font-mono-tabular text-sm md:col-span-2">
-                  <span className={r.winner === 'B' ? 'font-extrabold text-[#1E4D8C]' : 'text-[var(--text-primary)]'}>
+                  <span className={r.winner === 'B' ? 'font-extrabold text-[var(--vermilion)]' : 'text-[var(--text-primary)]'}>
                     {r.bText}
                   </span>
                 </div>
 
                 <div className="text-right font-mono-tabular text-xs md:col-span-1">
                   {r.winner === 'A' ? (
-                    <span className="rounded bg-[#E4F3EC] px-2 py-0.5 font-bold text-[#0E7650]">
+                    <span className="rounded bg-[var(--emerald-bg)] px-2 py-0.5 font-bold text-[var(--emerald)]">
                       {tokenA.symbol}
                     </span>
                   ) : r.winner === 'B' ? (
-                    <span className="rounded bg-[#E8EFF8] px-2 py-0.5 font-bold text-[#1E4D8C]">
+                    <span className="rounded bg-[var(--vermilion-bg)] px-2 py-0.5 font-bold text-[var(--vermilion)]">
                       {tokenB.symbol}
                     </span>
                   ) : (
@@ -478,11 +478,11 @@ export function CompareArena({
               </h3>
             </div>
             <div className="flex gap-4 text-xs font-medium">
-              <span className="inline-flex items-center gap-1.5 text-[#0E7650]">
-                <span className="h-0.5 w-4 bg-[#0E7650]" /> {tokenA.symbol}
+              <span className="inline-flex items-center gap-1.5 text-[var(--emerald)]">
+                <span className="h-0.5 w-4 bg-[#10B981]" /> {tokenA.symbol}
               </span>
-              <span className="inline-flex items-center gap-1.5 text-[#1E4D8C]">
-                <span className="h-0.5 w-4 bg-[#1E4D8C]" /> {tokenB.symbol}
+              <span className="inline-flex items-center gap-1.5 text-[var(--vermilion)]">
+                <span className="h-0.5 w-4 bg-[#EF4444]" /> {tokenB.symbol}
               </span>
             </div>
           </div>
@@ -502,8 +502,8 @@ export function CompareArena({
             <text x={PAD.left - 8} y={PAD.top + plotH} textAnchor="end" fill="var(--text-secondary)" className="text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
               {Math.max(0, minV - padV).toFixed(0)}
             </text>
-            <path d={makePath(rebaseA)} fill="none" stroke="#0E7650" strokeWidth={2.5} />
-            <path d={makePath(rebaseB)} fill="none" stroke="#1E4D8C" strokeWidth={2.5} />
+            <path d={makePath(rebaseA)} fill="none" stroke="#10B981" strokeWidth={2.5} />
+            <path d={makePath(rebaseB)} fill="none" stroke="#EF4444" strokeWidth={2.5} />
           </svg>
         </section>
       )}

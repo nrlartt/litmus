@@ -61,8 +61,10 @@ export function MirageMap({ pools }: MirageMapProps) {
   const [zoom, setZoom] = useState<'full' | 'organic'>('full')
   const [hoveredAddress, setHoveredAddress] = useState<string | null>(null)
   const [pinnedPool, setPinnedPool] = useState<PoolSignal | null>(null)
+  const [copiedMint, setCopiedMint] = useState(false)
 
   const activePool = pinnedPool ?? pools[0] ?? null
+  const quickSwitchPools = useMemo(() => pools.slice(0, 4), [pools])
 
   const W = 780
   const H = 430
@@ -175,14 +177,14 @@ export function MirageMap({ pools }: MirageMapProps) {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-12">
+      <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
         <div
-          className="min-w-0 overflow-x-auto lg:col-span-9"
+          className="min-w-0 overflow-x-auto lg:col-span-8"
           onMouseLeave={() => setHoveredAddress(null)}
         >
           <svg
             viewBox={`0 0 ${W} ${H}`}
-            className="h-auto w-full min-w-[540px] select-none"
+            className="h-auto max-h-[540px] w-full min-w-[540px] select-none"
             role="img"
             aria-label="Solana Mirage Map comparing trades per trader and liquidity turnover"
           >
@@ -333,8 +335,8 @@ export function MirageMap({ pools }: MirageMapProps) {
           </svg>
         </div>
 
-        {/* Theme-Adaptive Rich Focus Inspector */}
-        <aside className="obsidian-panel flex flex-col justify-between rounded-lg p-4 lg:col-span-3">
+        {/* Theme-Adaptive Zero-Gap Rich Focus Inspector */}
+        <aside className="obsidian-panel self-start rounded-lg p-4 lg:col-span-4 space-y-3.5">
           {activePool ? (
             (() => {
               const totalTx = Math.max(1, activePool.buys24h + activePool.sells24h)
@@ -347,7 +349,7 @@ export function MirageMap({ pools }: MirageMapProps) {
               const capVal = activePool.marketCapUsd ?? activePool.fdvUsd
 
               return (
-                <div className="space-y-3.5">
+                <div className="space-y-3">
                   {/* Header */}
                   <div className="flex items-start justify-between gap-2 border-b border-[var(--panel-border)] pb-3">
                     <div className="min-w-0">
@@ -369,9 +371,17 @@ export function MirageMap({ pools }: MirageMapProps) {
                   <div className="space-y-2 rounded-md border border-[var(--panel-border)] bg-[var(--panel-inset)] p-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <RegimeBadge regime={activePool.regime} />
-                      <span className="font-mono-tabular text-[10px] text-[var(--text-secondary)]">
-                        {shortAddr(activePool.mint, 4, 4)}
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(activePool.mint)
+                          setCopiedMint(true)
+                          setTimeout(() => setCopiedMint(false), 1400)
+                        }}
+                        className="rounded border border-[var(--panel-border)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono-tabular text-[10px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      >
+                        {copiedMint ? 'Copied!' : shortAddr(activePool.mint, 4, 4)}
+                      </button>
                     </div>
                     <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
                       {describePoolDiagnosis(activePool)}
@@ -508,7 +518,31 @@ export function MirageMap({ pools }: MirageMapProps) {
                     </div>
                   </dl>
 
-                  {/* Actions */}
+                  {/* Quick Switcher + Actions */}
+                  {quickSwitchPools.length > 1 && (
+                    <div className="space-y-1">
+                      <div className="font-mono-tabular text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
+                        Quick Pin Pool
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {quickSwitchPools.map(p => (
+                          <button
+                            key={p.poolAddress}
+                            type="button"
+                            onClick={() => setPinnedPool(p)}
+                            className={`truncate rounded border px-1.5 py-1 font-mono-tabular text-[10px] font-semibold transition ${
+                              activePool.poolAddress === p.poolAddress
+                                ? 'border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
+                                : 'border-[var(--panel-border)] bg-[var(--panel-inset)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
+                            }`}
+                          >
+                            {p.symbol}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="flex flex-col gap-2 pt-0.5">
                     <Link
                       href={`/token/${activePool.mint}`}
@@ -532,7 +566,7 @@ export function MirageMap({ pools }: MirageMapProps) {
             </div>
           )}
 
-          <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--panel-border)] pt-2.5 font-mono-tabular text-[10px] text-[var(--text-secondary)]">
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--panel-border)] pt-2.5 font-mono-tabular text-[10px] text-[var(--text-secondary)]">
             <span>{activePool ? formatPoolListedDate(activePool.poolCreatedAt) ?? 'Live Spot Pool' : ''}</span>
             <CoinGeckoAttribution compact />
           </div>
