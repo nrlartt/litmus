@@ -11,6 +11,7 @@ import { OrderflowChart } from './charts/OrderflowChart'
 import { SupplyPanel } from './charts/SupplyPanel'
 import { PublishStudio } from './PublishStudio'
 import { RegimeBadge } from './RegimeBadge'
+import { ScoreGauge } from './ScoreGauge'
 
 const JUP_MINT = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
 const BONK_MINT = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
@@ -57,36 +58,36 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8">
-      {/* Verdict Masthead */}
-      <section className="double-rule-top broadsheet-card rounded-md p-5 sm:p-6">
+      {/* Obsidian Executive Verdict Banner */}
+      <section className="obsidian-panel rounded-lg p-5 sm:p-7">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center gap-3">
+          <div className="space-y-3.5">
+            <div className="flex flex-wrap items-center gap-3.5">
               {dossier.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={dossier.imageUrl}
                   alt={dossier.symbol}
-                  className="h-11 w-11 rounded-full border border-[#DDD7CA] object-cover"
+                  className="h-12 w-12 rounded-full border border-[#2A2F2C] object-cover"
                 />
               ) : (
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#E8EFF8] text-sm font-bold text-[#1E4D8C]">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#1E4D8C] text-sm font-bold text-white">
                   {dossier.symbol.slice(0, 3)}
                 </div>
               )}
               <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="font-serif-display text-3xl font-bold text-[#141412]">
+                <div className="flex flex-wrap items-center gap-3">
+                  <h1 className="font-serif-display text-3xl font-bold text-[#F5F3EE] sm:text-4xl">
                     {dossier.symbol}
                   </h1>
-                  <span className="text-base text-[#5C5952]">{dossier.name}</span>
+                  <span className="text-base text-[#9C988E]">{dossier.name}</span>
                   <RegimeBadge regime={dossier.regime} />
                 </div>
-                <div className="mt-1 flex flex-wrap items-center gap-3 font-mono-tabular text-xs text-[#5C5952]">
+                <div className="mt-1.5 flex flex-wrap items-center gap-3 font-mono-tabular text-xs text-[#9C988E]">
                   <button
                     type="button"
                     onClick={copyMint}
-                    className="underline decoration-[#DDD7CA] hover:text-[#141412]"
+                    className="underline decoration-[#464D48] hover:text-[#F5F3EE]"
                   >
                     {copiedMint ? 'Copied Mint!' : shortAddr(dossier.mint, 6, 6)}
                   </button>
@@ -94,18 +95,18 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
                     href={dossier.links.solscan}
                     target="_blank"
                     rel="noreferrer"
-                    className="underline decoration-[#DDD7CA] hover:text-[#141412]"
+                    className="underline decoration-[#464D48] hover:text-[#F5F3EE]"
                   >
                     Solscan ↗
                   </a>
                   <Link
                     href={`/compare?a=${dossier.mint}&b=${comparePeer}`}
-                    className="rounded border border-[#141412] bg-[#F6F3EC] px-2 py-0.5 font-semibold text-[#141412] hover:bg-[#141412] hover:text-[#FDFBF7]"
+                    className="rounded border border-[#2A2F2C] bg-[#171A18] px-2.5 py-0.5 font-semibold text-[#F5F3EE] transition hover:border-[#5C5952]"
                   >
                     Compare vs {comparePeerLabel} -&gt;
                   </Link>
                   {dossier.onChain.verified && (
-                    <span className="rounded bg-[#E4F3EC] px-2 py-0.5 text-[11px] font-semibold text-[#0E7650]">
+                    <span className="rounded border border-[#34D399]/30 bg-[#0E2E23] px-2.5 py-0.5 text-[11px] font-semibold text-[#34D399]">
                       RPC Verified | Slot #{dossier.onChain.slot?.toLocaleString('en-US')}
                     </span>
                   )}
@@ -114,65 +115,59 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
             </div>
 
             <div className="flex flex-wrap items-baseline gap-4 pt-1">
-              <span className="font-mono-tabular text-3xl font-bold text-[#141412]">
+              <span className="font-mono-tabular text-3xl font-extrabold text-[#F5F3EE]">
                 {fmtPrice(dossier.priceUsd)}
               </span>
               <span
                 className={`font-mono-tabular text-sm font-bold ${
-                  dossier.priceChange24h >= 0 ? 'text-[#0E7650]' : 'text-[#C12E26]'
+                  dossier.priceChange24h >= 0 ? 'text-[#34D399]' : 'text-[#F87171]'
                 }`}
               >
                 {fmtPct(dossier.priceChange24h)} (24h)
               </span>
-              <span className="font-mono-tabular text-xs text-[#5C5952]">
+              <span className="font-mono-tabular text-xs text-[#9C988E]">
                 MCap {fmtUsd(dossier.marketCapUsd)} | FDV {fmtUsd(dossier.fdvUsd)}
               </span>
             </div>
 
-            <h2 className="font-serif-display text-xl font-semibold text-[#141412]">
+            <h2 className="font-serif-display text-xl font-semibold text-[#F5F3EE] sm:text-2xl">
               {dossier.headline}
             </h2>
-            <p className="max-w-3xl text-sm leading-relaxed text-[#5C5952]">{dossier.thesis}</p>
+            <p className="max-w-3xl text-sm leading-relaxed text-[#C4C0B7]">{dossier.thesis}</p>
           </div>
 
-          {/* Big Score Dial Card */}
-          <div className="flex shrink-0 flex-col items-center justify-center rounded-md border-2 border-[#141412] bg-[#F6F3EC] px-8 py-6 text-center">
-            <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#5C5952]">
-              Integrity Index
-            </span>
-            <div className="font-mono-tabular mt-1 text-6xl font-extrabold text-[#141412]">
-              {dossier.integrityScore}
-            </div>
-            <span className="font-mono-tabular text-xs text-[#5C5952]">OUT OF 100</span>
-            <span className="mt-2 font-mono-tabular text-[10px] text-[#5C5952]">
-              #{dossier.snapshotHash}
+          {/* Radial Integrity Score Gauge */}
+          <div className="flex shrink-0 flex-col items-center justify-center rounded-lg border border-[#2A2F2C] bg-[#171A18] px-7 py-5">
+            <ScoreGauge score={dossier.integrityScore} label="Integrity Index" size={162} surface="dark" />
+            <span className="mt-2 font-mono-tabular text-[10px] text-[#9C988E]">
+              Snapshot #{dossier.snapshotHash}
             </span>
           </div>
         </div>
 
-        {/* 5 Forensic Pillar Bars */}
-        <div className="mt-6 grid grid-cols-2 gap-3 border-t border-[#DDD7CA] pt-4 sm:grid-cols-5">
+        {/* 5 Forensic Pillar Cards */}
+        <div className="mt-6 grid grid-cols-2 gap-3 border-t border-[#2A2F2C] pt-5 sm:grid-cols-5">
           {pillars.map(p => (
-            <div key={p.label} className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-3">
+            <div key={p.label} className="rounded-md border border-[#2A2F2C] bg-[#171A18] p-3">
               <div className="flex items-baseline justify-between text-xs">
-                <span className="font-semibold text-[#141412]">{p.label}</span>
-                <span className="font-mono-tabular font-bold text-[#141412]">
+                <span className="font-semibold text-[#E5E2DA]">{p.label}</span>
+                <span className="font-mono-tabular font-bold text-[#F5F3EE]">
                   {p.score !== null ? p.score : '--'}
                 </span>
               </div>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded bg-[#DDD7CA]">
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#2A2F2C]">
                 <div
                   className={`h-full ${
                     (p.score ?? 50) >= 65
-                      ? 'bg-[#0E7650]'
+                      ? 'bg-[#34D399]'
                       : (p.score ?? 50) >= 45
-                        ? 'bg-[#B5680A]'
-                        : 'bg-[#C12E26]'
+                        ? 'bg-[#FBBF24]'
+                        : 'bg-[#F87171]'
                   }`}
                   style={{ width: `${p.score ?? 0}%` }}
                 />
               </div>
-              <div className="font-mono-tabular mt-1.5 truncate text-[10px] text-[#5C5952]">
+              <div className="font-mono-tabular mt-1.5 truncate text-[10px] text-[#9C988E]">
                 {p.detail}
               </div>
             </div>
@@ -180,19 +175,19 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
         </div>
 
         <div className="mt-4 flex justify-end">
-          <CoinGeckoAttribution compact />
+          <CoinGeckoAttribution compact inverted />
         </div>
       </section>
 
       {/* Multi-Timeframe Velocity Strip (5m -> 24h) */}
       {dossier.windows.length > 0 && (
-        <section className="broadsheet-card rounded-md p-4 sm:p-5">
+        <section className="editorial-card rounded-lg p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[#5C5952]">
                 Live Flow Velocity
               </span>
-              <h3 className="font-serif-display text-lg font-semibold text-[#141412]">
+              <h3 className="font-serif-display text-xl font-semibold text-[#111210]">
                 Buy/Sell Pressure Across Timeframes
               </h3>
             </div>
@@ -204,17 +199,17 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
               const totalTx = Math.max(1, w.buys + w.sells)
               const buyPct = (w.buys / totalTx) * 100
               return (
-                <div key={w.window} className="rounded border border-[#DDD7CA] bg-[#F6F3EC] p-3 font-mono-tabular text-xs">
+                <div key={w.window} className="rounded-md border border-[#E2DDD2] bg-[#F9F7F3] p-3 font-mono-tabular text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold uppercase text-[#141412]">{w.label}</span>
+                    <span className="font-bold uppercase text-[#111210]">{w.label}</span>
                     {w.priceChangePct !== null && (
                       <span className={w.priceChangePct >= 0 ? 'text-[#0E7650]' : 'text-[#C12E26]'}>
                         {fmtPct(w.priceChangePct)}
                       </span>
                     )}
                   </div>
-                  <div className="mt-1.5 text-sm font-bold text-[#141412]">{fmtUsd(w.volumeUsd)}</div>
-                  <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded bg-[#C12E26]">
+                  <div className="mt-1.5 text-sm font-bold text-[#111210]">{fmtUsd(w.volumeUsd)}</div>
+                  <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-[#C12E26]">
                     <div className="h-full bg-[#0E7650]" style={{ width: `${buyPct}%` }} />
                   </div>
                   <div className="mt-1.5 flex justify-between text-[10px] text-[#5C5952]">

@@ -13,6 +13,7 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { CoinGeckoAttribution } from './CoinGeckoAttribution'
 import { RegimeBadge } from './RegimeBadge'
+import { ScoreGauge } from './ScoreGauge'
 
 const SAMPLE_WALLETS = [
   { label: 'Solana Active Wallet', address: 'vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg' },
@@ -27,7 +28,7 @@ function ConnectedWalletJump() {
     <button
       type="button"
       onClick={() => router.push(`/wallet/${publicKey.toBase58()}`)}
-      className="rounded border border-[#0E7650] bg-[#E4F3EC] px-3 py-2 font-mono-tabular text-xs font-semibold text-[#0E7650] hover:bg-[#0E7650] hover:text-white"
+      className="rounded-md border border-[#34D399]/40 bg-[#0E2E23] px-3 py-2 font-mono-tabular text-xs font-semibold text-[#34D399] hover:bg-[#0E7650] hover:text-white"
     >
       Scan My Wallet ({shortAddr(publicKey.toBase58())}) -&gt;
     </button>
@@ -67,17 +68,18 @@ export function WalletScannerView({ report }: { report?: WalletRiskReport | null
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8">
-      <section className="double-rule-top broadsheet-card rounded-md p-5 sm:p-6 space-y-4">
+      {/* Obsidian Scanner Hero */}
+      <section className="obsidian-panel rounded-lg p-5 sm:p-7 space-y-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#1E4D8C]">
+            <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#60A5FA]">
               Solana Wallet Exposure Check
             </span>
-            <h1 className="font-serif-display text-3xl font-bold text-[#141412] sm:text-4xl">
+            <h1 className="font-serif-display text-3xl font-bold text-[#F5F3EE] sm:text-4xl">
               Audit Wallet Holdings for Wash-Churn &amp; Thin Liquidity
             </h1>
-            <p className="mt-1 max-w-2xl text-sm text-[#5C5952]">
-              Connect a Solana wallet or paste any public address to measure portfolio quality, wash-risk exposure, and exact exit slippage per token.
+            <p className="mt-1.5 max-w-2xl text-sm text-[#A6A39B]">
+              Connect a Solana wallet or paste any public address to measure portfolio quality, wash-risk exposure, and modeled exit slippage per position.
             </p>
           </div>
 
@@ -99,25 +101,25 @@ export function WalletScannerView({ report }: { report?: WalletRiskReport | null
             value={input}
             onChange={e => setInput(e.target.value)}
             placeholder="Paste any Solana wallet address (e.g. vines1vzr...)..."
-            className="w-full rounded border border-[#DDD7CA] bg-[#F6F3EC] px-4 py-2.5 font-mono-tabular text-sm focus:border-[#141412] focus:bg-white focus:outline-none"
+            className="w-full rounded-md border border-[#2A2F2C] bg-[#171A18] px-4 py-2.5 font-mono-tabular text-sm text-[#F5F3EE] placeholder-[#78746C] focus:border-[#5C5952] focus:outline-none"
           />
           <button
             type="submit"
-            className="shrink-0 rounded border border-[#141412] bg-[#141412] px-5 py-2.5 font-mono-tabular text-sm font-semibold text-[#FDFBF7] hover:bg-[#2a2a26]"
+            className="shrink-0 rounded-md bg-[#F5F3EE] px-5 py-2.5 font-mono-tabular text-sm font-bold text-[#101211] transition hover:bg-white"
           >
             Scan Wallet -&gt;
           </button>
         </form>
 
-        {error && <div className="text-xs font-medium text-[#C12E26]">{error}</div>}
+        {error && <div className="text-xs font-medium text-[#F87171]">{error}</div>}
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-[#5C5952]">Try live address:</span>
+          <span className="text-[#9C988E]">Try live address:</span>
           {SAMPLE_WALLETS.map(s => (
             <Link
               key={s.address}
               href={`/wallet/${s.address}`}
-              className="rounded border border-[#DDD7CA] bg-[#F6F3EC] px-2.5 py-1 font-mono-tabular text-[#141412] hover:border-[#141412]"
+              className="rounded border border-[#2A2F2C] bg-[#171A18] px-2.5 py-1 font-mono-tabular text-[#E5E2DA] hover:border-[#5C5952]"
             >
               {s.label} ({shortAddr(s.address)})
             </Link>
@@ -128,36 +130,28 @@ export function WalletScannerView({ report }: { report?: WalletRiskReport | null
       {report && (
         <>
           {/* Risk Overview Card */}
-          <section className="broadsheet-card rounded-md p-5 sm:p-6 space-y-5">
+          <section className="editorial-card rounded-lg p-5 sm:p-6 space-y-5">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
               <div className="space-y-2">
                 <div className="font-mono-tabular text-xs text-[#5C5952]">
-                  Wallet: <strong className="text-[#141412]">{report.address}</strong>
+                  Wallet: <strong className="text-[#111210]">{report.address}</strong>
                 </div>
-                <div className="text-4xl font-extrabold font-mono-tabular text-[#141412]">
+                <div className="font-mono-tabular text-4xl font-extrabold text-[#111210]">
                   {fmtUsd(report.totalValueUsd)}
                 </div>
-                <p className="font-serif-display text-xl font-semibold text-[#141412]">
+                <p className="font-serif-display text-xl font-semibold text-[#111210]">
                   {report.headline}
                 </p>
               </div>
 
-              <div className="flex shrink-0 items-center gap-4">
-                <div className="rounded-md border-2 border-[#141412] bg-[#F6F3EC] px-7 py-4 text-center font-mono-tabular">
-                  <span className="block text-[10px] uppercase tracking-wider text-[#5C5952]">
-                    Wallet Score
-                  </span>
-                  <strong className="text-5xl font-extrabold text-[#141412]">
-                    {report.portfolioScore}
-                  </strong>
-                  <span className="block text-[10px] text-[#5C5952]">/100</span>
-                </div>
+              <div className="flex shrink-0 items-center justify-center rounded-lg border border-[#E2DDD2] bg-[#F9F7F3] px-6 py-4">
+                <ScoreGauge score={report.portfolioScore} label="Wallet Score" size={140} surface="light" />
               </div>
             </div>
 
             {/* Stacked Exposure Breakdown */}
-            <div className="space-y-2 border-t border-[#DDD7CA] pt-4">
-              <div className="flex h-4 w-full overflow-hidden rounded border border-[#DDD7CA] bg-[#F6F3EC]">
+            <div className="space-y-2 border-t border-[#E2DDD2] pt-4">
+              <div className="flex h-3.5 w-full overflow-hidden rounded-full border border-[#E2DDD2] bg-[#F5F3EE]">
                 <div
                   style={{ width: `${(report.coreValueUsd / totalDenom) * 100}%` }}
                   className="bg-[#1E4D8C]"
@@ -183,15 +177,15 @@ export function WalletScannerView({ report }: { report?: WalletRiskReport | null
               <div className="grid grid-cols-2 gap-3 pt-1 font-mono-tabular text-xs sm:grid-cols-4">
                 <div>
                   <span className="text-[10px] uppercase text-[#1E4D8C]">SOL &amp; Stables</span>
-                  <div className="font-bold text-[#141412]">{fmtUsd(report.coreValueUsd)}</div>
+                  <div className="font-bold text-[#111210]">{fmtUsd(report.coreValueUsd)}</div>
                 </div>
                 <div>
                   <span className="text-[10px] uppercase text-[#0E7650]">Organic SPL</span>
-                  <div className="font-bold text-[#141412]">{fmtUsd(report.organicValueUsd)}</div>
+                  <div className="font-bold text-[#111210]">{fmtUsd(report.organicValueUsd)}</div>
                 </div>
                 <div>
                   <span className="text-[10px] uppercase text-[#B5680A]">Crowded</span>
-                  <div className="font-bold text-[#141412]">{fmtUsd(report.crowdedValueUsd)}</div>
+                  <div className="font-bold text-[#111210]">{fmtUsd(report.crowdedValueUsd)}</div>
                 </div>
                 <div>
                   <span className="text-[10px] uppercase text-[#C12E26]">Mirage / Thin Risk</span>
@@ -202,16 +196,16 @@ export function WalletScannerView({ report }: { report?: WalletRiskReport | null
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DDD7CA] pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2DDD2] pt-3">
               <div className="font-mono-tabular text-xs text-[#5C5952]">
                 Weighted Full-Position Exit Impact:{' '}
-                <strong className="text-[#141412]">{report.avgExitImpactPct.toFixed(2)}%</strong>
+                <strong className="text-[#111210]">{report.avgExitImpactPct.toFixed(2)}%</strong>
               </div>
               <div className="flex items-center gap-3">
                 <a
                   href={`/api/og/wallet/${report.address}`}
                   download={`litmus-wallet-${report.address.slice(0, 6)}.png`}
-                  className="rounded border border-[#141412] bg-[#141412] px-3 py-1 font-mono-tabular text-xs font-semibold text-[#FDFBF7]"
+                  className="rounded-md border border-[#101211] bg-[#101211] px-3 py-1.5 font-mono-tabular text-xs font-semibold text-[#F5F3EE]"
                 >
                   Download Wallet PNG ↓
                 </a>
@@ -221,14 +215,14 @@ export function WalletScannerView({ report }: { report?: WalletRiskReport | null
           </section>
 
           {/* Holdings Table */}
-          <section className="broadsheet-card rounded-md p-4 sm:p-5">
-            <h2 className="font-serif-display mb-3 text-xl font-semibold text-[#141412]">
+          <section className="editorial-card rounded-lg p-4 sm:p-6">
+            <h2 className="font-serif-display mb-3 text-xl font-semibold text-[#111210]">
               Holdings Breakdown &amp; Exit Stress
             </h2>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b-2 border-[#141412]/20 font-mono-tabular text-[10px] uppercase text-[#5C5952]">
+                  <tr className="border-b-2 border-[#111210]/15 font-mono-tabular text-[10px] uppercase text-[#5C5952]">
                     <th className="py-2 pr-3">Asset</th>
                     <th className="py-2 pr-3">Classification</th>
                     <th className="py-2 pr-3 text-right">Value / Weight</th>
@@ -241,9 +235,9 @@ export function WalletScannerView({ report }: { report?: WalletRiskReport | null
                 </thead>
                 <tbody>
                   {report.holdings.map(h => (
-                    <tr key={h.mint} className="border-b border-[#DDD7CA]/60 last:border-b-0">
+                    <tr key={h.mint} className="border-b border-[#E2DDD2]/60 hover:bg-[#F9F7F3] last:border-b-0">
                       <td className="py-2.5 pr-3">
-                        <div className="font-semibold text-[#141412]">{h.symbol}</div>
+                        <div className="font-semibold text-[#111210]">{h.symbol}</div>
                         <div className="font-mono-tabular text-[10px] text-[#5C5952]">
                           {h.balance.toLocaleString('en-US', { maximumFractionDigits: 4 })} @ {fmtPrice(h.priceUsd)}
                         </div>
@@ -260,7 +254,7 @@ export function WalletScannerView({ report }: { report?: WalletRiskReport | null
                         )}
                       </td>
                       <td className="py-2.5 pr-3 text-right font-mono-tabular">
-                        <div className="font-semibold">{fmtUsd(h.valueUsd)}</div>
+                        <div className="font-semibold text-[#111210]">{fmtUsd(h.valueUsd)}</div>
                         <div className="text-[10px] text-[#5C5952]">{h.portfolioWeightPct.toFixed(1)}%</div>
                       </td>
                       <td
@@ -276,18 +270,24 @@ export function WalletScannerView({ report }: { report?: WalletRiskReport | null
                       <td className="py-2.5 pr-3 text-right font-mono-tabular">
                         {fmtRatio(h.txsPerTrader)}
                       </td>
-                      <td
-                        className={`py-2.5 pr-3 text-right font-mono-tabular font-semibold ${
-                          h.exitSlippagePct >= 5 ? 'text-[#C12E26]' : 'text-[#141412]'
-                        }`}
-                      >
-                        {h.exitSlippagePct.toFixed(2)}%
+                      <td className="py-2.5 pr-3 text-right font-mono-tabular font-semibold">
+                        <div className="inline-flex items-center gap-2">
+                          <span className="hidden h-1.5 w-10 overflow-hidden rounded-full bg-[#E2DDD2] sm:inline-block">
+                            <span
+                              className={`block h-full ${h.exitSlippagePct >= 5 ? 'bg-[#C12E26]' : 'bg-[#0E7650]'}`}
+                              style={{ width: `${Math.min(100, Math.max(4, h.exitSlippagePct * 4))}%` }}
+                            />
+                          </span>
+                          <span className={h.exitSlippagePct >= 5 ? 'text-[#C12E26]' : 'text-[#111210]'}>
+                            {h.exitSlippagePct.toFixed(2)}%
+                          </span>
+                        </div>
                       </td>
                       <td className="py-2.5 text-right">
                         {h.mint !== '11111111111111111111111111111111' && (
                           <Link
                             href={`/token/${h.mint}`}
-                            className="inline-block rounded border border-[#141412] px-2 py-1 font-mono-tabular text-[11px] font-semibold text-[#141412] hover:bg-[#141412] hover:text-[#FDFBF7]"
+                            className="inline-block rounded border border-[#101211] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[#111210] hover:bg-[#101211] hover:text-[#F5F3EE]"
                           >
                             Audit -&gt;
                           </Link>

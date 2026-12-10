@@ -14,7 +14,7 @@ export function MacroBand({
   return (
     <section className="grid gap-6 lg:grid-cols-2">
       {/* Corporate SOL Treasuries */}
-      <div className="broadsheet-card rounded-md p-4 sm:p-5 flex flex-col justify-between">
+      <div className="editorial-card rounded-lg p-5 flex flex-col justify-between">
         <div>
           <div className="mb-3">
             <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#5C5952]">
@@ -81,7 +81,7 @@ export function MacroBand({
       </div>
 
       {/* Sector & Narrative Rotation */}
-      <div className="broadsheet-card rounded-md p-4 sm:p-5 flex flex-col justify-between">
+      <div className="editorial-card rounded-lg p-5 flex flex-col justify-between">
         <div>
           <div className="mb-3">
             <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#5C5952]">

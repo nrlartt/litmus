@@ -143,7 +143,17 @@ export function SupplyPanel({
                     </a>
                     {h.label && <span className="ml-1.5 text-[10px] text-[#5C5952]">({h.label})</span>}
                   </td>
-                  <td className="py-1.5 pr-3 text-right font-semibold">{h.percentage.toFixed(2)}%</td>
+                  <td className="py-1.5 pr-3 text-right font-semibold">
+                    <div className="inline-flex items-center gap-2">
+                      <span className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-[#E2DDD2] sm:inline-block">
+                        <span
+                          className="block h-full bg-[#111210]"
+                          style={{ width: `${Math.min(100, h.percentage * 2)}%` }}
+                        />
+                      </span>
+                      <span>{h.percentage.toFixed(2)}%</span>
+                    </div>
+                  </td>
                   <td className="py-1.5 text-right text-[#5C5952]">{fmtUsd(h.valueUsd)}</td>
                 </tr>
               ))}

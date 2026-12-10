@@ -11,6 +11,7 @@ LITMUS audits where Solana DEX volume comes from real market breadth versus reci
 - **Head-to-Head Compare (`/compare`)**: Side-by-side comparison of any two SPL tokens across Integrity Score, Churn Ratio, Holder Growth, Net Orderflow, Liquidity Depth, and `$50K` Exit Slippage, with a rebased-100 price chart and downloadable `1200x630` Battle PNG.
 - **Solana Wallet Exposure Check (`/wallet`, `/wallet/[address]`)**: Connect Phantom or Solflare (or paste any Solana address) to score portfolio liquidity quality, calculate USD exposure to high-churn/thin pools, and model full-position exit slippage per holding.
 - **Live Writer Embeds & Share Studio (`/embed/token/[mint]`, `/embed/wire`)**: Self-updating `<iframe>` widgets, 1-click clipboard copy for `1200x630` Paper or Terminal Dark tearsheet PNGs, and cited X/newsletter research briefs.
+- **Editorial Manifesto & Interactive API Docs (`/about`, `/docs`, `/methodology`)**: Plain-English market thesis, live REST/OG/Embed endpoint reference, and an interactive in-browser API console.
 
 ## Screenshots
 

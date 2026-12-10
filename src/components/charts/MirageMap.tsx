@@ -1,13 +1,13 @@
 'use client'
 
 import { fmtCompact, fmtPct, fmtPrice, fmtRatio, fmtUsd } from '@/src/lib/forensics/format'
-import { REGIME_META } from '@/src/lib/forensics/scoring'
 import type { PoolSignal, RegimeId } from '@/src/lib/forensics/types'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { CoinGeckoAttribution } from '../CoinGeckoAttribution'
 import { RegimeBadge } from '../RegimeBadge'
+import { ScoreGauge } from '../ScoreGauge'
 
 const TONE_HEX: Record<RegimeId, string> = {
   ORGANIC_CONVICTION: '#0E7650',
@@ -27,9 +27,10 @@ interface MirageMapProps {
 export function MirageMap({ pools }: MirageMapProps) {
   const router = useRouter()
   const [zoom, setZoom] = useState<'full' | 'organic'>('full')
-  const [selected, setSelected] = useState<PoolSignal | null>(null)
+  const [hoveredAddress, setHoveredAddress] = useState<string | null>(null)
+  const [pinnedPool, setPinnedPool] = useState<PoolSignal | null>(null)
 
-  const activePool = selected ?? pools[0] ?? null
+  const activePool = pinnedPool ?? pools[0] ?? null
 
   const W = 780
   const H = 430
@@ -42,7 +43,7 @@ export function MirageMap({ pools }: MirageMapProps) {
 
   const xMinLog = zoom === 'organic' ? Math.log10(0.85) : Math.log10(0.75)
   const xMaxLog = zoom === 'organic' ? Math.log10(15) : Math.log10(210)
-  const yMinLog = zoom === 'organic' ? Math.log10(0.14) : Math.log10(0.14)
+  const yMinLog = Math.log10(0.14)
   const yMaxLog = zoom === 'organic' ? Math.log10(18) : Math.log10(280)
 
   function scaleX(txsPerTrader: number): number {
@@ -104,27 +105,27 @@ export function MirageMap({ pools }: MirageMapProps) {
   const thresholdY = scaleY(15)
 
   return (
-    <div className="broadsheet-card rounded-md p-4 sm:p-5">
+    <div className="editorial-card rounded-lg p-4 sm:p-6">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#5C5952]">
             Spot Dispersion Map
           </span>
-          <h2 className="font-serif-display text-2xl font-semibold text-[#141412]">
+          <h2 className="font-serif-display text-2xl font-semibold text-[#111210]">
             Where Volume Is Real vs. Recirculated
           </h2>
           <p className="text-xs text-[#5C5952]">
-            Bubble size tracks 24h USD volume. Further left means broader unique wallet breadth; higher up means faster turnover against pool depth.
+            Hover any pool to isolate it; click to open its full flow dossier. Bubble area tracks 24h USD volume.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex rounded border border-[#DDD7CA] bg-[#F6F3EC] p-0.5 text-xs font-medium">
+          <div className="flex rounded-md border border-[#E2DDD2] bg-[#F5F3EE] p-0.5 text-xs font-medium">
             <button
               type="button"
               onClick={() => setZoom('full')}
-              className={`rounded px-2.5 py-1 transition ${
-                zoom === 'full' ? 'bg-[#141412] text-[#FDFBF7]' : 'text-[#5C5952] hover:text-[#141412]'
+              className={`rounded px-3 py-1 transition ${
+                zoom === 'full' ? 'bg-[#101211] text-[#F5F3EE]' : 'text-[#5C5952] hover:text-[#111210]'
               }`}
             >
               Full View
@@ -132,8 +133,8 @@ export function MirageMap({ pools }: MirageMapProps) {
             <button
               type="button"
               onClick={() => setZoom('organic')}
-              className={`rounded px-2.5 py-1 transition ${
-                zoom === 'organic' ? 'bg-[#141412] text-[#FDFBF7]' : 'text-[#5C5952] hover:text-[#141412]'
+              className={`rounded px-3 py-1 transition ${
+                zoom === 'organic' ? 'bg-[#101211] text-[#F5F3EE]' : 'text-[#5C5952] hover:text-[#111210]'
               }`}
             >
               Zoom Organic Zone
@@ -142,15 +143,17 @@ export function MirageMap({ pools }: MirageMapProps) {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-9 overflow-x-auto">
+      <div className="grid gap-5 lg:grid-cols-12">
+        <div
+          className="overflow-x-auto lg:col-span-9"
+          onMouseLeave={() => setHoveredAddress(null)}
+        >
           <svg
             viewBox={`0 0 ${W} ${H}`}
             className="h-auto w-full min-w-[540px] select-none"
             role="img"
             aria-label="Solana Mirage Map comparing trades per trader and liquidity turnover"
           >
-            {/* Shading */}
             {zoom === 'full' && (
               <>
                 <rect
@@ -159,7 +162,7 @@ export function MirageMap({ pools }: MirageMapProps) {
                   width={Math.max(0, thresholdX - PAD.left)}
                   height={Math.max(0, PAD.top + plotH - thresholdY)}
                   fill="#E4F3EC"
-                  fillOpacity={0.36}
+                  fillOpacity={0.34}
                 />
                 <rect
                   x={thresholdX}
@@ -167,17 +170,16 @@ export function MirageMap({ pools }: MirageMapProps) {
                   width={Math.max(0, PAD.left + plotW - thresholdX)}
                   height={Math.max(0, thresholdY - PAD.top)}
                   fill="#FCEAE8"
-                  fillOpacity={0.4}
+                  fillOpacity={0.38}
                 />
               </>
             )}
 
-            {/* Grid */}
             {xTicks.map(t => {
               const x = scaleX(t)
               return (
                 <g key={`x-${t}`}>
-                  <line x1={x} y1={PAD.top} x2={x} y2={PAD.top + plotH} stroke="#DDD7CA" strokeDasharray="3 3" />
+                  <line x1={x} y1={PAD.top} x2={x} y2={PAD.top + plotH} stroke="#E2DDD2" strokeDasharray="3 3" />
                   <text
                     x={x}
                     y={PAD.top + plotH + 18}
@@ -194,7 +196,7 @@ export function MirageMap({ pools }: MirageMapProps) {
               const y = scaleY(t)
               return (
                 <g key={`y-${t}`}>
-                  <line x1={PAD.left} y1={y} x2={PAD.left + plotW} y2={y} stroke="#DDD7CA" strokeDasharray="3 3" />
+                  <line x1={PAD.left} y1={y} x2={PAD.left + plotW} y2={y} stroke="#E2DDD2" strokeDasharray="3 3" />
                   <text
                     x={PAD.left - 8}
                     y={y + 3}
@@ -228,33 +230,49 @@ export function MirageMap({ pools }: MirageMapProps) {
               24h Volume / Pool Liquidity (log) -&gt;
             </text>
 
-            <rect x={PAD.left} y={PAD.top} width={plotW} height={plotH} fill="none" stroke="#141412" strokeOpacity={0.25} />
+            <rect x={PAD.left} y={PAD.top} width={plotW} height={plotH} fill="none" stroke="#111210" strokeOpacity={0.2} />
 
             {plotted.map(({ pool, cx, cy, r, showLabel }) => {
               const fill = TONE_HEX[pool.regime]
-              const isSelected = activePool?.poolAddress === pool.poolAddress
+              const isHovered = hoveredAddress === pool.poolAddress
+              const dimmed = hoveredAddress !== null && !isHovered
               return (
                 <g
                   key={pool.poolAddress}
-                  className="cursor-pointer"
-                  onMouseEnter={() => setSelected(pool)}
+                  className="cursor-pointer transition-opacity duration-150"
+                  style={{ opacity: dimmed ? 0.25 : 1 }}
+                  onMouseEnter={() => {
+                    setHoveredAddress(pool.poolAddress)
+                    setPinnedPool(pool)
+                  }}
                   onClick={() => router.push(`/token/${pool.mint}`)}
                 >
+                  {isHovered && (
+                    <circle
+                      cx={cx}
+                      cy={cy}
+                      r={r + 5}
+                      fill="none"
+                      stroke="#111210"
+                      strokeWidth={1.5}
+                      strokeDasharray="3 2"
+                    />
+                  )}
                   <circle
                     cx={cx}
                     cy={cy}
                     r={r}
                     fill={fill}
-                    fillOpacity={isSelected ? 0.92 : 0.62}
-                    stroke={isSelected ? '#141412' : '#FDFBF7'}
-                    strokeWidth={isSelected ? 2.4 : 1.2}
+                    fillOpacity={isHovered ? 0.94 : 0.68}
+                    stroke={isHovered ? '#111210' : '#FFFFFF'}
+                    strokeWidth={isHovered ? 2.2 : 1.2}
                   />
-                  {showLabel && (
+                  {(showLabel || isHovered) && (
                     <text
                       x={cx}
-                      y={cy - r - 5}
+                      y={cy - r - 6}
                       textAnchor="middle"
-                      className="pointer-events-none fill-[#141412] text-[10px] font-semibold"
+                      className="pointer-events-none fill-[#111210] text-[10px] font-bold"
                       style={{ fontFamily: 'var(--font-mono)' }}
                     >
                       {pool.symbol}
@@ -266,11 +284,11 @@ export function MirageMap({ pools }: MirageMapProps) {
 
             {zoom === 'full' && (
               <g className="pointer-events-none">
-                <rect x={PAD.left + 6} y={PAD.top + plotH - 24} width={174} height={18} rx={3} fill="#FDFBF7" fillOpacity={0.9} />
+                <rect x={PAD.left + 6} y={PAD.top + plotH - 24} width={174} height={18} rx={3} fill="#FFFFFF" fillOpacity={0.92} />
                 <text x={PAD.left + 12} y={PAD.top + plotH - 11} className="fill-[#0E7650] text-[10px] font-bold tracking-wider" style={{ fontFamily: 'var(--font-mono)' }}>
                   DEEP ORGANIC CONVICTION
                 </text>
-                <rect x={W - PAD.right - 134} y={PAD.top + 6} width={128} height={18} rx={3} fill="#FDFBF7" fillOpacity={0.92} />
+                <rect x={W - PAD.right - 134} y={PAD.top + 6} width={128} height={18} rx={3} fill="#FFFFFF" fillOpacity={0.94} />
                 <text x={W - PAD.right - 12} y={PAD.top + 19} textAnchor="end" className="fill-[#C12E26] text-[10px] font-bold tracking-wider" style={{ fontFamily: 'var(--font-mono)' }}>
                   MIRAGE WASH ZONE
                 </text>
@@ -279,71 +297,68 @@ export function MirageMap({ pools }: MirageMapProps) {
           </svg>
         </div>
 
-        {/* Pinned Live Inspector Card */}
-        <aside className="flex flex-col justify-between rounded-md border border-[#DDD7CA] bg-[#F6F3EC] p-4 lg:col-span-3">
+        {/* Obsidian Focus Inspector */}
+        <aside className="obsidian-panel flex flex-col justify-between rounded-lg p-4 lg:col-span-3">
           {activePool ? (
-            <div className="space-y-3">
-              <div className="flex items-start justify-between gap-2 border-b border-[#DDD7CA] pb-2.5">
-                <div>
-                  <div className="text-[10px] font-mono-tabular uppercase tracking-wider text-[#5C5952]">
-                    Hovered Pool Focus
+            <div className="space-y-3.5">
+              <div className="flex items-start justify-between gap-2 border-b border-[#2A2F2C] pb-3">
+                <div className="min-w-0">
+                  <div className="font-mono-tabular text-[10px] uppercase tracking-wider text-[#9C988E]">
+                    Pool Inspector
                   </div>
-                  <div className="font-serif-display text-2xl font-bold text-[#141412]">
+                  <div className="font-serif-display truncate text-2xl font-bold text-[#F5F3EE]">
                     {activePool.symbol}
                   </div>
-                  <div className="text-xs text-[#5C5952]">{activePool.name}</div>
+                  <div className="truncate text-xs text-[#9C988E]">{activePool.name}</div>
                 </div>
-                <div className="font-mono-tabular text-right">
-                  <div className="text-2xl font-extrabold text-[#141412]">{activePool.quickScore}</div>
-                  <div className="text-[10px] text-[#5C5952]">/100</div>
-                </div>
+                <ScoreGauge score={activePool.quickScore} label="Score" size={82} surface="dark" />
               </div>
 
               <RegimeBadge regime={activePool.regime} />
 
-              <dl className="grid grid-cols-2 gap-2.5 pt-1 font-mono-tabular text-xs">
+              <dl className="grid grid-cols-2 gap-3 pt-1 font-mono-tabular text-xs">
                 <div>
-                  <dt className="text-[10px] uppercase text-[#5C5952]">Price / 24h</dt>
-                  <dd className="font-semibold text-[#141412]">
+                  <dt className="text-[10px] uppercase text-[#9C988E]">Price / 24h</dt>
+                  <dd className="font-semibold text-[#F5F3EE]">
                     {fmtPrice(activePool.priceUsd)}{' '}
-                    <span className={activePool.priceChange24h >= 0 ? 'text-[#0E7650]' : 'text-[#C12E26]'}>
+                    <span className={activePool.priceChange24h >= 0 ? 'text-[#34D399]' : 'text-[#F87171]'}>
                       {fmtPct(activePool.priceChange24h)}
                     </span>
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[10px] uppercase text-[#5C5952]">24h Volume</dt>
-                  <dd className="font-semibold text-[#141412]">{fmtUsd(activePool.volume24h)}</dd>
+                  <dt className="text-[10px] uppercase text-[#9C988E]">24h Volume</dt>
+                  <dd className="font-semibold text-[#F5F3EE]">{fmtUsd(activePool.volume24h)}</dd>
                 </div>
                 <div>
-                  <dt className="text-[10px] uppercase text-[#5C5952]">Pool Depth</dt>
-                  <dd className="font-semibold text-[#141412]">{fmtUsd(activePool.reserveUsd)}</dd>
+                  <dt className="text-[10px] uppercase text-[#9C988E]">Pool Depth</dt>
+                  <dd className="font-semibold text-[#F5F3EE]">{fmtUsd(activePool.reserveUsd)}</dd>
                 </div>
                 <div>
-                  <dt className="text-[10px] uppercase text-[#5C5952]">Txs / Wallet</dt>
-                  <dd className="font-semibold text-[#141412]">{fmtRatio(activePool.txsPerTrader)}</dd>
+                  <dt className="text-[10px] uppercase text-[#9C988E]">Txs / Wallet</dt>
+                  <dd className="font-semibold text-[#F5F3EE]">{fmtRatio(activePool.txsPerTrader)}</dd>
                 </div>
                 <div>
-                  <dt className="text-[10px] uppercase text-[#5C5952]">Unique Traders</dt>
-                  <dd className="font-semibold text-[#141412]">{fmtCompact(activePool.uniqueTraders24h)}</dd>
+                  <dt className="text-[10px] uppercase text-[#9C988E]">Traders</dt>
+                  <dd className="font-semibold text-[#F5F3EE]">{fmtCompact(activePool.uniqueTraders24h)}</dd>
                 </div>
                 <div>
-                  <dt className="text-[10px] uppercase text-[#5C5952]">Vol / Liq</dt>
-                  <dd className="font-semibold text-[#141412]">{fmtRatio(activePool.turnover24h)}</dd>
+                  <dt className="text-[10px] uppercase text-[#9C988E]">Vol / Liq</dt>
+                  <dd className="font-semibold text-[#F5F3EE]">{fmtRatio(activePool.turnover24h)}</dd>
                 </div>
               </dl>
 
               <div className="flex flex-col gap-2 pt-2">
                 <Link
                   href={`/token/${activePool.mint}`}
-                  className="w-full rounded border border-[#141412] bg-[#141412] px-3 py-2 text-center font-mono-tabular text-xs font-semibold text-[#FDFBF7] hover:bg-[#2a2a26]"
+                  className="w-full rounded-md bg-[#F5F3EE] px-3 py-2 text-center font-mono-tabular text-xs font-bold text-[#101211] transition hover:bg-white"
                 >
                   Open Full Audit -&gt;
                 </Link>
                 {activePool.mint !== JUP_MINT && (
                   <Link
                     href={`/compare?a=${JUP_MINT}&b=${activePool.mint}`}
-                    className="w-full rounded border border-[#DDD7CA] bg-[#FDFBF7] px-3 py-1.5 text-center font-mono-tabular text-xs font-medium text-[#141412] hover:border-[#141412]"
+                    className="w-full rounded-md border border-[#2A2F2C] bg-[#171A18] px-3 py-1.5 text-center font-mono-tabular text-xs font-medium text-[#E5E2DA] hover:border-[#5C5952]"
                   >
                     Compare vs JUP
                   </Link>
@@ -351,12 +366,11 @@ export function MirageMap({ pools }: MirageMapProps) {
               </div>
             </div>
           ) : (
-            <div className="text-xs text-[#5C5952]">Hover any pool dot to inspect metrics.</div>
+            <div className="text-xs text-[#9C988E]">Hover any pool dot to inspect metrics.</div>
           )}
 
-          <div className="mt-4 border-t border-[#DDD7CA] pt-2.5 flex items-center justify-between">
-            <span className="text-[10px] text-[#5C5952]">{REGIME_META.ORGANIC_CONVICTION.shortLabel}: low churn</span>
-            <CoinGeckoAttribution compact />
+          <div className="mt-4 border-t border-[#2A2F2C] pt-2.5 flex justify-end">
+            <CoinGeckoAttribution compact inverted />
           </div>
         </aside>
       </div>

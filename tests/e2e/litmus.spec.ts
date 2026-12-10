@@ -173,6 +173,26 @@ test.describe('LITMUS v2 live end-to-end verification', () => {
     await page.goto('/methodology', { waitUntil: 'networkidle' })
     await expect(page.getByText('How LITMUS Audits Solana Liquidity')).toBeVisible()
 
+    // About page
+    await page.goto('/about', { waitUntil: 'networkidle' })
+    await expect(
+      page.getByRole('heading', { name: /Volume is easy to manufacture/i }),
+    ).toBeVisible()
+    await page.screenshot({
+      path: path.join(ARTIFACT_DIR, 'litmus-v3-about.png'),
+      fullPage: true,
+    })
+
+    // Docs page + live Interactive API Console
+    await page.goto('/docs', { waitUntil: 'networkidle' })
+    await expect(page.getByRole('heading', { name: /LITMUS API, Embeds/i })).toBeVisible()
+    await page.getByRole('button', { name: 'Run Live Request' }).click()
+    await expect(page.getByText('HTTP 200')).toBeVisible()
+    await page.screenshot({
+      path: path.join(ARTIFACT_DIR, 'litmus-v3-docs.png'),
+      fullPage: true,
+    })
+
     const searchRes = await request.get('/api/search?q=BONK')
     expect(searchRes.status()).toBe(200)
 

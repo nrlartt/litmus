@@ -1,8 +1,10 @@
 export function CoinGeckoAttribution({
   compact = false,
+  inverted = false,
   className = '',
 }: {
   compact?: boolean
+  inverted?: boolean
   className?: string
 }) {
   return (
@@ -10,7 +12,11 @@ export function CoinGeckoAttribution({
       href="https://www.coingecko.com/en/api"
       target="_blank"
       rel="noreferrer"
-      className={`inline-flex items-center gap-1.5 text-[11px] font-medium text-[#5C5952] hover:text-[#141412] transition ${className}`}
+      className={`inline-flex items-center gap-1.5 text-[11px] font-medium transition ${
+        inverted
+          ? 'text-[#A6A39B] hover:text-[#F5F3EE]'
+          : 'text-[#5C5952] hover:text-[#141412]'
+      } ${className}`}
       style={{ fontFamily: 'var(--font-sans)' }}
     >
       <svg

@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { CoinGeckoAttribution } from './CoinGeckoAttribution'
 import { RegimeBadge } from './RegimeBadge'
+import { ScoreGauge } from './ScoreGauge'
 
 const JUP_MINT = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
 const BONK_MINT = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
@@ -15,11 +16,13 @@ function TokenSlotPicker({
   side,
   current,
   otherMint,
+  accent,
   onPick,
 }: {
   side: 'A' | 'B'
   current: TokenDossier
   otherMint: string
+  accent: 'emerald' | 'cobalt'
   onPick: (mint: string) => void
 }) {
   const [query, setQuery] = useState('')
@@ -59,14 +62,18 @@ function TokenSlotPicker({
   }
 
   return (
-    <div className="broadsheet-card rounded-md p-4 space-y-3 relative">
+    <div
+      className={`editorial-card relative rounded-lg border-t-[3px] p-4 space-y-3 ${
+        accent === 'emerald' ? 'border-t-[#0E7650]' : 'border-t-[#1E4D8C]'
+      }`}
+    >
       <div className="flex items-start justify-between gap-2">
         <div>
           <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[#5C5952]">
-            Token {side}
+            Contender {side}
           </span>
           <div className="flex items-center gap-2">
-            <h2 className="font-serif-display text-2xl font-bold text-[#141412]">
+            <h2 className="font-serif-display text-2xl font-bold text-[#111210]">
               {current.symbol}
             </h2>
             <RegimeBadge regime={current.regime} short />
@@ -80,7 +87,7 @@ function TokenSlotPicker({
         </div>
         <div className="text-right font-mono-tabular">
           <span className="block text-[10px] uppercase text-[#5C5952]">Integrity</span>
-          <strong className="text-3xl font-extrabold text-[#141412]">{current.integrityScore}</strong>
+          <strong className="text-3xl font-extrabold text-[#111210]">{current.integrityScore}</strong>
         </div>
       </div>
 
@@ -95,19 +102,19 @@ function TokenSlotPicker({
               setOpen(false)
             }
           }}
-          placeholder={`Switch Token ${side} (symbol or mint)...`}
-          className="w-full rounded-l border border-[#DDD7CA] bg-[#F6F3EC] px-3 py-1.5 text-xs focus:border-[#141412] focus:bg-white focus:outline-none"
+          placeholder={`Switch Contender ${side} (symbol or mint)...`}
+          className="w-full rounded-l-md border border-[#E2DDD2] bg-[#F5F3EE] px-3 py-1.5 text-xs focus:border-[#111210] focus:bg-white focus:outline-none"
         />
         <button
           type="submit"
-          className="rounded-r border border-l-0 border-[#141412] bg-[#141412] px-3 py-1.5 font-mono-tabular text-xs font-semibold text-[#FDFBF7]"
+          className="rounded-r-md border border-l-0 border-[#101211] bg-[#101211] px-3 py-1.5 font-mono-tabular text-xs font-semibold text-[#F5F3EE]"
         >
           Set
         </button>
       </form>
 
       {open && results.length > 0 && (
-        <div className="absolute left-4 right-4 z-40 mt-1 max-h-60 overflow-y-auto rounded border border-[#141412]/20 bg-[#FDFBF7] shadow-lg">
+        <div className="absolute left-4 right-4 z-40 mt-1 max-h-60 overflow-y-auto rounded-md border border-[#111210]/20 bg-white shadow-xl">
           {results.map(r => (
             <button
               key={r.mint}
@@ -117,9 +124,9 @@ function TokenSlotPicker({
                 setOpen(false)
                 onPick(r.mint)
               }}
-              className="flex w-full items-center justify-between border-b border-[#DDD7CA]/60 px-3 py-2 text-left text-xs hover:bg-[#F6F3EC] last:border-b-0"
+              className="flex w-full items-center justify-between border-b border-[#E2DDD2]/60 px-3 py-2 text-left text-xs hover:bg-[#F5F3EE] last:border-b-0"
             >
-              <span className="font-semibold text-[#141412]">{r.symbol}</span>
+              <span className="font-semibold text-[#111210]">{r.symbol}</span>
               <span className="font-mono-tabular text-[#5C5952]">{fmtUsd(r.volume24h)} vol</span>
             </button>
           ))}
@@ -148,6 +155,7 @@ export function CompareArena({
     metric: string
     aText: string
     bText: string
+    aShare: number
     winner: 'A' | 'B' | 'TIE'
     note: string
   }> = [
@@ -155,6 +163,8 @@ export function CompareArena({
       metric: 'Overall Integrity Score',
       aText: `${tokenA.integrityScore}/100`,
       bText: `${tokenB.integrityScore}/100`,
+      aShare:
+        (tokenA.integrityScore / Math.max(1, tokenA.integrityScore + tokenB.integrityScore)) * 100,
       winner:
         tokenA.integrityScore > tokenB.integrityScore
           ? 'A'
@@ -167,42 +177,62 @@ export function CompareArena({
       metric: 'Trades per Unique Wallet',
       aText: fmtRatio(tokenA.metrics.weightedTxsPerTrader),
       bText: fmtRatio(tokenB.metrics.weightedTxsPerTrader),
+      aShare:
+        (tokenB.metrics.weightedTxsPerTrader /
+          Math.max(0.1, tokenA.metrics.weightedTxsPerTrader + tokenB.metrics.weightedTxsPerTrader)) *
+        100,
       winner:
         tokenA.metrics.weightedTxsPerTrader < tokenB.metrics.weightedTxsPerTrader
           ? 'A'
           : tokenB.metrics.weightedTxsPerTrader < tokenA.metrics.weightedTxsPerTrader
             ? 'B'
             : 'TIE',
-      note: 'Lower ratio reflects genuine wide trader participation instead of bot churn.',
+      note: 'Lower ratio indicates broader unique wallet participation over bot churn.',
     },
     {
       metric: '30d Holder Shift',
       aText: fmtPct(tokenA.divergence.holderChangePct),
       bText: fmtPct(tokenB.divergence.holderChangePct),
+      aShare:
+        (tokenA.divergence.holderChangePct ?? -999) > (tokenB.divergence.holderChangePct ?? -999)
+          ? 65
+          : (tokenB.divergence.holderChangePct ?? -999) > (tokenA.divergence.holderChangePct ?? -999)
+            ? 35
+            : 50,
       winner:
         (tokenA.divergence.holderChangePct ?? -999) > (tokenB.divergence.holderChangePct ?? -999)
           ? 'A'
           : (tokenB.divergence.holderChangePct ?? -999) > (tokenA.divergence.holderChangePct ?? -999)
             ? 'B'
             : 'TIE',
-      note: 'Positive holder expansion confirms real wallet retention.',
+      note: 'Net holder base retention over the trailing window.',
     },
     {
       metric: 'Recent Net Tape Flow',
       aText: fmtUsd(tokenA.orderflow.netFlowUsd),
       bText: fmtUsd(tokenB.orderflow.netFlowUsd),
+      aShare:
+        tokenA.orderflow.netFlowUsd > tokenB.orderflow.netFlowUsd
+          ? 68
+          : tokenB.orderflow.netFlowUsd > tokenA.orderflow.netFlowUsd
+            ? 32
+            : 50,
       winner:
         tokenA.orderflow.netFlowUsd > tokenB.orderflow.netFlowUsd
           ? 'A'
           : tokenB.orderflow.netFlowUsd > tokenA.orderflow.netFlowUsd
             ? 'B'
             : 'TIE',
-      note: 'Net USD buy vs sell pressure across the latest 300 swaps.',
+      note: 'Net USD buy vs sell balance across up to 300 latest swaps.',
     },
     {
       metric: 'Total Pool Depth',
       aText: fmtUsd(tokenA.totalReserveUsd),
       bText: fmtUsd(tokenB.totalReserveUsd),
+      aShare:
+        (tokenA.totalReserveUsd /
+          Math.max(1, tokenA.totalReserveUsd + tokenB.totalReserveUsd)) *
+        100,
       winner:
         tokenA.totalReserveUsd > tokenB.totalReserveUsd
           ? 'A'
@@ -215,6 +245,7 @@ export function CompareArena({
       metric: '$50K Exit Slippage',
       aText: `${aSlip50.toFixed(2)}%`,
       bText: `${bSlip50.toFixed(2)}%`,
+      aShare: (bSlip50 / Math.max(0.01, aSlip50 + bSlip50)) * 100,
       winner: aSlip50 < bSlip50 ? 'A' : bSlip50 < aSlip50 ? 'B' : 'TIE',
       note: 'Lower simulated price impact on a $50,000 market sell.',
     },
@@ -222,6 +253,10 @@ export function CompareArena({
       metric: 'Active Holders',
       aText: fmtCompact(tokenA.supply.holderCount),
       bText: fmtCompact(tokenB.supply.holderCount),
+      aShare:
+        ((tokenA.supply.holderCount ?? 0) /
+          Math.max(1, (tokenA.supply.holderCount ?? 0) + (tokenB.supply.holderCount ?? 0))) *
+        100,
       winner:
         (tokenA.supply.holderCount ?? 0) > (tokenB.supply.holderCount ?? 0)
           ? 'A'
@@ -235,7 +270,6 @@ export function CompareArena({
   const aWins = rows.filter(r => r.winner === 'A').length
   const bWins = rows.filter(r => r.winner === 'B').length
 
-  // Rebased-100 Price comparison SVG
   const W = 760
   const H = 260
   const PAD = { top: 20, right: 24, bottom: 32, left: 48 }
@@ -269,30 +303,31 @@ export function CompareArena({
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8">
-      <section className="double-rule-top pt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      {/* Header & Quick Presets */}
+      <section className="double-rule-top pt-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#0E7650]">
             Head-to-Head Flow Battle
           </span>
-          <h1 className="font-serif-display text-3xl font-bold text-[#141412] sm:text-4xl">
+          <h1 className="font-serif-display text-3xl font-bold text-[#111210] sm:text-4xl">
             {tokenA.symbol} vs. {tokenB.symbol}
           </h1>
           <p className="mt-1 text-sm text-[#5C5952]">
-            Compare any two Solana SPL tokens side by side on genuine trader breadth, depth, and slippage stress.
+            Compare any two Solana SPL tokens side by side on genuine trader breadth, depth, and exit slippage.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2 text-xs font-mono-tabular">
           <Link
             href={`/compare?a=${JUP_MINT}&b=${BONK_MINT}`}
-            className="rounded border border-[#DDD7CA] bg-[#FDFBF7] px-3 py-1.5 font-semibold text-[#141412] hover:border-[#141412]"
+            className="rounded-md border border-[#E2DDD2] bg-white px-3 py-1.5 font-semibold text-[#111210] hover:border-[#111210]"
           >
             JUP vs BONK
           </Link>
           {suggestedMirage && (
             <Link
               href={`/compare?a=${JUP_MINT}&b=${suggestedMirage.mint}`}
-              className="rounded border border-[#C12E26]/40 bg-[#FCEAE8] px-3 py-1.5 font-semibold text-[#C12E26] hover:bg-[#C12E26] hover:text-white"
+              className="rounded-md border border-[#C12E26]/40 bg-[#FCEAE8] px-3 py-1.5 font-semibold text-[#C12E26] hover:bg-[#C12E26] hover:text-white"
             >
               JUP vs High-Churn ({suggestedMirage.symbol})
             </Link>
@@ -300,99 +335,145 @@ export function CompareArena({
         </div>
       </section>
 
-      {/* Pickers */}
+      {/* Obsidian Matchup Banner */}
+      <section className="obsidian-panel rounded-lg p-5 sm:p-6">
+        <div className="grid items-center gap-6 md:grid-cols-3">
+          <div className="flex items-center justify-between gap-4 rounded-md border border-[#2A2F2C] bg-[#171A18] p-4">
+            <div>
+              <span className="font-mono-tabular text-[10px] uppercase tracking-widest text-[#34D399]">
+                Side A
+              </span>
+              <div className="font-serif-display text-2xl font-bold text-[#F5F3EE]">{tokenA.symbol}</div>
+              <div className="text-xs text-[#9C988E]">{tokenA.regimeLabel}</div>
+            </div>
+            <ScoreGauge score={tokenA.integrityScore} label="Score" size={96} surface="dark" toneOverride="emerald" />
+          </div>
+
+          <div className="flex flex-col items-center text-center space-y-2">
+            <span className="rounded-full border border-[#2A2F2C] bg-[#171A18] px-3.5 py-1 font-mono-tabular text-xs font-bold tracking-widest text-[#9C988E]">
+              {aWins} - {bWins} SCOREBOARD
+            </span>
+            <div className="font-serif-display text-xl font-semibold text-[#F5F3EE]">
+              {aWins > bWins
+                ? `${tokenA.symbol} takes ${aWins} of ${rows.length} categories`
+                : bWins > aWins
+                  ? `${tokenB.symbol} takes ${bWins} of ${rows.length} categories`
+                  : `Deadlocked at ${aWins} categories each`}
+            </div>
+            <div className="flex w-full max-w-xs h-2 overflow-hidden rounded-full bg-[#2A2F2C]">
+              <div
+                style={{ width: `${(aWins / rows.length) * 100}%` }}
+                className="bg-[#34D399]"
+              />
+              <div
+                style={{ width: `${(bWins / rows.length) * 100}%` }}
+                className="bg-[#60A5FA]"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-md border border-[#2A2F2C] bg-[#171A18] p-4">
+            <ScoreGauge score={tokenB.integrityScore} label="Score" size={96} surface="dark" toneOverride="cobalt" />
+            <div className="text-right">
+              <span className="font-mono-tabular text-[10px] uppercase tracking-widest text-[#60A5FA]">
+                Side B
+              </span>
+              <div className="font-serif-display text-2xl font-bold text-[#F5F3EE]">{tokenB.symbol}</div>
+              <div className="text-xs text-[#9C988E]">{tokenB.regimeLabel}</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Token Switchers */}
       <div className="grid gap-4 md:grid-cols-2">
         <TokenSlotPicker
           side="A"
           current={tokenA}
           otherMint={tokenB.mint}
+          accent="emerald"
           onPick={m => router.push(`/compare?a=${m}&b=${tokenB.mint}`)}
         />
         <TokenSlotPicker
           side="B"
           current={tokenB}
           otherMint={tokenA.mint}
+          accent="cobalt"
           onPick={m => router.push(`/compare?a=${tokenA.mint}&b=${m}`)}
         />
       </div>
 
-      {/* Category Tally Banner */}
-      <div className="broadsheet-card rounded-md px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-        <div className="font-serif-display text-lg font-semibold text-[#141412]">
-          {aWins > bWins
-            ? `${tokenA.symbol} wins ${aWins} of ${rows.length} flow metrics`
-            : bWins > aWins
-              ? `${tokenB.symbol} wins ${bWins} of ${rows.length} flow metrics`
-              : `Deadlocked: ${aWins} metrics each`}
+      {/* Tug-of-War Metric Comparison Rows */}
+      <section className="editorial-card rounded-lg p-4 sm:p-6 space-y-3">
+        <div className="flex items-center justify-between border-b border-[#E2DDD2] pb-2 font-mono-tabular text-[11px] uppercase text-[#5C5952]">
+          <span className="font-bold text-[#0E7650]">{tokenA.symbol}</span>
+          <span>Metric Advantage Split</span>
+          <span className="font-bold text-[#1E4D8C]">{tokenB.symbol}</span>
         </div>
-        <div className="font-mono-tabular flex gap-4 text-xs">
-          <Link href={`/token/${tokenA.mint}`} className="underline text-[#0E7650]">
-            Open {tokenA.symbol} Dossier -&gt;
-          </Link>
-          <Link href={`/token/${tokenB.mint}`} className="underline text-[#1E4D8C]">
-            Open {tokenB.symbol} Dossier -&gt;
-          </Link>
-        </div>
-      </div>
 
-      {/* Side-by-side Scoreboard Table */}
-      <section className="broadsheet-card rounded-md p-4 sm:p-5">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b-2 border-[#141412]/20 font-mono-tabular text-[11px] uppercase text-[#5C5952]">
-                <th className="py-2 pr-4">Metric</th>
-                <th className="py-2 pr-4 text-right text-[#0E7650]">{tokenA.symbol}</th>
-                <th className="py-2 pr-4 text-right text-[#1E4D8C]">{tokenB.symbol}</th>
-                <th className="py-2 text-right">Edge</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(r => (
-                <tr key={r.metric} className="border-b border-[#DDD7CA]/60 last:border-b-0">
-                  <td className="py-3 pr-4">
-                    <div className="font-semibold text-[#141412]">{r.metric}</div>
-                    <div className="text-[11px] text-[#5C5952]">{r.note}</div>
-                  </td>
-                  <td
-                    className={`py-3 pr-4 text-right font-mono-tabular text-sm ${
-                      r.winner === 'A' ? 'font-extrabold text-[#0E7650]' : 'text-[#141412]'
-                    }`}
-                  >
+        <div className="divide-y divide-[#E2DDD2]/70">
+          {rows.map(r => {
+            const clampedA = Math.max(8, Math.min(92, r.aShare))
+            return (
+              <div key={r.metric} className="grid items-center gap-3 py-3.5 md:grid-cols-12">
+                <div className="md:col-span-4">
+                  <div className="text-sm font-semibold text-[#111210]">{r.metric}</div>
+                  <div className="text-[11px] text-[#5C5952]">{r.note}</div>
+                </div>
+
+                <div className="font-mono-tabular text-sm md:col-span-2 md:text-right">
+                  <span className={r.winner === 'A' ? 'font-extrabold text-[#0E7650]' : 'text-[#111210]'}>
                     {r.aText}
-                  </td>
-                  <td
-                    className={`py-3 pr-4 text-right font-mono-tabular text-sm ${
-                      r.winner === 'B' ? 'font-extrabold text-[#1E4D8C]' : 'text-[#141412]'
-                    }`}
-                  >
+                  </span>
+                </div>
+
+                <div className="md:col-span-3">
+                  <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#E8EFF8]">
+                    <div
+                      style={{ width: `${clampedA}%` }}
+                      className="bg-[#0E7650] transition-all"
+                    />
+                    <div
+                      style={{ width: `${100 - clampedA}%` }}
+                      className="bg-[#1E4D8C] transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div className="font-mono-tabular text-sm md:col-span-2">
+                  <span className={r.winner === 'B' ? 'font-extrabold text-[#1E4D8C]' : 'text-[#111210]'}>
                     {r.bText}
-                  </td>
-                  <td className="py-3 text-right font-mono-tabular font-bold">
-                    {r.winner === 'A' ? (
-                      <span className="rounded bg-[#E4F3EC] px-2 py-0.5 text-[#0E7650]">{tokenA.symbol}</span>
-                    ) : r.winner === 'B' ? (
-                      <span className="rounded bg-[#E8EFF8] px-2 py-0.5 text-[#1E4D8C]">{tokenB.symbol}</span>
-                    ) : (
-                      <span className="text-[#5C5952]">Even</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </span>
+                </div>
+
+                <div className="text-right font-mono-tabular text-xs md:col-span-1">
+                  {r.winner === 'A' ? (
+                    <span className="rounded bg-[#E4F3EC] px-2 py-0.5 font-bold text-[#0E7650]">
+                      {tokenA.symbol}
+                    </span>
+                  ) : r.winner === 'B' ? (
+                    <span className="rounded bg-[#E8EFF8] px-2 py-0.5 font-bold text-[#1E4D8C]">
+                      {tokenB.symbol}
+                    </span>
+                  ) : (
+                    <span className="text-[#5C5952]">Even</span>
+                  )}
+                </div>
+              </div>
+            )
+          })}
         </div>
       </section>
 
       {/* Rebased 100 Price Trajectory */}
       {(rebaseA.length >= 2 || rebaseB.length >= 2) && (
-        <section className="broadsheet-card rounded-md p-4 sm:p-5 space-y-3">
+        <section className="editorial-card rounded-lg p-4 sm:p-6 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[#5C5952]">
                 Indexed Performance (Start = 100)
               </span>
-              <h3 className="font-serif-display text-xl font-semibold text-[#141412]">
+              <h3 className="font-serif-display text-xl font-semibold text-[#111210]">
                 Relative Price Trajectory
               </h3>
             </div>
@@ -412,7 +493,7 @@ export function CompareArena({
               y1={PAD.top + plotH - ((100 - (minV - padV)) / (maxV + padV - (minV - padV))) * plotH}
               x2={PAD.left + plotW}
               y2={PAD.top + plotH - ((100 - (minV - padV)) / (maxV + padV - (minV - padV))) * plotH}
-              stroke="#DDD7CA"
+              stroke="#E2DDD2"
               strokeDasharray="4 4"
             />
             <text x={PAD.left - 8} y={PAD.top + 8} textAnchor="end" className="fill-[#5C5952] text-[10px]" style={{ fontFamily: 'var(--font-mono)' }}>
@@ -428,12 +509,12 @@ export function CompareArena({
       )}
 
       {/* Shareable Battle Card */}
-      <section className="broadsheet-card rounded-md p-4 sm:p-5 grid gap-6 lg:grid-cols-2 items-center">
+      <section className="editorial-card rounded-lg p-4 sm:p-6 grid gap-6 lg:grid-cols-2 items-center">
         <div className="space-y-3">
           <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[#5C5952]">
             Shareable Battle Card
           </span>
-          <h3 className="font-serif-display text-2xl font-semibold text-[#141412]">
+          <h3 className="font-serif-display text-2xl font-semibold text-[#111210]">
             Download Comparison PNG or Post to X
           </h3>
           <p className="text-xs text-[#5C5952]">
@@ -443,7 +524,7 @@ export function CompareArena({
             <a
               href={compareImgUrl}
               download={`litmus-${tokenA.symbol.toLowerCase()}-vs-${tokenB.symbol.toLowerCase()}.png`}
-              className="rounded border border-[#141412] bg-[#141412] px-3.5 py-2 font-mono-tabular text-xs font-semibold text-[#FDFBF7]"
+              className="rounded-md border border-[#101211] bg-[#101211] px-3.5 py-2 font-mono-tabular text-xs font-semibold text-[#F5F3EE]"
             >
               Download Battle PNG ↓
             </a>
@@ -454,7 +535,7 @@ export function CompareArena({
                 setCopiedPost(true)
                 setTimeout(() => setCopiedPost(false), 1800)
               }}
-              className="rounded border border-[#141412] bg-[#FDFBF7] px-3.5 py-2 font-mono-tabular text-xs font-semibold text-[#141412]"
+              className="rounded-md border border-[#E2DDD2] bg-[#F5F3EE] px-3.5 py-2 font-mono-tabular text-xs font-semibold text-[#111210] hover:border-[#111210]"
             >
               {copiedPost ? 'Copied X Summary!' : 'Copy X Summary'}
             </button>
@@ -466,7 +547,7 @@ export function CompareArena({
           <img
             src={compareImgUrl}
             alt={`${tokenA.symbol} vs ${tokenB.symbol} comparison`}
-            className="w-full rounded border border-[#DDD7CA] shadow-sm"
+            className="w-full rounded-md border border-[#E2DDD2] shadow-sm"
           />
         </div>
       </section>
