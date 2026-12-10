@@ -88,7 +88,7 @@ export function PublishStudio({ dossier }: { dossier: TokenDossier }) {
               onClick={() => setTab(t.id as typeof tab)}
               className={`rounded px-3 py-1.5 font-mono-tabular text-xs transition ${
                 tab === t.id
-                  ? 'bg-[#101211] text-[#F5F3EE]'
+                  ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
@@ -115,7 +115,7 @@ export function PublishStudio({ dossier }: { dossier: TokenDossier }) {
                       onClick={() => setCardTheme('dark')}
                       className={`rounded px-2.5 py-0.5 ${
                         cardTheme === 'dark'
-                          ? 'bg-[#101211] text-[#F5F3EE]'
+                          ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
                           : 'text-[var(--text-secondary)]'
                       }`}
                     >
@@ -126,7 +126,7 @@ export function PublishStudio({ dossier }: { dossier: TokenDossier }) {
                       onClick={() => setCardTheme('paper')}
                       className={`rounded px-2.5 py-0.5 ${
                         cardTheme === 'paper'
-                          ? 'bg-[#101211] text-[#F5F3EE]'
+                          ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
                           : 'text-[var(--text-secondary)]'
                       }`}
                     >
@@ -139,7 +139,7 @@ export function PublishStudio({ dossier }: { dossier: TokenDossier }) {
                   <button
                     type="button"
                     onClick={copyPng}
-                    className="flex-1 rounded-md bg-[#101211] px-3.5 py-2 font-mono-tabular text-xs font-bold text-[#F5F3EE] transition hover:bg-[#252926]"
+                    className="flex-1 rounded-md bg-[var(--btn-primary-bg)] px-3.5 py-2 font-mono-tabular text-xs font-bold text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)]"
                   >
                     {copied === 'png'
                       ? 'Copied PNG!'
@@ -225,7 +225,7 @@ export function PublishStudio({ dossier }: { dossier: TokenDossier }) {
                       onClick={() => setChart(c.id as typeof chart)}
                       className={`rounded border px-2 py-1.5 font-mono-tabular text-[11px] transition ${
                         chart === c.id
-                          ? 'border-[#101211] bg-[#101211] text-[#F5F3EE]'
+                          ? 'border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
                           : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
                       }`}
                     >
@@ -246,7 +246,7 @@ export function PublishStudio({ dossier }: { dossier: TokenDossier }) {
                         onClick={() => setEmbedTheme(th)}
                         className={`rounded px-2.5 py-0.5 capitalize ${
                           embedTheme === th
-                            ? 'bg-[#101211] text-[#F5F3EE]'
+                            ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
                             : 'text-[var(--text-secondary)]'
                         }`}
                       >
@@ -274,7 +274,7 @@ export function PublishStudio({ dossier }: { dossier: TokenDossier }) {
                     <button
                       type="button"
                       onClick={() => copyText('iframe', iframeCode)}
-                      className="rounded bg-[#101211] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[#F5F3EE]"
+                      className="rounded bg-[var(--btn-primary-bg)] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[var(--btn-primary-text)] hover:bg-[var(--btn-primary-hover)]"
                     >
                       {copied === 'iframe' ? 'Copied!' : 'Copy HTML'}
                     </button>

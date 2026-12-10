@@ -82,25 +82,25 @@ export default function AboutPage() {
           </div>
 
           <div className="obsidian-panel rounded-lg p-5 lg:col-span-4 space-y-3">
-            <div className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[#9C988E]">
+            <div className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
               Operating Standards
             </div>
-            <ul className="space-y-2 text-xs text-[#E5E2DA]">
+            <ul className="space-y-2 text-xs text-[var(--text-primary)]">
               <li className="flex items-start gap-2">
-                <span className="font-mono-tabular text-[#34D399]">01</span>
+                <span className="font-mono-tabular text-[var(--emerald)]">01</span>
                 <span>100% live CoinGecko market, pool, holder, and trade tape feeds. Zero fabricated numbers.</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="font-mono-tabular text-[#34D399]">02</span>
+                <span className="font-mono-tabular text-[var(--emerald)]">02</span>
                 <span>Direct Solana Mainnet RPC mint and authority verification on every token dossier.</span>
               </li>
               <li className="flex items-start gap-2">
-                <span className="font-mono-tabular text-[#34D399]">03</span>
+                <span className="font-mono-tabular text-[var(--emerald)]">03</span>
                 <span>Reproducible math and cryptographic SHA-256 audit digests stampable on Solana.</span>
               </li>
             </ul>
-            <div className="border-t border-[#2A2F2C] pt-2.5">
-              <CoinGeckoAttribution inverted />
+            <div className="border-t border-[var(--panel-border)] pt-2.5">
+              <CoinGeckoAttribution />
             </div>
           </div>
         </section>
@@ -166,23 +166,23 @@ export default function AboutPage() {
         {/* CTA Banner */}
         <section className="obsidian-panel rounded-lg p-6 sm:p-8 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1.5">
-            <h2 className="font-serif-display text-2xl font-bold text-[#F5F3EE]">
+            <h2 className="font-serif-display text-2xl font-bold text-[var(--text-primary)]">
               Inspect the live market or integrate LITMUS feeds
             </h2>
-            <p className="text-xs text-[#A6A39B] sm:text-sm">
+            <p className="text-xs text-[var(--text-secondary)] sm:text-sm">
               Explore JSON endpoints, embeddable charts, dynamic OpenGraph PNGs, and Solana Actions documentation.
             </p>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0">
             <Link
               href="/docs"
-              className="rounded-md bg-[#F5F3EE] px-4 py-2 font-mono-tabular text-xs font-bold text-[#101211] hover:bg-white"
+              className="rounded-md bg-[var(--btn-primary-bg)] px-4 py-2 font-mono-tabular text-xs font-bold text-[var(--btn-primary-text)] hover:bg-[var(--btn-primary-hover)]"
             >
               Read API Docs -&gt;
             </Link>
             <Link
               href="/"
-              className="rounded-md border border-[#2A2F2C] bg-[#171A18] px-4 py-2 font-mono-tabular text-xs font-semibold text-[#F5F3EE] hover:border-[#5C5952]"
+              className="rounded-md border border-[var(--panel-border)] bg-[var(--panel-inset)] px-4 py-2 font-mono-tabular text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--text-primary)]"
             >
               Go to Desk
             </Link>

@@ -2,10 +2,10 @@ import type { RegimeId } from '@/src/lib/forensics/types'
 import { REGIME_META } from '@/src/lib/forensics/scoring'
 
 const TONE_CLASSES: Record<'emerald' | 'cobalt' | 'ochre' | 'vermilion', string> = {
-  emerald: 'bg-[#E4F3EC] text-[#0E7650] border-[#0E7650]/30',
-  cobalt: 'bg-[#E8EFF8] text-[#1E4D8C] border-[#1E4D8C]/30',
-  ochre: 'bg-[#FAF0DF] text-[#B5680A] border-[#B5680A]/30',
-  vermilion: 'bg-[#FCEAE8] text-[#C12E26] border-[#C12E26]/30',
+  emerald: 'bg-[var(--emerald-bg)] text-[var(--emerald)] border-[var(--emerald)]/30',
+  cobalt: 'bg-[var(--cobalt-bg)] text-[var(--cobalt)] border-[var(--cobalt)]/30',
+  ochre: 'bg-[var(--ochre-bg)] text-[var(--ochre)] border-[var(--ochre)]/30',
+  vermilion: 'bg-[var(--vermilion-bg)] text-[var(--vermilion)] border-[var(--vermilion)]/30',
 }
 
 export function RegimeBadge({

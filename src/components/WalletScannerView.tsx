@@ -68,17 +68,17 @@ export function WalletScannerView({ report }: { report?: WalletRiskReport | null
 
   return (
     <main className="w-full space-y-6 px-4 py-8 sm:px-6 lg:px-8 xl:px-10">
-      {/* Obsidian Scanner Hero */}
+      {/* Theme-Adaptive Scanner Hero */}
       <section className="obsidian-panel rounded-lg p-5 sm:p-7 space-y-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[#60A5FA]">
+            <span className="font-mono-tabular text-[11px] font-semibold uppercase tracking-widest text-[var(--cobalt)]">
               Solana Wallet Exposure Check
             </span>
-            <h1 className="font-serif-display text-3xl font-bold text-[#F5F3EE] sm:text-4xl">
+            <h1 className="font-serif-display text-3xl font-bold text-[var(--text-primary)] sm:text-4xl">
               Audit Wallet Holdings for Wash-Churn &amp; Thin Liquidity
             </h1>
-            <p className="mt-1.5 max-w-2xl text-sm text-[#A6A39B]">
+            <p className="mt-1.5 max-w-2xl text-sm text-[var(--text-secondary)]">
               Connect a Solana wallet or paste any public address to measure portfolio quality, wash-risk exposure, and modeled exit slippage per position.
             </p>
           </div>
@@ -101,25 +101,26 @@ export function WalletScannerView({ report }: { report?: WalletRiskReport | null
             value={input}
             onChange={e => setInput(e.target.value)}
             placeholder="Paste any Solana wallet address (e.g. vines1vzr...)..."
-            className="w-full rounded-md border border-[#2A2F2C] bg-[#171A18] px-4 py-2.5 font-mono-tabular text-sm text-[#F5F3EE] placeholder-[#78746C] focus:border-[#5C5952] focus:outline-none"
+            className="w-full rounded-md border border-[var(--panel-border)] bg-[var(--panel-inset)] px-4 py-2.5 font-mono-tabular text-sm text-[var(--text-primary)] placeholder-[var(--text-secondary)] focus:border-[var(--text-primary)] focus:outline-none"
           />
           <button
             type="submit"
-            className="shrink-0 rounded-md bg-[#F5F3EE] px-5 py-2.5 font-mono-tabular text-sm font-bold text-[#101211] transition hover:bg-white"
+            className="shrink-0 rounded-md bg-[var(--btn-primary-bg)] px-5 py-2.5 font-mono-tabular text-sm font-bold text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)]"
           >
             Scan Wallet -&gt;
           </button>
         </form>
 
-        {error && <div className="text-xs font-medium text-[#F87171]">{error}</div>}
+        {error && <div className="text-xs font-medium text-[var(--vermilion)]">{error}</div>}
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-[#9C988E]">Try live address:</span>
+          <span className="text-[var(--text-secondary)]">Try live address:</span>
           {SAMPLE_WALLETS.map(s => (
             <Link
               key={s.address}
               href={`/wallet/${s.address}`}
-              className="rounded border border-[#2A2F2C] bg-[#171A18] px-2.5 py-1 font-mono-tabular text-[#E5E2DA] hover:border-[#5C5952]"
+              prefetch={false}
+              className="rounded border border-[var(--panel-border)] bg-[var(--panel-inset)] px-2.5 py-1 font-mono-tabular text-[var(--text-primary)] hover:border-[var(--text-primary)]"
             >
               {s.label} ({shortAddr(s.address)})
             </Link>
@@ -205,7 +206,7 @@ export function WalletScannerView({ report }: { report?: WalletRiskReport | null
                 <a
                   href={`/api/og/wallet/${report.address}`}
                   download={`litmus-wallet-${report.address.slice(0, 6)}.png`}
-                  className="rounded-md border border-[#101211] bg-[#101211] px-3 py-1.5 font-mono-tabular text-xs font-semibold text-[#F5F3EE]"
+                  className="rounded-md border border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] px-3 py-1.5 font-mono-tabular text-xs font-semibold text-[var(--btn-primary-text)] hover:bg-[var(--btn-primary-hover)]"
                 >
                   Download Wallet PNG ↓
                 </a>

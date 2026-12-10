@@ -110,7 +110,7 @@ export function LiquidityPanel({
                 onClick={() => setExitSizeUsd(preset)}
                 className={`rounded border px-2 py-0.5 transition ${
                   exitSizeUsd === preset
-                    ? 'border-[#101211] bg-[#101211] text-[#F5F3EE]'
+                    ? 'border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
                     : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
                 }`}
               >

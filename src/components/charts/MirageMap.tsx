@@ -1,6 +1,13 @@
 'use client'
 
-import { fmtCompact, fmtPct, fmtPrice, fmtRatio, fmtUsd } from '@/src/lib/forensics/format'
+import {
+  fmtCompact,
+  fmtPct,
+  fmtPrice,
+  fmtRatio,
+  fmtUsd,
+  shortAddr,
+} from '@/src/lib/forensics/format'
 import type { PoolSignal, RegimeId } from '@/src/lib/forensics/types'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -19,6 +26,31 @@ const TONE_HEX: Record<RegimeId, string> = {
 }
 
 const JUP_MINT = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
+const BONK_MINT = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
+
+function describePoolDiagnosis(pool: PoolSignal): string {
+  if (pool.regime === 'MIRAGE_WASH_RISK') {
+    return `${fmtRatio(pool.txsPerTrader)} trades per wallet across ${fmtCompact(pool.uniqueTraders24h)} wallets points to repetitive churn outpacing broad buyer depth.`
+  }
+  if (pool.regime === 'THIN_BOOK_PUMP') {
+    return `${fmtRatio(pool.turnover24h)} turnover against ${fmtUsd(pool.reserveUsd)} pool depth signals fragile liquidity under exit stress.`
+  }
+  if (pool.regime === 'ORGANIC_CONVICTION') {
+    return `Broad ${fmtCompact(pool.uniqueTraders24h)}-wallet participation (${fmtRatio(pool.txsPerTrader)}/wallet) backed by ${fmtUsd(pool.reserveUsd)} book depth.`
+  }
+  if (pool.regime === 'STEALTH_ACCUMULATION') {
+    return `Measured ${fmtRatio(pool.txsPerTrader)} churn with steady spot buying across ${fmtCompact(pool.uniqueTraders24h)} participants.`
+  }
+  if (pool.regime === 'WHALE_DISTRIBUTION') {
+    return `Sell flow (${fmtCompact(pool.sells24h)} sells) outweighs buyer breadth while book depth stands at ${fmtUsd(pool.reserveUsd)}.`
+  }
+  return `Active ${fmtCompact(pool.uniqueTraders24h)} traders pushing ${fmtRatio(pool.turnover24h)} 24h turnover relative to depth.`
+}
+
+function formatPoolListedDate(poolCreatedAt: string | null): string | null {
+  if (!poolCreatedAt || poolCreatedAt.length < 10) return null
+  return `Pool since ${poolCreatedAt.slice(0, 10)}`
+}
 
 interface MirageMapProps {
   pools: PoolSignal[]
@@ -125,7 +157,7 @@ export function MirageMap({ pools }: MirageMapProps) {
               type="button"
               onClick={() => setZoom('full')}
               className={`rounded px-3 py-1 transition ${
-                zoom === 'full' ? 'bg-[#101211] text-[#F5F3EE]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                zoom === 'full' ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               Full View
@@ -134,7 +166,7 @@ export function MirageMap({ pools }: MirageMapProps) {
               type="button"
               onClick={() => setZoom('organic')}
               className={`rounded px-3 py-1 transition ${
-                zoom === 'organic' ? 'bg-[#101211] text-[#F5F3EE]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                zoom === 'organic' ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               Zoom Organic Zone
@@ -301,80 +333,208 @@ export function MirageMap({ pools }: MirageMapProps) {
           </svg>
         </div>
 
-        {/* Obsidian Focus Inspector */}
+        {/* Theme-Adaptive Rich Focus Inspector */}
         <aside className="obsidian-panel flex flex-col justify-between rounded-lg p-4 lg:col-span-3">
           {activePool ? (
-            <div className="space-y-3.5">
-              <div className="flex items-start justify-between gap-2 border-b border-[#2A2F2C] pb-3">
-                <div className="min-w-0">
-                  <div className="font-mono-tabular text-[10px] uppercase tracking-wider text-[#9C988E]">
-                    Pool Inspector
+            (() => {
+              const totalTx = Math.max(1, activePool.buys24h + activePool.sells24h)
+              const buyPct = (activePool.buys24h / totalTx) * 100
+              const sellPct = 100 - buyPct
+              const churnPct = Math.min(100, (activePool.txsPerTrader / 24) * 100)
+              const turnoverPct = Math.min(100, (activePool.turnover24h / 30) * 100)
+              const compareTarget = activePool.mint === JUP_MINT ? BONK_MINT : JUP_MINT
+              const compareLabel = activePool.mint === JUP_MINT ? 'BONK' : 'JUP'
+              const capVal = activePool.marketCapUsd ?? activePool.fdvUsd
+
+              return (
+                <div className="space-y-3.5">
+                  {/* Header */}
+                  <div className="flex items-start justify-between gap-2 border-b border-[var(--panel-border)] pb-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 font-mono-tabular text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
+                        <span>Pool Inspector</span>
+                        <span className="rounded border border-[var(--panel-border)] bg-[var(--panel-inset)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--text-primary)]">
+                          {activePool.dexId || 'SOL DEX'}
+                        </span>
+                      </div>
+                      <div className="font-serif-display mt-0.5 truncate text-2xl font-bold text-[var(--text-primary)]">
+                        {activePool.symbol}
+                      </div>
+                      <div className="truncate text-xs text-[var(--text-secondary)]">{activePool.name}</div>
+                    </div>
+                    <ScoreGauge score={activePool.quickScore} label="Score" size={80} />
                   </div>
-                  <div className="font-serif-display truncate text-2xl font-bold text-[#F5F3EE]">
-                    {activePool.symbol}
+
+                  {/* Verdict & Automated Diagnosis */}
+                  <div className="space-y-2 rounded-md border border-[var(--panel-border)] bg-[var(--panel-inset)] p-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <RegimeBadge regime={activePool.regime} />
+                      <span className="font-mono-tabular text-[10px] text-[var(--text-secondary)]">
+                        {shortAddr(activePool.mint, 4, 4)}
+                      </span>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                      {describePoolDiagnosis(activePool)}
+                    </p>
                   </div>
-                  <div className="truncate text-xs text-[#9C988E]">{activePool.name}</div>
-                </div>
-                <ScoreGauge score={activePool.quickScore} label="Score" size={82} surface="dark" />
-              </div>
 
-              <RegimeBadge regime={activePool.regime} />
+                  {/* 24h Buy vs Sell Orderflow */}
+                  <div className="space-y-1.5 font-mono-tabular">
+                    <div className="flex items-center justify-between text-[10px] uppercase tracking-wider">
+                      <span className="text-[var(--text-secondary)]">24h Orderflow Split</span>
+                      <span>
+                        <strong className="text-[var(--emerald)]">{buyPct.toFixed(0)}% Buy</strong>
+                        <span className="text-[var(--text-secondary)]"> / </span>
+                        <strong className="text-[var(--vermilion)]">{sellPct.toFixed(0)}% Sell</strong>
+                      </span>
+                    </div>
+                    <div className="flex h-2 w-full overflow-hidden rounded-full bg-[var(--panel-track)]">
+                      <div style={{ width: `${buyPct}%` }} className="bg-[#10B981]" />
+                      <div style={{ width: `${sellPct}%` }} className="bg-[#EF4444]" />
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] text-[var(--text-secondary)]">
+                      <span>
+                        {fmtCompact(activePool.buys24h)} buys ({fmtCompact(activePool.buyers24h)} wallets)
+                      </span>
+                      <span>
+                        {fmtCompact(activePool.sells24h)} sells ({fmtCompact(activePool.sellers24h)} wallets)
+                      </span>
+                    </div>
+                  </div>
 
-              <dl className="grid grid-cols-2 gap-3 pt-1 font-mono-tabular text-xs">
-                <div>
-                  <dt className="text-[10px] uppercase text-[#9C988E]">Price / 24h</dt>
-                  <dd className="font-semibold text-[#F5F3EE]">
-                    {fmtPrice(activePool.priceUsd)}{' '}
-                    <span className={activePool.priceChange24h >= 0 ? 'text-[#34D399]' : 'text-[#F87171]'}>
-                      {fmtPct(activePool.priceChange24h)}
-                    </span>
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-[10px] uppercase text-[#9C988E]">24h Volume</dt>
-                  <dd className="font-semibold text-[#F5F3EE]">{fmtUsd(activePool.volume24h)}</dd>
-                </div>
-                <div>
-                  <dt className="text-[10px] uppercase text-[#9C988E]">Pool Depth</dt>
-                  <dd className="font-semibold text-[#F5F3EE]">{fmtUsd(activePool.reserveUsd)}</dd>
-                </div>
-                <div>
-                  <dt className="text-[10px] uppercase text-[#9C988E]">Txs / Wallet</dt>
-                  <dd className="font-semibold text-[#F5F3EE]">{fmtRatio(activePool.txsPerTrader)}</dd>
-                </div>
-                <div>
-                  <dt className="text-[10px] uppercase text-[#9C988E]">Traders</dt>
-                  <dd className="font-semibold text-[#F5F3EE]">{fmtCompact(activePool.uniqueTraders24h)}</dd>
-                </div>
-                <div>
-                  <dt className="text-[10px] uppercase text-[#9C988E]">Vol / Liq</dt>
-                  <dd className="font-semibold text-[#F5F3EE]">{fmtRatio(activePool.turnover24h)}</dd>
-                </div>
-              </dl>
+                  {/* Forensic Stress Meters */}
+                  <div className="space-y-2 rounded-md border border-[var(--panel-border)] bg-[var(--panel-inset)] p-2.5 font-mono-tabular">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="uppercase text-[var(--text-secondary)]">Churn Intensity</span>
+                        <span
+                          className={`font-bold ${
+                            activePool.txsPerTrader >= 12
+                              ? 'text-[var(--vermilion)]'
+                              : activePool.txsPerTrader >= 6
+                                ? 'text-[var(--ochre)]'
+                                : 'text-[var(--emerald)]'
+                          }`}
+                        >
+                          {fmtRatio(activePool.txsPerTrader)} / wallet
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--panel-track)]">
+                        <div
+                          className={`h-full ${
+                            activePool.txsPerTrader >= 12
+                              ? 'bg-[#EF4444]'
+                              : activePool.txsPerTrader >= 6
+                                ? 'bg-[#F59E0B]'
+                                : 'bg-[#10B981]'
+                          }`}
+                          style={{ width: `${Math.max(4, churnPct)}%` }}
+                        />
+                      </div>
+                    </div>
 
-              <div className="flex flex-col gap-2 pt-2">
-                <Link
-                  href={`/token/${activePool.mint}`}
-                  className="w-full rounded-md bg-[#F5F3EE] px-3 py-2 text-center font-mono-tabular text-xs font-bold text-[#101211] transition hover:bg-white"
-                >
-                  Open Full Audit -&gt;
-                </Link>
-                {activePool.mint !== JUP_MINT && (
-                  <Link
-                    href={`/compare?a=${JUP_MINT}&b=${activePool.mint}`}
-                    className="w-full rounded-md border border-[#2A2F2C] bg-[#171A18] px-3 py-1.5 text-center font-mono-tabular text-xs font-medium text-[#E5E2DA] hover:border-[#5C5952]"
-                  >
-                    Compare vs JUP
-                  </Link>
-                )}
-              </div>
-            </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="uppercase text-[var(--text-secondary)]">Depth Turnover</span>
+                        <span
+                          className={`font-bold ${
+                            activePool.turnover24h >= 15
+                              ? 'text-[var(--vermilion)]'
+                              : activePool.turnover24h >= 6
+                                ? 'text-[var(--ochre)]'
+                                : 'text-[var(--emerald)]'
+                          }`}
+                        >
+                          {fmtRatio(activePool.turnover24h)} vol/liq
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--panel-track)]">
+                        <div
+                          className={`h-full ${
+                            activePool.turnover24h >= 15
+                              ? 'bg-[#EF4444]'
+                              : activePool.turnover24h >= 6
+                                ? 'bg-[#F59E0B]'
+                                : 'bg-[#10B981]'
+                          }`}
+                          style={{ width: `${Math.max(4, turnoverPct)}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 3x2 Inset Metric Grid */}
+                  <dl className="grid grid-cols-2 gap-2 font-mono-tabular text-xs">
+                    <div className="rounded border border-[var(--panel-border)] bg-[var(--panel-inset)] px-2.5 py-1.5">
+                      <dt className="text-[10px] uppercase text-[var(--text-secondary)]">Price / 24h</dt>
+                      <dd className="font-semibold text-[var(--text-primary)]">
+                        {fmtPrice(activePool.priceUsd)}{' '}
+                        <span
+                          className={
+                            activePool.priceChange24h >= 0
+                              ? 'text-[var(--emerald)]'
+                              : 'text-[var(--vermilion)]'
+                          }
+                        >
+                          {fmtPct(activePool.priceChange24h)}
+                        </span>
+                      </dd>
+                    </div>
+                    <div className="rounded border border-[var(--panel-border)] bg-[var(--panel-inset)] px-2.5 py-1.5">
+                      <dt className="text-[10px] uppercase text-[var(--text-secondary)]">24h Volume</dt>
+                      <dd className="font-semibold text-[var(--text-primary)]">{fmtUsd(activePool.volume24h)}</dd>
+                    </div>
+                    <div className="rounded border border-[var(--panel-border)] bg-[var(--panel-inset)] px-2.5 py-1.5">
+                      <dt className="text-[10px] uppercase text-[var(--text-secondary)]">Pool Depth</dt>
+                      <dd className="font-semibold text-[var(--text-primary)]">{fmtUsd(activePool.reserveUsd)}</dd>
+                    </div>
+                    <div className="rounded border border-[var(--panel-border)] bg-[var(--panel-inset)] px-2.5 py-1.5">
+                      <dt className="text-[10px] uppercase text-[var(--text-secondary)]">Unique Traders</dt>
+                      <dd className="font-semibold text-[var(--text-primary)]">
+                        {fmtCompact(activePool.uniqueTraders24h)}
+                      </dd>
+                    </div>
+                    <div className="rounded border border-[var(--panel-border)] bg-[var(--panel-inset)] px-2.5 py-1.5">
+                      <dt className="text-[10px] uppercase text-[var(--text-secondary)]">Txs / Wallet</dt>
+                      <dd className="font-semibold text-[var(--text-primary)]">
+                        {fmtRatio(activePool.txsPerTrader)}
+                      </dd>
+                    </div>
+                    <div className="rounded border border-[var(--panel-border)] bg-[var(--panel-inset)] px-2.5 py-1.5">
+                      <dt className="text-[10px] uppercase text-[var(--text-secondary)]">MCap / FDV</dt>
+                      <dd className="font-semibold text-[var(--text-primary)]">
+                        {capVal ? fmtUsd(capVal) : '--'}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {/* Actions */}
+                  <div className="flex flex-col gap-2 pt-0.5">
+                    <Link
+                      href={`/token/${activePool.mint}`}
+                      className="w-full rounded-md bg-[var(--btn-primary-bg)] px-3 py-2 text-center font-mono-tabular text-xs font-bold text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)]"
+                    >
+                      Open Full Audit -&gt;
+                    </Link>
+                    <Link
+                      href={`/compare?a=${compareTarget}&b=${activePool.mint}`}
+                      className="w-full rounded-md border border-[var(--panel-border)] bg-[var(--panel-inset)] px-3 py-1.5 text-center font-mono-tabular text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--text-primary)]"
+                    >
+                      Compare vs {compareLabel}
+                    </Link>
+                  </div>
+                </div>
+              )
+            })()
           ) : (
-            <div className="text-xs text-[#9C988E]">Hover any pool dot to inspect metrics.</div>
+            <div className="text-xs text-[var(--text-secondary)]">
+              Hover any pool dot to inspect metrics.
+            </div>
           )}
 
-          <div className="mt-4 border-t border-[#2A2F2C] pt-2.5 flex justify-end">
-            <CoinGeckoAttribution compact inverted />
+          <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-[var(--panel-border)] pt-2.5 font-mono-tabular text-[10px] text-[var(--text-secondary)]">
+            <span>{activePool ? formatPoolListedDate(activePool.poolCreatedAt) ?? 'Live Spot Pool' : ''}</span>
+            <CoinGeckoAttribution compact />
           </div>
         </aside>
       </div>

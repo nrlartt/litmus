@@ -119,7 +119,7 @@ function StampInner({
           </button>
         </div>
 
-        <code className="font-mono-tabular block break-all rounded border border-[#2A2F2C] bg-[#101211] p-3 text-xs font-semibold text-[#34D399]">
+        <code className="font-mono-tabular block break-all rounded border border-[var(--panel-border)] bg-[var(--panel-inset)] p-3 text-xs font-semibold text-[var(--emerald)]">
           {memoPayload}
         </code>
 
@@ -130,7 +130,7 @@ function StampInner({
               type="button"
               disabled={signing}
               onClick={handleStamp}
-              className="rounded-md bg-[#101211] px-4 py-2.5 font-mono-tabular font-semibold text-[#F5F3EE] transition hover:bg-[#252926] disabled:opacity-50"
+              className="rounded-md bg-[var(--btn-primary-bg)] px-4 py-2.5 font-mono-tabular font-semibold text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)] disabled:opacity-50"
             >
               {signing ? 'Signing Memo...' : `Stamp Audit on Solana (${cluster})`}
             </button>
@@ -165,7 +165,7 @@ function StampInner({
               type="button"
               onClick={() => handleVerify()}
               disabled={verifying || !verifyInput.trim()}
-              className="rounded-md border border-[var(--text-primary)] px-3 py-1.5 font-mono-tabular font-semibold text-[var(--text-primary)] hover:bg-[#101211] hover:text-[#F5F3EE] disabled:opacity-40"
+              className="rounded-md border border-[var(--text-primary)] px-3 py-1.5 font-mono-tabular font-semibold text-[var(--text-primary)] hover:bg-[var(--btn-primary-bg)] hover:text-[var(--btn-primary-text)] disabled:opacity-40"
             >
               {verifying ? 'Checking...' : 'Verify'}
             </button>
@@ -199,29 +199,29 @@ function StampInner({
         </div>
       </div>
 
-      {/* Right: Solana Action / Blink Card */}
+      {/* Right: Solana Action / Blink Card (Theme-Adaptive) */}
       <div className="obsidian-panel flex flex-col justify-between rounded-md p-4 lg:col-span-5 space-y-4">
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="font-mono-tabular text-[10px] font-bold uppercase tracking-widest text-[#34D399]">
+            <span className="font-mono-tabular text-[10px] font-bold uppercase tracking-widest text-[var(--emerald)]">
               Solana Action v2.2 (Blink)
             </span>
             <a
               href={actionUrl}
               target="_blank"
               rel="noreferrer"
-              className="font-mono-tabular text-[11px] text-[#60A5FA] underline"
+              className="font-mono-tabular text-[11px] text-[var(--cobalt)] underline"
             >
               Inspect JSON ↗
             </a>
           </div>
-          <h3 className="font-serif-display text-lg font-bold text-[#F5F3EE]">
+          <h3 className="font-serif-display text-lg font-bold text-[var(--text-primary)]">
             One-Click Blink Stamping
           </h3>
-          <p className="text-xs leading-relaxed text-[#A6A39B]">
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
             Share the Action URL below in any Blink-compatible Solana wallet or client to let readers stamp this snapshot directly on-chain.
           </p>
-          <code className="font-mono-tabular block break-all rounded border border-[#2A2F2C] bg-[#171A18] p-2.5 text-[11px] text-[#D7D4CC]">
+          <code className="font-mono-tabular block break-all rounded border border-[var(--panel-border)] bg-[var(--panel-inset)] p-2.5 text-[11px] text-[var(--text-primary)]">
             {actionUrl}
           </code>
         </div>
@@ -230,7 +230,7 @@ function StampInner({
           href={dialBlinkUrl}
           target="_blank"
           rel="noreferrer"
-          className="block rounded-md bg-[#F5F3EE] px-4 py-2 text-center font-mono-tabular text-xs font-bold text-[#101211] hover:bg-white"
+          className="block rounded-md bg-[var(--btn-primary-bg)] px-4 py-2 text-center font-mono-tabular text-xs font-bold text-[var(--btn-primary-text)] hover:bg-[var(--btn-primary-hover)]"
         >
           Preview in Dialect ↗
         </a>
@@ -265,7 +265,7 @@ export function SolanaStampPanel({ mint, memoPayload }: { mint: string; memoPayl
               type="button"
               onClick={() => setCluster(c)}
               className={`rounded px-2.5 py-1 ${
-                cluster === c ? 'bg-[#101211] text-[#F5F3EE]' : 'text-[var(--text-secondary)]'
+                cluster === c ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]' : 'text-[var(--text-secondary)]'
               }`}
             >
               {c}

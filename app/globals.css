@@ -10,6 +10,18 @@
   --text-secondary: #5c5952;
   --border-hairline: #e2ddd2;
   --dot-color: rgba(17, 18, 16, 0.055);
+  --wire-bg: #ebe7dc;
+  --wire-border: #dad4c6;
+  --panel-bg: #ffffff;
+  --panel-inset: #f4f1ea;
+  --panel-border: #dad4c6;
+  --panel-track: #e6e1d6;
+  --panel-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.05),
+    0 12px 30px -16px rgba(17, 18, 16, 0.16);
+  --btn-primary-bg: #111210;
+  --btn-primary-text: #f5f3ee;
+  --btn-primary-hover: #262926;
   --obsidian: #101211;
   --obsidian-card: #171a18;
   --obsidian-border: #2a2f2c;
@@ -32,6 +44,16 @@
   --text-secondary: #a19d94;
   --border-hairline: #252b28;
   --dot-color: rgba(244, 242, 236, 0.045);
+  --wire-bg: #080a09;
+  --wire-border: #1e2320;
+  --panel-bg: #121614;
+  --panel-inset: #191e1b;
+  --panel-border: #282f2b;
+  --panel-track: #252c28;
+  --panel-shadow: 0 14px 36px -16px rgba(0, 0, 0, 0.65);
+  --btn-primary-bg: #f4f2ec;
+  --btn-primary-text: #0d0f0e;
+  --btn-primary-hover: #ffffff;
   --obsidian: #0d0f0e;
   --obsidian-card: #141816;
   --obsidian-border: #2a312d;
@@ -74,10 +96,11 @@ body {
 }
 
 .obsidian-panel {
-  background-color: var(--obsidian);
-  color: #f5f3ee;
-  border: 1px solid var(--obsidian-border);
-  box-shadow: 0 14px 36px -16px rgba(0, 0, 0, 0.55);
+  background-color: var(--panel-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--panel-border);
+  border-top: 3px solid var(--text-primary);
+  box-shadow: var(--panel-shadow);
 }
 
 .double-rule-top {
@@ -106,9 +129,9 @@ body {
 
 /* Restyle Solana Wallet Adapter button cleanly */
 .wallet-adapter-button.wallet-adapter-button-trigger {
-  background-color: #101211 !important;
-  color: #f5f3ee !important;
-  border: 1px solid #2a2f2c !important;
+  background-color: var(--btn-primary-bg) !important;
+  color: var(--btn-primary-text) !important;
+  border: 1px solid var(--panel-border) !important;
   border-radius: 6px !important;
   font-family: var(--font-mono), ui-monospace, monospace !important;
   font-size: 12px !important;

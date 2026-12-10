@@ -105,7 +105,7 @@ export function PoolLedger({
                 onClick={() => onTabChange(tab.id as typeof activeTab)}
                 className={`rounded-md border px-3 py-1.5 transition ${
                   activeTab === tab.id
-                    ? 'border-[#101211] bg-[#101211] text-[#F5F3EE]'
+                    ? 'border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
                     : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
                 }`}
               >

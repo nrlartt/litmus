@@ -58,7 +58,7 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
 
   return (
     <main className="w-full space-y-6 px-4 py-8 sm:px-6 lg:px-8 xl:px-10">
-      {/* Obsidian Executive Verdict Banner */}
+      {/* Theme-Adaptive Executive Verdict Banner */}
       <section className="obsidian-panel rounded-lg p-5 sm:p-7">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-3.5">
@@ -68,7 +68,7 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
                 <img
                   src={dossier.imageUrl}
                   alt={dossier.symbol}
-                  className="h-12 w-12 rounded-full border border-[#2A2F2C] object-cover"
+                  className="h-12 w-12 rounded-full border border-[var(--panel-border)] object-cover"
                 />
               ) : (
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#1E4D8C] text-sm font-bold text-white">
@@ -77,17 +77,17 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
               )}
               <div>
                 <div className="flex flex-wrap items-center gap-3">
-                  <h1 className="font-serif-display text-3xl font-bold text-[#F5F3EE] sm:text-4xl">
+                  <h1 className="font-serif-display text-3xl font-bold text-[var(--text-primary)] sm:text-4xl">
                     {dossier.symbol}
                   </h1>
-                  <span className="text-base text-[#9C988E]">{dossier.name}</span>
+                  <span className="text-base text-[var(--text-secondary)]">{dossier.name}</span>
                   <RegimeBadge regime={dossier.regime} />
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-3 font-mono-tabular text-xs text-[#9C988E]">
+                <div className="mt-1.5 flex flex-wrap items-center gap-3 font-mono-tabular text-xs text-[var(--text-secondary)]">
                   <button
                     type="button"
                     onClick={copyMint}
-                    className="underline decoration-[#464D48] hover:text-[#F5F3EE]"
+                    className="underline decoration-[var(--panel-border)] hover:text-[var(--text-primary)]"
                   >
                     {copiedMint ? 'Copied Mint!' : shortAddr(dossier.mint, 6, 6)}
                   </button>
@@ -95,18 +95,18 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
                     href={dossier.links.solscan}
                     target="_blank"
                     rel="noreferrer"
-                    className="underline decoration-[#464D48] hover:text-[#F5F3EE]"
+                    className="underline decoration-[var(--panel-border)] hover:text-[var(--text-primary)]"
                   >
                     Solscan ↗
                   </a>
                   <Link
                     href={`/compare?a=${dossier.mint}&b=${comparePeer}`}
-                    className="rounded border border-[#2A2F2C] bg-[#171A18] px-2.5 py-0.5 font-semibold text-[#F5F3EE] transition hover:border-[#5C5952]"
+                    className="rounded border border-[var(--panel-border)] bg-[var(--panel-inset)] px-2.5 py-0.5 font-semibold text-[var(--text-primary)] transition hover:border-[var(--text-primary)]"
                   >
                     Compare vs {comparePeerLabel} -&gt;
                   </Link>
                   {dossier.onChain.verified && (
-                    <span className="rounded border border-[#34D399]/30 bg-[#0E2E23] px-2.5 py-0.5 text-[11px] font-semibold text-[#34D399]">
+                    <span className="rounded border border-[var(--emerald)]/30 bg-[var(--emerald-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--emerald)]">
                       RPC Verified | Slot #{dossier.onChain.slot?.toLocaleString('en-US')}
                     </span>
                   )}
@@ -115,59 +115,59 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
             </div>
 
             <div className="flex flex-wrap items-baseline gap-4 pt-1">
-              <span className="font-mono-tabular text-3xl font-extrabold text-[#F5F3EE]">
+              <span className="font-mono-tabular text-3xl font-extrabold text-[var(--text-primary)]">
                 {fmtPrice(dossier.priceUsd)}
               </span>
               <span
                 className={`font-mono-tabular text-sm font-bold ${
-                  dossier.priceChange24h >= 0 ? 'text-[#34D399]' : 'text-[#F87171]'
+                  dossier.priceChange24h >= 0 ? 'text-[var(--emerald)]' : 'text-[var(--vermilion)]'
                 }`}
               >
                 {fmtPct(dossier.priceChange24h)} (24h)
               </span>
-              <span className="font-mono-tabular text-xs text-[#9C988E]">
+              <span className="font-mono-tabular text-xs text-[var(--text-secondary)]">
                 MCap {fmtUsd(dossier.marketCapUsd)} | FDV {fmtUsd(dossier.fdvUsd)}
               </span>
             </div>
 
-            <h2 className="font-serif-display text-xl font-semibold text-[#F5F3EE] sm:text-2xl">
+            <h2 className="font-serif-display text-xl font-semibold text-[var(--text-primary)] sm:text-2xl">
               {dossier.headline}
             </h2>
-            <p className="max-w-3xl text-sm leading-relaxed text-[#C4C0B7]">{dossier.thesis}</p>
+            <p className="max-w-3xl text-sm leading-relaxed text-[var(--text-secondary)]">{dossier.thesis}</p>
           </div>
 
           {/* Radial Integrity Score Gauge */}
-          <div className="flex shrink-0 flex-col items-center justify-center rounded-lg border border-[#2A2F2C] bg-[#171A18] px-7 py-5">
-            <ScoreGauge score={dossier.integrityScore} label="Integrity Index" size={162} surface="dark" />
-            <span className="mt-2 font-mono-tabular text-[10px] text-[#9C988E]">
+          <div className="flex shrink-0 flex-col items-center justify-center rounded-lg border border-[var(--panel-border)] bg-[var(--panel-inset)] px-7 py-5">
+            <ScoreGauge score={dossier.integrityScore} label="Integrity Index" size={162} />
+            <span className="mt-2 font-mono-tabular text-[10px] text-[var(--text-secondary)]">
               Snapshot #{dossier.snapshotHash}
             </span>
           </div>
         </div>
 
         {/* 5 Forensic Pillar Cards */}
-        <div className="mt-6 grid grid-cols-2 gap-3 border-t border-[#2A2F2C] pt-5 sm:grid-cols-5">
+        <div className="mt-6 grid grid-cols-2 gap-3 border-t border-[var(--panel-border)] pt-5 sm:grid-cols-5">
           {pillars.map(p => (
-            <div key={p.label} className="rounded-md border border-[#2A2F2C] bg-[#171A18] p-3">
+            <div key={p.label} className="rounded-md border border-[var(--panel-border)] bg-[var(--panel-inset)] p-3">
               <div className="flex items-baseline justify-between text-xs">
-                <span className="font-semibold text-[#E5E2DA]">{p.label}</span>
-                <span className="font-mono-tabular font-bold text-[#F5F3EE]">
+                <span className="font-semibold text-[var(--text-primary)]">{p.label}</span>
+                <span className="font-mono-tabular font-bold text-[var(--text-primary)]">
                   {p.score !== null ? p.score : '--'}
                 </span>
               </div>
-              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#2A2F2C]">
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--panel-track)]">
                 <div
                   className={`h-full ${
                     (p.score ?? 50) >= 65
-                      ? 'bg-[#34D399]'
+                      ? 'bg-[#10B981]'
                       : (p.score ?? 50) >= 45
-                        ? 'bg-[#FBBF24]'
-                        : 'bg-[#F87171]'
+                        ? 'bg-[#F59E0B]'
+                        : 'bg-[#EF4444]'
                   }`}
                   style={{ width: `${p.score ?? 0}%` }}
                 />
               </div>
-              <div className="font-mono-tabular mt-1.5 truncate text-[10px] text-[#9C988E]">
+              <div className="font-mono-tabular mt-1.5 truncate text-[10px] text-[var(--text-secondary)]">
                 {p.detail}
               </div>
             </div>
@@ -175,7 +175,7 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
         </div>
 
         <div className="mt-4 flex justify-end">
-          <CoinGeckoAttribution compact inverted />
+          <CoinGeckoAttribution compact />
         </div>
       </section>
 

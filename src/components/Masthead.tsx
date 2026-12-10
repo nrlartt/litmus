@@ -1,7 +1,7 @@
 'use client'
 
 import { fmtPct, fmtPrice, fmtUsd, isValidSolanaMint } from '@/src/lib/forensics/format'
-import type { SearchTokenResult } from '@/src/lib/forensics/types'
+import type { PoolSignal, SearchTokenResult } from '@/src/lib/forensics/types'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
@@ -14,6 +14,38 @@ export interface TickerItem {
   symbol: string
   quickScore: number
   priceChange24h: number
+}
+
+interface WireCacheEntry {
+  solSpot?: {
+    priceUsd: number
+    change24h: number
+    marketCapUsd: number
+  }
+  tickerItems: TickerItem[]
+  asOf?: string
+}
+
+let cachedWire: WireCacheEntry | null = null
+
+function buildTickerItemsFromPools(pools: PoolSignal[], rwaPools: PoolSignal[]): TickerItem[] {
+  const toItem = (p: PoolSignal): TickerItem => ({
+    mint: p.mint,
+    symbol: p.symbol,
+    quickScore: p.quickScore,
+    priceChange24h: p.priceChange24h,
+  })
+  const organic = pools.filter(p => p.regime === 'ORGANIC_CONVICTION').slice(0, 4)
+  const mirage = pools.filter(p => p.regime === 'MIRAGE_WASH_RISK').slice(0, 4)
+  const seen = new Set<string>()
+  const out: TickerItem[] = []
+  for (const p of [...organic, ...rwaPools.slice(0, 4), ...mirage]) {
+    if (!seen.has(p.mint)) {
+      seen.add(p.mint)
+      out.push(toItem(p))
+    }
+  }
+  return out
 }
 
 interface MastheadProps {
@@ -38,8 +70,61 @@ export function Masthead({
   const [results, setResults] = useState<SearchTokenResult[]>([])
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [fetchedWire, setFetchedWire] = useState<WireCacheEntry | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+
+  const liveTicker = tickerItems.length > 0 ? tickerItems : (fetchedWire?.tickerItems ?? [])
+  const liveSolSpot = solSpot ?? fetchedWire?.solSpot
+  const liveAsOf = asOf ?? fetchedWire?.asOf
+
+  useEffect(() => {
+    if (tickerItems.length > 0) {
+      cachedWire = { solSpot, tickerItems, asOf }
+      return
+    }
+
+    let cancelled = false
+    if (cachedWire && cachedWire.tickerItems.length > 0) {
+      Promise.resolve().then(() => {
+        if (!cancelled && cachedWire) setFetchedWire(cachedWire)
+      })
+      return () => {
+        cancelled = true
+      }
+    }
+
+    fetch('/api/wire')
+      .then(res => (res.ok ? res.json() : null))
+      .then(
+        (
+          json: {
+            asOf?: string
+            solSpot?: MastheadProps['solSpot']
+            pools?: PoolSignal[]
+            rwaPools?: PoolSignal[]
+          } | null,
+        ) => {
+          if (cancelled || !json?.pools?.length) return
+          const items = buildTickerItemsFromPools(json.pools, json.rwaPools ?? [])
+          if (items.length === 0) return
+          const entry: WireCacheEntry = {
+            solSpot: json.solSpot,
+            tickerItems: items,
+            asOf: json.asOf,
+          }
+          cachedWire = entry
+          setFetchedWire(entry)
+        },
+      )
+      .catch(() => {
+        // non-blocking masthead background hydrate
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [tickerItems, solSpot, asOf])
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -112,8 +197,8 @@ export function Masthead({
     }
   }
 
-  const utcStamp = asOf
-    ? new Date(asOf).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
+  const utcStamp = liveAsOf
+    ? new Date(liveAsOf).toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
     : 'LIVE'
 
   const navLinks: Array<{ id: MastheadProps['activePath']; href: string; label: string }> = [
@@ -124,26 +209,26 @@ export function Masthead({
     { id: 'about', href: '/about', label: 'About' },
   ]
 
-  const loopItems = tickerItems.length > 0 ? [...tickerItems, ...tickerItems] : []
+  const loopItems = liveTicker.length > 0 ? [...liveTicker, ...liveTicker] : []
 
   return (
     <header className="relative z-40 w-full border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-      {/* Full-Width Scrolling Live Market Tape Ribbon */}
-      <div className="w-full overflow-hidden bg-[#101211] px-4 py-1.5 text-[11px] text-[#A6A39B] sm:px-6 lg:px-8 xl:px-10">
+      {/* Full-Width Scrolling Live Market Tape Ribbon (Theme-Adaptive) */}
+      <div className="w-full overflow-hidden border-b border-[var(--wire-border)] bg-[var(--wire-bg)] px-4 py-1.5 text-[11px] text-[var(--text-secondary)] sm:px-6 lg:px-8 xl:px-10">
         <div className="flex w-full items-center justify-between gap-3 sm:gap-4">
           {/* Left fixed SOL status */}
           <div className="flex shrink-0 items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 font-mono-tabular font-semibold uppercase tracking-wider text-[#F5F3EE]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
+            <span className="inline-flex items-center gap-1.5 font-mono-tabular font-semibold uppercase tracking-wider text-[var(--text-primary)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--emerald)]" />
               SOLANA WIRE
             </span>
-            <span className="hidden text-[#2A2F2C] sm:inline">|</span>
+            <span className="hidden text-[var(--border-hairline)] sm:inline">|</span>
             <span className="font-mono-tabular hidden sm:inline">{utcStamp}</span>
-            {solSpot && solSpot.priceUsd > 0 && (
-              <span className="font-mono-tabular border-l border-[#2A2F2C] pl-3">
-                SOL <strong className="text-[#F5F3EE]">{fmtPrice(solSpot.priceUsd)}</strong>{' '}
-                <span className={solSpot.change24h >= 0 ? 'text-[#34D399]' : 'text-[#F87171]'}>
-                  {fmtPct(solSpot.change24h)}
+            {liveSolSpot && liveSolSpot.priceUsd > 0 && (
+              <span className="font-mono-tabular border-l border-[var(--border-hairline)] pl-3">
+                SOL <strong className="text-[var(--text-primary)]">{fmtPrice(liveSolSpot.priceUsd)}</strong>{' '}
+                <span className={liveSolSpot.change24h >= 0 ? 'text-[var(--emerald)]' : 'text-[var(--vermilion)]'}>
+                  {fmtPct(liveSolSpot.change24h)}
                 </span>
               </span>
             )}
@@ -157,30 +242,31 @@ export function Masthead({
                   <Link
                     key={`${t.mint}-${idx}`}
                     href={`/token/${t.mint}`}
-                    className="inline-flex shrink-0 items-center gap-1.5 font-mono-tabular text-[11px] text-[#D7D4CC] transition hover:text-white"
+                    prefetch={false}
+                    className="inline-flex shrink-0 items-center gap-1.5 font-mono-tabular text-[11px] text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
                   >
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
                         t.quickScore >= 68
-                          ? 'bg-[#34D399]'
+                          ? 'bg-[var(--emerald)]'
                           : t.quickScore >= 46
-                            ? 'bg-[#FBBF24]'
-                            : 'bg-[#F87171]'
+                            ? 'bg-[var(--ochre)]'
+                            : 'bg-[var(--vermilion)]'
                       }`}
                     />
-                    <span className="font-semibold text-[#F5F3EE]">{t.symbol}</span>
+                    <span className="font-semibold text-[var(--text-primary)]">{t.symbol}</span>
                     <span
                       className={
                         t.quickScore >= 68
-                          ? 'text-[#34D399]'
+                          ? 'text-[var(--emerald)]'
                           : t.quickScore >= 46
-                            ? 'text-[#FBBF24]'
-                            : 'text-[#F87171]'
+                            ? 'text-[var(--ochre)]'
+                            : 'text-[var(--vermilion)]'
                       }
                     >
                       {t.quickScore}/100
                     </span>
-                    <span className="text-[#78746C]">({fmtPct(t.priceChange24h)})</span>
+                    <span className="text-[var(--text-secondary)]">({fmtPct(t.priceChange24h)})</span>
                   </Link>
                 ))}
               </div>
@@ -189,7 +275,7 @@ export function Masthead({
 
           {/* Right attribution (full bar already attributes on every section & footer on mobile) */}
           <div className="hidden shrink-0 sm:block">
-            <CoinGeckoAttribution compact inverted />
+            <CoinGeckoAttribution compact />
           </div>
         </div>
       </div>
@@ -243,7 +329,7 @@ export function Masthead({
               </div>
               <button
                 type="submit"
-                className="h-9 rounded-r-md border border-l-0 border-[#101211] bg-[#101211] px-4 text-xs sm:text-sm font-semibold text-[#F5F3EE] transition hover:bg-[#252926]"
+                className="h-9 rounded-r-md border border-l-0 border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] px-4 text-xs sm:text-sm font-semibold text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)]"
               >
                 {loading ? '...' : 'Audit'}
               </button>

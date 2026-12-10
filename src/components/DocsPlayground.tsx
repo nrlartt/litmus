@@ -95,7 +95,7 @@ export function DocsPlayground() {
           type="button"
           onClick={runRequest}
           disabled={loading}
-          className="rounded-md bg-[#101211] px-4 py-2 font-mono-tabular text-xs font-bold text-[#F5F3EE] transition hover:bg-[#252926] disabled:opacity-50"
+          className="rounded-md bg-[var(--btn-primary-bg)] px-4 py-2 font-mono-tabular text-xs font-bold text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)] disabled:opacity-50"
         >
           {loading ? 'Running...' : 'Run Live Request'}
         </button>
@@ -113,7 +113,7 @@ export function DocsPlayground() {
             }}
             className={`rounded-md border px-3 py-1.5 font-mono-tabular text-xs font-medium transition ${
               selectedId === ep.id
-                ? 'border-[#101211] bg-[#101211] text-[#F5F3EE]'
+                ? 'border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]'
                 : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:border-[var(--text-primary)]'
             }`}
           >

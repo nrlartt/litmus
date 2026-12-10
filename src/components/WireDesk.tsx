@@ -174,7 +174,7 @@ export function WireDesk({ edition }: { edition: WireEdition }) {
               <button
                 type="submit"
                 disabled={heroSearching}
-                className="shrink-0 rounded-md bg-[#101211] px-5 py-3 font-mono-tabular text-xs font-bold uppercase tracking-wider text-[#F5F3EE] transition hover:bg-[#252926] disabled:opacity-60"
+                className="shrink-0 rounded-md bg-[var(--btn-primary-bg)] px-5 py-3 font-mono-tabular text-xs font-bold uppercase tracking-wider text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)] disabled:opacity-60"
               >
                 {heroSearching ? 'Searching...' : 'Audit Token ->'}
               </button>
@@ -212,7 +212,7 @@ export function WireDesk({ edition }: { edition: WireEdition }) {
           {/* 3 Clear Capabilities */}
           <div className="mt-6 grid grid-cols-1 gap-3 border-t border-[var(--border-hairline)] pt-4 sm:grid-cols-3">
             <div>
-              <div className="font-mono-tabular text-[11px] font-bold uppercase text-[#0E7650]">
+              <div className="font-mono-tabular text-[11px] font-bold uppercase text-[var(--emerald)]">
                 01. Wash-Bot Check
               </div>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
@@ -220,7 +220,7 @@ export function WireDesk({ edition }: { edition: WireEdition }) {
               </p>
             </div>
             <div>
-              <div className="font-mono-tabular text-[11px] font-bold uppercase text-[#1E4D8C]">
+              <div className="font-mono-tabular text-[11px] font-bold uppercase text-[var(--cobalt)]">
                 02. Whale vs. Retail
               </div>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
@@ -228,7 +228,7 @@ export function WireDesk({ edition }: { edition: WireEdition }) {
               </p>
             </div>
             <div>
-              <div className="font-mono-tabular text-[11px] font-bold uppercase text-[#B5680A]">
+              <div className="font-mono-tabular text-[11px] font-bold uppercase text-[var(--ochre)]">
                 03. Exit &amp; Share
               </div>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
@@ -238,33 +238,33 @@ export function WireDesk({ edition }: { edition: WireEdition }) {
           </div>
         </div>
 
-        {/* Obsidian Market Proof Panel */}
+        {/* Theme-Adaptive Market Proof Panel */}
         <div className="obsidian-panel flex flex-col justify-between rounded-lg p-5 lg:col-span-5">
           <div className="space-y-4">
-            <div className="flex items-start justify-between border-b border-[#2A2F2C] pb-3">
+            <div className="flex items-start justify-between border-b border-[var(--panel-border)] pb-3">
               <div>
-                <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[#9C988E]">
+                <span className="font-mono-tabular text-[10px] font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
                   Live 24h Solana Audit ({edition.pools.length} Top Pools)
                 </span>
-                <div className="font-mono-tabular mt-0.5 text-3xl font-extrabold tracking-tight text-[#F5F3EE]">
+                <div className="font-mono-tabular mt-0.5 text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
                   {fmtUsd(edition.summary.totalAuditedVolume24h)}
                 </div>
               </div>
               <a
                 href="/api/og/wire"
                 download="litmus-solana-wire.png"
-                className="rounded border border-[#2A2F2C] bg-[#171A18] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[#E5E2DA] transition hover:border-[#5C5952] hover:text-white"
+                className="rounded border border-[var(--panel-border)] bg-[var(--panel-inset)] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[var(--text-primary)] transition hover:border-[var(--text-primary)]"
               >
                 Share PNG ↓
               </a>
             </div>
 
             <div>
-              <div className="mb-1.5 flex justify-between font-mono-tabular text-[11px] text-[#D7D4CC]">
+              <div className="mb-1.5 flex justify-between font-mono-tabular text-[11px] text-[var(--text-secondary)]">
                 <span>Real Breadth Share</span>
-                <strong className="text-[#34D399]">{fmtPct(orgPct, false)}</strong>
+                <strong className="text-[var(--emerald)]">{fmtPct(orgPct, false)}</strong>
               </div>
-              <div className="flex h-3.5 w-full overflow-hidden rounded bg-[#1D201E]">
+              <div className="flex h-3.5 w-full overflow-hidden rounded bg-[var(--panel-track)]">
                 <div
                   style={{ width: `${Math.max(1.5, orgPct)}%` }}
                   className="bg-[#10B981]"
@@ -284,33 +284,33 @@ export function WireDesk({ edition }: { edition: WireEdition }) {
 
               <div className="mt-3 grid grid-cols-3 gap-2 font-mono-tabular text-xs">
                 <div>
-                  <span className="flex items-center gap-1.5 text-[10px] uppercase text-[#34D399]">
+                  <span className="flex items-center gap-1.5 text-[10px] uppercase text-[var(--emerald)]">
                     <span className="h-2 w-2 rounded-sm bg-[#10B981]" /> Real Breadth
                   </span>
-                  <strong className="text-[#F5F3EE]">{fmtUsd(edition.summary.organicVolumeUsd)}</strong>
-                  <div className="text-[10px] text-[#9C988E]">{fmtPct(orgPct, false)}</div>
+                  <strong className="text-[var(--text-primary)]">{fmtUsd(edition.summary.organicVolumeUsd)}</strong>
+                  <div className="text-[10px] text-[var(--text-secondary)]">{fmtPct(orgPct, false)}</div>
                 </div>
                 <div>
-                  <span className="flex items-center gap-1.5 text-[10px] uppercase text-[#FBBF24]">
+                  <span className="flex items-center gap-1.5 text-[10px] uppercase text-[var(--ochre)]">
                     <span className="h-2 w-2 rounded-sm bg-[#F59E0B]" /> Crowded
                   </span>
-                  <strong className="text-[#F5F3EE]">{fmtUsd(edition.summary.crowdedVolumeUsd)}</strong>
-                  <div className="text-[10px] text-[#9C988E]">{fmtPct(crdPct, false)}</div>
+                  <strong className="text-[var(--text-primary)]">{fmtUsd(edition.summary.crowdedVolumeUsd)}</strong>
+                  <div className="text-[10px] text-[var(--text-secondary)]">{fmtPct(crdPct, false)}</div>
                 </div>
                 <div>
-                  <span className="flex items-center gap-1.5 text-[10px] uppercase text-[#F87171]">
+                  <span className="flex items-center gap-1.5 text-[10px] uppercase text-[var(--vermilion)]">
                     <span className="h-2 w-2 rounded-sm bg-[#EF4444]" /> Mirage / Thin
                   </span>
-                  <strong className="text-[#F5F3EE]">{fmtUsd(edition.summary.mirageVolumeUsd)}</strong>
-                  <div className="text-[10px] text-[#9C988E]">{fmtPct(mirPct, false)}</div>
+                  <strong className="text-[var(--text-primary)]">{fmtUsd(edition.summary.mirageVolumeUsd)}</strong>
+                  <div className="text-[10px] text-[var(--text-secondary)]">{fmtPct(mirPct, false)}</div>
                 </div>
               </div>
             </div>
 
             {edition.treasury && edition.treasury.totalHoldingsSol > 0 && (
-              <div className="rounded border border-[#2A2F2C] bg-[#171A18] px-3 py-2 font-mono-tabular text-[11px] text-[#D7D4CC]">
+              <div className="rounded border border-[var(--panel-border)] bg-[var(--panel-inset)] px-3 py-2 font-mono-tabular text-[11px] text-[var(--text-secondary)]">
                 Institutional SOL Treasuries:{' '}
-                <strong className="text-[#F5F3EE]">
+                <strong className="text-[var(--text-primary)]">
                   {fmtCompact(edition.treasury.totalHoldingsSol)} SOL
                 </strong>{' '}
                 held across {edition.treasury.companies.length} public companies.
@@ -318,22 +318,22 @@ export function WireDesk({ edition }: { edition: WireEdition }) {
             )}
           </div>
 
-          <div className="mt-5 flex items-end justify-between border-t border-[#2A2F2C] pt-3.5 font-mono-tabular text-xs">
+          <div className="mt-5 flex items-end justify-between border-t border-[var(--panel-border)] pt-3.5 font-mono-tabular text-xs">
             <div className="flex gap-6">
               <div>
-                <span className="block text-[10px] uppercase text-[#9C988E]">Flagged Pools</span>
-                <strong className="text-base text-[#F87171]">
+                <span className="block text-[10px] uppercase text-[var(--text-secondary)]">Flagged Pools</span>
+                <strong className="text-base text-[var(--vermilion)]">
                   {edition.summary.mirageAlertCount} / {edition.pools.length}
                 </strong>
               </div>
               <div>
-                <span className="block text-[10px] uppercase text-[#9C988E]">Median Churn</span>
-                <strong className="text-base text-[#F5F3EE]">
+                <span className="block text-[10px] uppercase text-[var(--text-secondary)]">Median Churn</span>
+                <strong className="text-base text-[var(--text-primary)]">
                   {fmtRatio(edition.summary.medianTxsPerTrader)} / wallet
                 </strong>
               </div>
             </div>
-            <CoinGeckoAttribution compact inverted />
+            <CoinGeckoAttribution compact />
           </div>
         </div>
       </section>

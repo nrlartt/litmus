@@ -37,7 +37,7 @@ test.describe('LITMUS v4 live end-to-end verification', () => {
     expect(wireJson.pools.length).toBeGreaterThan(5)
 
     await page.setViewportSize({ width: 1600, height: 900 })
-    await page.goto('/', { waitUntil: 'networkidle' })
+    await page.goto('/', { waitUntil: 'load' })
     await expect(
       page.getByText("Is a Solana token's volume real, or just wash bots?"),
     ).toBeVisible()
@@ -57,6 +57,9 @@ test.describe('LITMUS v4 live end-to-end verification', () => {
       path: path.join(DOCS_MEDIA_DIR, 'desk-overview.png'),
       fullPage: false,
     })
+    await page.locator('aside').filter({ hasText: 'Pool Inspector' }).screenshot({
+      path: path.join(ARTIFACT_DIR, 'litmus-v5-inspector-light.png'),
+    })
     await page.screenshot({
       path: path.join(ARTIFACT_DIR, 'litmus-v2-desk-desktop.png'),
       fullPage: true,
@@ -67,11 +70,16 @@ test.describe('LITMUS v4 live end-to-end verification', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await page.waitForTimeout(200)
     await page.screenshot({
-      path: path.join(ARTIFACT_DIR, 'litmus-v4-desk-dark.png'),
+      path: path.join(ARTIFACT_DIR, 'litmus-v5-desk-dark.png'),
       fullPage: false,
     })
     await page.getByRole('button', { name: 'Switch to light mode' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+
+    // Client-side navigation to Compare preserves the live scrolling marquee tape
+    await page.locator('header nav').getByRole('link', { name: 'Compare' }).click()
+    await expect(page.locator('.tape-marquee a').first()).toBeVisible()
+    await page.goto('/', { waitUntil: 'load' })
 
     await page.setViewportSize({ width: 390, height: 844 })
     await page.waitForTimeout(250)
@@ -105,7 +113,7 @@ test.describe('LITMUS v4 live end-to-end verification', () => {
     })
 
     await page.setViewportSize({ width: 1600, height: 900 })
-    await page.goto(`/token/${JUP_MINT}`, { waitUntil: 'networkidle' })
+    await page.goto(`/token/${JUP_MINT}`, { waitUntil: 'load' })
 
     await expect(page.getByRole('heading', { name: 'JUP', exact: true })).toBeVisible()
     await expect(page.getByText('Buy/Sell Pressure Across Timeframes')).toBeVisible()
@@ -149,11 +157,11 @@ test.describe('LITMUS v4 live end-to-end verification', () => {
     expect(blinkGet.status()).toBe(200)
 
     await page.goto(`/embed/token/${JUP_MINT}?chart=divergence&theme=ink`, {
-      waitUntil: 'networkidle',
+      waitUntil: 'load',
     })
     await expect(page.getByText('Open Full LITMUS Dossier')).toBeVisible()
 
-    await page.goto('/embed/wire', { waitUntil: 'networkidle' })
+    await page.goto('/embed/wire', { waitUntil: 'load' })
     await expect(page.getByText('Solana Market Wire')).toBeVisible()
 
     expect(errors).toEqual([])
@@ -163,6 +171,7 @@ test.describe('LITMUS v4 live end-to-end verification', () => {
     page,
     request,
   }) => {
+    test.setTimeout(60_000)
     const errors: string[] = []
     page.on('pageerror', e => errors.push(`pageerror: ${e.message}`))
     page.on('console', m => {
@@ -170,8 +179,9 @@ test.describe('LITMUS v4 live end-to-end verification', () => {
     })
 
     await page.setViewportSize({ width: 1600, height: 900 })
-    await page.goto(`/compare?a=${JUP_MINT}&b=${BONK_MINT}`, { waitUntil: 'networkidle' })
+    await page.goto(`/compare?a=${JUP_MINT}&b=${BONK_MINT}`, { waitUntil: 'load' })
     await expect(page.getByRole('heading', { name: /JUP vs\. BONK/i })).toBeVisible()
+    await expect(page.locator('.tape-marquee a').first()).toBeVisible()
     await page.screenshot({
       path: path.join(DOCS_MEDIA_DIR, 'compare-battle.png'),
       fullPage: false,
@@ -189,8 +199,9 @@ test.describe('LITMUS v4 live end-to-end verification', () => {
     const walletJson = await walletApi.json()
     expect(walletJson.address).toBe(SAMPLE_WALLET)
 
-    await page.goto(`/wallet/${SAMPLE_WALLET}`, { waitUntil: 'networkidle' })
+    await page.goto(`/wallet/${SAMPLE_WALLET}`, { waitUntil: 'load' })
     await expect(page.getByText('Holdings Breakdown & Exit Stress')).toBeVisible()
+    await expect(page.locator('.tape-marquee a').first()).toBeVisible()
     await page.screenshot({
       path: path.join(DOCS_MEDIA_DIR, 'wallet-scanner.png'),
       fullPage: false,
@@ -202,22 +213,25 @@ test.describe('LITMUS v4 live end-to-end verification', () => {
     expect(ogWalletBuf.byteLength).toBeGreaterThan(10_000)
     fs.writeFileSync(path.join(ARTIFACT_DIR, 'litmus-v2-og-wallet.png'), ogWalletBuf)
 
-    await page.goto('/methodology', { waitUntil: 'networkidle' })
+    await page.goto('/methodology', { waitUntil: 'load' })
     await expect(page.getByText('How LITMUS Audits Solana Liquidity')).toBeVisible()
+    await expect(page.locator('.tape-marquee a').first()).toBeVisible()
 
     // About page
-    await page.goto('/about', { waitUntil: 'networkidle' })
+    await page.goto('/about', { waitUntil: 'load' })
     await expect(
       page.getByRole('heading', { name: /Volume is easy to manufacture/i }),
     ).toBeVisible()
+    await expect(page.locator('.tape-marquee a').first()).toBeVisible()
     await page.screenshot({
       path: path.join(ARTIFACT_DIR, 'litmus-v3-about.png'),
       fullPage: true,
     })
 
     // Docs page + live Interactive API Console
-    await page.goto('/docs', { waitUntil: 'networkidle' })
+    await page.goto('/docs', { waitUntil: 'load' })
     await expect(page.getByRole('heading', { name: /LITMUS API, Embeds/i })).toBeVisible()
+    await expect(page.locator('.tape-marquee a').first()).toBeVisible()
     await page.getByRole('button', { name: 'Run Live Request' }).click()
     await expect(page.getByText('HTTP 200')).toBeVisible()
     await page.screenshot({

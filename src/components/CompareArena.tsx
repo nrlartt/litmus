@@ -107,7 +107,7 @@ function TokenSlotPicker({
         />
         <button
           type="submit"
-          className="rounded-r-md border border-l-0 border-[#101211] bg-[#101211] px-3 py-1.5 font-mono-tabular text-xs font-semibold text-[#F5F3EE]"
+          className="rounded-r-md border border-l-0 border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] px-3 py-1.5 font-mono-tabular text-xs font-semibold text-[var(--btn-primary-text)] hover:bg-[var(--btn-primary-hover)]"
         >
           Set
         </button>
@@ -335,51 +335,51 @@ export function CompareArena({
         </div>
       </section>
 
-      {/* Obsidian Matchup Banner */}
+      {/* Theme-Adaptive Matchup Banner */}
       <section className="obsidian-panel rounded-lg p-5 sm:p-6">
         <div className="grid items-center gap-6 md:grid-cols-3">
-          <div className="flex items-center justify-between gap-4 rounded-md border border-[#2A2F2C] bg-[#171A18] p-4">
+          <div className="flex items-center justify-between gap-4 rounded-md border border-[var(--panel-border)] bg-[var(--panel-inset)] p-4">
             <div>
-              <span className="font-mono-tabular text-[10px] uppercase tracking-widest text-[#34D399]">
+              <span className="font-mono-tabular text-[10px] uppercase tracking-widest text-[var(--emerald)]">
                 Side A
               </span>
-              <div className="font-serif-display text-2xl font-bold text-[#F5F3EE]">{tokenA.symbol}</div>
-              <div className="text-xs text-[#9C988E]">{tokenA.regimeLabel}</div>
+              <div className="font-serif-display text-2xl font-bold text-[var(--text-primary)]">{tokenA.symbol}</div>
+              <div className="text-xs text-[var(--text-secondary)]">{tokenA.regimeLabel}</div>
             </div>
-            <ScoreGauge score={tokenA.integrityScore} label="Score" size={96} surface="dark" toneOverride="emerald" />
+            <ScoreGauge score={tokenA.integrityScore} label="Score" size={96} toneOverride="emerald" />
           </div>
 
           <div className="flex flex-col items-center text-center space-y-2">
-            <span className="rounded-full border border-[#2A2F2C] bg-[#171A18] px-3.5 py-1 font-mono-tabular text-xs font-bold tracking-widest text-[#9C988E]">
+            <span className="rounded-full border border-[var(--panel-border)] bg-[var(--panel-inset)] px-3.5 py-1 font-mono-tabular text-xs font-bold tracking-widest text-[var(--text-secondary)]">
               {aWins} - {bWins} SCOREBOARD
             </span>
-            <div className="font-serif-display text-xl font-semibold text-[#F5F3EE]">
+            <div className="font-serif-display text-xl font-semibold text-[var(--text-primary)]">
               {aWins > bWins
                 ? `${tokenA.symbol} takes ${aWins} of ${rows.length} categories`
                 : bWins > aWins
                   ? `${tokenB.symbol} takes ${bWins} of ${rows.length} categories`
                   : `Deadlocked at ${aWins} categories each`}
             </div>
-            <div className="flex w-full max-w-xs h-2 overflow-hidden rounded-full bg-[#2A2F2C]">
+            <div className="flex w-full max-w-xs h-2 overflow-hidden rounded-full bg-[var(--panel-track)]">
               <div
                 style={{ width: `${(aWins / rows.length) * 100}%` }}
-                className="bg-[#34D399]"
+                className="bg-[#10B981]"
               />
               <div
                 style={{ width: `${(bWins / rows.length) * 100}%` }}
-                className="bg-[#60A5FA]"
+                className="bg-[#3B82F6]"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-md border border-[#2A2F2C] bg-[#171A18] p-4">
-            <ScoreGauge score={tokenB.integrityScore} label="Score" size={96} surface="dark" toneOverride="cobalt" />
+          <div className="flex items-center justify-between gap-4 rounded-md border border-[var(--panel-border)] bg-[var(--panel-inset)] p-4">
+            <ScoreGauge score={tokenB.integrityScore} label="Score" size={96} toneOverride="cobalt" />
             <div className="text-right">
-              <span className="font-mono-tabular text-[10px] uppercase tracking-widest text-[#60A5FA]">
+              <span className="font-mono-tabular text-[10px] uppercase tracking-widest text-[var(--cobalt)]">
                 Side B
               </span>
-              <div className="font-serif-display text-2xl font-bold text-[#F5F3EE]">{tokenB.symbol}</div>
-              <div className="text-xs text-[#9C988E]">{tokenB.regimeLabel}</div>
+              <div className="font-serif-display text-2xl font-bold text-[var(--text-primary)]">{tokenB.symbol}</div>
+              <div className="text-xs text-[var(--text-secondary)]">{tokenB.regimeLabel}</div>
             </div>
           </div>
         </div>
@@ -524,7 +524,7 @@ export function CompareArena({
             <a
               href={compareImgUrl}
               download={`litmus-${tokenA.symbol.toLowerCase()}-vs-${tokenB.symbol.toLowerCase()}.png`}
-              className="rounded-md border border-[#101211] bg-[#101211] px-3.5 py-2 font-mono-tabular text-xs font-semibold text-[#F5F3EE]"
+              className="rounded-md border border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] px-3.5 py-2 font-mono-tabular text-xs font-semibold text-[var(--btn-primary-text)] hover:bg-[var(--btn-primary-hover)]"
             >
               Download Battle PNG ↓
             </a>

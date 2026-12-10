@@ -2,13 +2,13 @@ export function ScoreGauge({
   score,
   label = 'Integrity Index',
   size = 156,
-  surface = 'dark',
+  surface = 'auto',
   toneOverride,
 }: {
   score: number
   label?: string
   size?: number
-  surface?: 'dark' | 'light'
+  surface?: 'auto' | 'dark' | 'light'
   toneOverride?: 'emerald' | 'cobalt' | 'amber' | 'vermilion'
 }) {
   const clamped = Math.max(0, Math.min(100, Math.round(score)))
@@ -17,25 +17,36 @@ export function ScoreGauge({
     (clamped >= 67 ? 'emerald' : clamped >= 46 ? 'amber' : 'vermilion')
 
   const strokeColor =
-    tone === 'emerald'
-      ? surface === 'dark'
-        ? '#34D399'
-        : '#0E7650'
-      : tone === 'cobalt'
+    surface === 'auto'
+      ? tone === 'emerald'
+        ? 'var(--emerald)'
+        : tone === 'cobalt'
+          ? 'var(--cobalt)'
+          : tone === 'amber'
+            ? 'var(--ochre)'
+            : 'var(--vermilion)'
+      : tone === 'emerald'
         ? surface === 'dark'
-          ? '#60A5FA'
-          : '#1E4D8C'
-        : tone === 'amber'
+          ? '#34D399'
+          : '#0E7650'
+        : tone === 'cobalt'
           ? surface === 'dark'
-            ? '#FBBF24'
-            : '#B5680A'
-          : surface === 'dark'
-            ? '#F87171'
-            : '#C12E26'
+            ? '#60A5FA'
+            : '#1E4D8C'
+          : tone === 'amber'
+            ? surface === 'dark'
+              ? '#FBBF24'
+              : '#B5680A'
+            : surface === 'dark'
+              ? '#F87171'
+              : '#C12E26'
 
-  const trackColor = surface === 'dark' ? '#2A2F2C' : '#E2DDD2'
-  const textColor = surface === 'dark' ? '#F5F3EE' : '#111210'
-  const mutedColor = surface === 'dark' ? '#9C988E' : '#5C5952'
+  const trackColor =
+    surface === 'auto' ? 'var(--panel-track)' : surface === 'dark' ? '#2A2F2C' : '#E2DDD2'
+  const textColor =
+    surface === 'auto' ? 'var(--text-primary)' : surface === 'dark' ? '#F5F3EE' : '#111210'
+  const mutedColor =
+    surface === 'auto' ? 'var(--text-secondary)' : surface === 'dark' ? '#9C988E' : '#5C5952'
 
   const r = 42
   const cx = 60

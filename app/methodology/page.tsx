@@ -100,7 +100,7 @@ export default function MethodologyPage() {
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
             <Link
               href="/"
-              className="inline-block rounded border border-[#101211] bg-[#101211] px-4 py-2 font-mono-tabular text-xs font-semibold text-[#F5F3EE]"
+              className="inline-block rounded border border-[var(--btn-primary-bg)] bg-[var(--btn-primary-bg)] px-4 py-2 font-mono-tabular text-xs font-semibold text-[var(--btn-primary-text)] hover:bg-[var(--btn-primary-hover)]"
             >
               &lt;- Open Today&apos;s Solana Desk
             </Link>

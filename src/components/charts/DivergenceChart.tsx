@@ -152,7 +152,7 @@ export function DivergenceChart({
                 type="button"
                 onClick={() => setScaleMode('dual')}
                 className={`rounded px-2 py-0.5 ${
-                  scaleMode === 'dual' ? 'bg-[#101211] text-[#F5F3EE]' : 'text-[var(--text-secondary)]'
+                  scaleMode === 'dual' ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]' : 'text-[var(--text-secondary)]'
                 }`}
               >
                 Dual Axis
@@ -161,7 +161,7 @@ export function DivergenceChart({
                 type="button"
                 onClick={() => setScaleMode('indexed')}
                 className={`rounded px-2 py-0.5 ${
-                  scaleMode === 'indexed' ? 'bg-[#101211] text-[#F5F3EE]' : 'text-[var(--text-secondary)]'
+                  scaleMode === 'indexed' ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]' : 'text-[var(--text-secondary)]'
                 }`}
               >
                 Base 100
