@@ -1,6 +1,6 @@
 # LITMUS | Solana Flow Integrity & Visual Market Wire
 
-**Live App:** [litmus-production-c86652c8.up.railway.app](https://litmus-production-c86652c8.up.railway.app)
+**Live App:** [litmusapp.up.railway.app](https://litmusapp.up.railway.app)
 
 LITMUS audits where Solana DEX volume comes from real market breadth versus recirculated wash churn or shallow orderbooks. Powered by live **CoinGecko Onchain & Market APIs** alongside direct **Solana Mainnet RPC** inspection, LITMUS delivers a daily Solana broadsheet, 5-pillar token flow dossiers, a head-to-head token battle arena, a connected Solana wallet wash-risk scanner, embeddable writer widgets, and Solana Actions (Blinks).
 
