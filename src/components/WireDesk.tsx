@@ -84,14 +84,29 @@ export function WireDesk({ edition }: { edition: WireEdition }) {
   const [heroSearching, setHeroSearching] = useState(false)
 
   const mapPools = useMemo(() => {
-    if (activeTab === 'rwa') return edition.rwaPools
+    if (activeTab === 'rwa') return edition.rwaPools.slice(0, 55)
     if (activeTab === 'organic')
-      return edition.pools.filter(p => p.regime === 'ORGANIC_CONVICTION')
+      return edition.pools.filter(p => p.regime === 'ORGANIC_CONVICTION').slice(0, 55)
     if (activeTab === 'mirage')
-      return edition.pools.filter(
-        p => p.regime === 'MIRAGE_WASH_RISK' || p.regime === 'THIN_BOOK_PUMP',
-      )
-    return edition.pools
+      return edition.pools
+        .filter(p => p.regime === 'MIRAGE_WASH_RISK' || p.regime === 'THIN_BOOK_PUMP')
+        .slice(0, 55)
+    const organicSlice = edition.pools
+      .filter(p => p.regime === 'ORGANIC_CONVICTION' || p.regime === 'STEALTH_ACCUMULATION')
+      .slice(0, 28)
+    const mirageSlice = edition.pools
+      .filter(p => p.regime !== 'ORGANIC_CONVICTION' && p.regime !== 'STEALTH_ACCUMULATION')
+      .slice(0, 27)
+    const seen = new Set<string>()
+    const combined: typeof edition.pools = []
+    for (const p of [...organicSlice, ...mirageSlice, ...edition.pools]) {
+      if (combined.length >= 55) break
+      if (!seen.has(p.mint)) {
+        seen.add(p.mint)
+        combined.push(p)
+      }
+    }
+    return combined
   }, [edition, activeTab])
 
   const topOrganic = useMemo(

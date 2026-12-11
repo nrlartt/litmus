@@ -191,25 +191,68 @@ function aggregateTimeframes(
 }
 
 export async function getMarketWire(): Promise<WireEdition> {
-  const cacheKey = 'litmus:wire:v3'
+  const cacheKey = 'litmus:wire:v4'
   const fresh = await getFreshCache<WireEdition>(cacheKey)
   if (fresh) return fresh.data
 
   try {
     return await dedupeInFlight(cacheKey, async () => {
-      const [volumeRes, trendingRes, rwaRes, treasuryRes, categoriesRes, solRes] = await Promise.all([
+      const [
+        volumeRes1,
+        volumeRes2,
+        txRes1,
+        txRes2,
+        reserveRes1,
+        trendingRes1,
+        trendingRes2,
+        rwaRes1,
+        rwaRes2,
+        treasuryRes,
+        categoriesRes,
+        solRes,
+      ] = await Promise.all([
         cgFetch(
           '/onchain/pools/megafilter?networks=solana&include=base_token,quote_token,dex&sort=h24_volume_usd_desc&page=1',
           PoolsListResponseSchema,
           { timeoutMs: 9000 },
         ),
         cgFetch(
-          '/onchain/networks/solana/trending_pools?include=base_token,dex&duration=24h',
+          '/onchain/pools/megafilter?networks=solana&include=base_token,quote_token,dex&sort=h24_volume_usd_desc&page=2',
           PoolsListResponseSchema,
           { timeoutMs: 9000 },
-        ),
+        ).catch(() => null),
         cgFetch(
-          '/onchain/pools/megafilter?networks=solana&quote_token_preset=rwa_stock&include=base_token,dex&page=1',
+          '/onchain/pools/megafilter?networks=solana&include=base_token,quote_token,dex&sort=h24_tx_count_desc&page=1',
+          PoolsListResponseSchema,
+          { timeoutMs: 9000 },
+        ).catch(() => null),
+        cgFetch(
+          '/onchain/pools/megafilter?networks=solana&include=base_token,quote_token,dex&sort=h24_tx_count_desc&page=2',
+          PoolsListResponseSchema,
+          { timeoutMs: 9000 },
+        ).catch(() => null),
+        cgFetch(
+          '/onchain/pools/megafilter?networks=solana&include=base_token,quote_token,dex&sort=reserve_in_usd_desc&min_h24_volume_usd=250000&page=1',
+          PoolsListResponseSchema,
+          { timeoutMs: 9000 },
+        ).catch(() => null),
+        cgFetch(
+          '/onchain/networks/solana/trending_pools?include=base_token,quote_token,dex&duration=24h&page=1',
+          PoolsListResponseSchema,
+          { timeoutMs: 9000 },
+        ).catch(() => null),
+        cgFetch(
+          '/onchain/networks/solana/trending_pools?include=base_token,quote_token,dex&duration=24h&page=2',
+          PoolsListResponseSchema,
+          { timeoutMs: 9000 },
+        ).catch(() => null),
+        cgFetch(
+          '/onchain/pools/megafilter?networks=solana&quote_token_preset=rwa_stock&include=base_token,quote_token,dex&page=1',
+          PoolsListResponseSchema,
+          { timeoutMs: 9000 },
+        ).catch(() => null),
+        cgFetch(
+          '/onchain/pools/megafilter?networks=solana&quote_token_preset=rwa_stock&include=base_token,quote_token,dex&page=2',
           PoolsListResponseSchema,
           { timeoutMs: 9000 },
         ).catch(() => null),
@@ -226,14 +269,28 @@ export async function getMarketWire(): Promise<WireEdition> {
         ).catch(() => null),
       ])
 
-      const volumeSignals = normalizePoolSignals(volumeRes, 'volume')
-      const trendingSignals = normalizePoolSignals(trendingRes, 'trending')
-      const rwaRaw = normalizePoolSignals(rwaRes, 'rwa')
+      const allSpotSignals = [
+        ...normalizePoolSignals(volumeRes1, 'volume'),
+        ...normalizePoolSignals(volumeRes2, 'volume'),
+        ...normalizePoolSignals(txRes1, 'volume'),
+        ...normalizePoolSignals(txRes2, 'volume'),
+        ...normalizePoolSignals(reserveRes1, 'volume'),
+        ...normalizePoolSignals(trendingRes1, 'trending'),
+        ...normalizePoolSignals(trendingRes2, 'trending'),
+      ]
+      const rwaRaw = [
+        ...normalizePoolSignals(rwaRes1, 'rwa'),
+        ...normalizePoolSignals(rwaRes2, 'rwa'),
+      ]
 
       const byMint = new Map<string, PoolSignal>()
-      for (const item of [...trendingSignals, ...volumeSignals]) {
+      for (const item of allSpotSignals) {
         const existing = byMint.get(item.mint)
-        if (!existing || item.reserveUsd > existing.reserveUsd) {
+        if (
+          !existing ||
+          item.volume24h > existing.volume24h ||
+          (item.volume24h === existing.volume24h && item.reserveUsd > existing.reserveUsd)
+        ) {
           byMint.set(item.mint, item)
         }
       }
@@ -241,15 +298,22 @@ export async function getMarketWire(): Promise<WireEdition> {
       const pools = Array.from(byMint.values())
         .filter(p => p.volume24h > 500 || p.reserveUsd > 1000)
         .sort((a, b) => b.volume24h - a.volume24h)
-        .slice(0, 32)
+        .slice(0, 120)
 
+      const rwaByMint = new Map<string, PoolSignal>()
       const rwaByPool = new Map<string, PoolSignal>()
       for (const r of rwaRaw) {
         if (!rwaByPool.has(r.poolAddress)) rwaByPool.set(r.poolAddress, r)
       }
-      const rwaPools = Array.from(rwaByPool.values())
+      for (const r of rwaByPool.values()) {
+        const existing = rwaByMint.get(r.mint)
+        if (!existing || r.volume24h > existing.volume24h) {
+          rwaByMint.set(r.mint, r)
+        }
+      }
+      const rwaPools = Array.from(rwaByMint.values())
         .sort((a, b) => b.volume24h - a.volume24h)
-        .slice(0, 12)
+        .slice(0, 30)
 
       const treasury: TreasurySummary | null = treasuryRes
         ? {
