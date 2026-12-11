@@ -10,6 +10,8 @@ export async function GET() {
       service: 'litmus-solana',
       apiConfigured: hasCoinGeckoKey(),
       plan: env.COINGECKO_PLAN,
+      rpcNetwork: 'mainnet-beta',
+      stampCluster: env.NEXT_PUBLIC_DEFAULT_CLUSTER,
       cluster: env.NEXT_PUBLIC_DEFAULT_CLUSTER,
       cache: getCacheStats(),
       timestamp: new Date().toISOString(),

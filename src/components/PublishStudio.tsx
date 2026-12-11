@@ -17,10 +17,11 @@ export function PublishStudio({ dossier }: { dossier: TokenDossier }) {
   const [cardTheme, setCardTheme] = useState<'paper' | 'dark'>('dark')
   const [copied, setCopied] = useState<string | null>(null)
 
+  const fallbackOrigin = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
   const origin = useSyncExternalStore(
     noopSubscribe,
     () => window.location.origin,
-    () => 'http://localhost:3000',
+    () => fallbackOrigin,
   )
 
   const embedSrc = `/embed/token/${dossier.mint}?chart=${chart}&theme=${embedTheme}`

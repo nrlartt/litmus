@@ -14,6 +14,19 @@ const ACTION_HEADERS = {
   'Cache-Control': 'no-store',
 }
 
+function resolvePublicOrigin(req: NextRequest): string {
+  const configured = getEnv().NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, '')
+  if (configured && !configured.includes('localhost') && !configured.includes('127.0.0.1')) {
+    return configured
+  }
+  const forwardedHost = req.headers.get('x-forwarded-host') || req.headers.get('host')
+  if (forwardedHost && !forwardedHost.includes('localhost') && !forwardedHost.includes('127.0.0.1')) {
+    const proto = req.headers.get('x-forwarded-proto') || 'https'
+    return `${proto}://${forwardedHost}`
+  }
+  return req.nextUrl.origin
+}
+
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: ACTION_HEADERS })
 }
@@ -23,7 +36,7 @@ export async function GET(
   context: { params: Promise<{ mint: string }> },
 ) {
   const { mint } = await context.params
-  const origin = req.nextUrl.origin
+  const origin = resolvePublicOrigin(req)
 
   try {
     const dossier = await getTokenDossier(mint)

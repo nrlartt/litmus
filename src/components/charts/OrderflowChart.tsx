@@ -48,14 +48,14 @@ export function OrderflowChart({
         </div>
         <div className="font-mono-tabular flex flex-wrap gap-2 text-xs">
           <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1">
-            Buys <strong className="text-[#0E7650]">{fmtUsd(totalBuyUsd)}</strong>
+            Buys <strong className="text-[var(--emerald)]">{fmtUsd(totalBuyUsd)}</strong>
           </span>
           <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1">
-            Sells <strong className="text-[#C12E26]">{fmtUsd(totalSellUsd)}</strong>
+            Sells <strong className="text-[var(--vermilion)]">{fmtUsd(totalSellUsd)}</strong>
           </span>
           <span className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1">
             Net{' '}
-            <strong className={netFlowUsd >= 0 ? 'text-[#0E7650]' : 'text-[#C12E26]'}>
+            <strong className={netFlowUsd >= 0 ? 'text-[var(--emerald)]' : 'text-[var(--vermilion)]'}>
               {fmtUsd(netFlowUsd)}
             </strong>
           </span>
@@ -103,7 +103,7 @@ export function OrderflowChart({
 
               <div
                 className={`col-span-3 text-right font-mono-tabular font-semibold ${
-                  isPositive ? 'text-[#0E7650]' : 'text-[#C12E26]'
+                  isPositive ? 'text-[var(--emerald)]' : 'text-[var(--vermilion)]'
                 }`}
               >
                 {c.netUsd >= 0 ? `+${fmtUsd(c.netUsd)}` : fmtUsd(c.netUsd)}
@@ -123,13 +123,13 @@ export function OrderflowChart({
         </div>
         <div>
           <span className="block text-[10px] uppercase text-[var(--text-secondary)]">Top 5 Wallet Share</span>
-          <strong className={top5WalletVolumeSharePct > 60 ? 'text-[#C12E26]' : 'text-[var(--text-primary)]'}>
+          <strong className={top5WalletVolumeSharePct > 60 ? 'text-[var(--vermilion)]' : 'text-[var(--text-primary)]'}>
             {top5WalletVolumeSharePct.toFixed(1)}%
           </strong>
         </div>
         <div>
           <span className="block text-[10px] uppercase text-[var(--text-secondary)]">Flagged Anomalies</span>
-          <strong className={anomalousCount > 0 ? 'text-[#C12E26]' : 'text-[#0E7650]'}>
+          <strong className={anomalousCount > 0 ? 'text-[var(--vermilion)]' : 'text-[var(--emerald)]'}>
             {anomalousCount}
           </strong>
         </div>
@@ -156,7 +156,7 @@ export function OrderflowChart({
                   <tr key={t.txHash} className="border-b border-[var(--border-hairline)] last:border-b-0">
                     <td
                       className={`py-1.5 pr-3 font-semibold uppercase ${
-                        t.kind === 'buy' ? 'text-[#0E7650]' : 'text-[#C12E26]'
+                        t.kind === 'buy' ? 'text-[var(--emerald)]' : 'text-[var(--vermilion)]'
                       }`}
                     >
                       {t.kind}

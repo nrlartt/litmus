@@ -1,6 +1,7 @@
 'use client'
 
 import { fmtCompact, fmtPct, fmtPrice, fmtRatio, fmtUsd, shortAddr } from '@/src/lib/forensics/format'
+import { isCoreSettlementMint, isRegulatedStableMint } from '@/src/lib/forensics/scoring'
 import type { TokenDossier } from '@/src/lib/forensics/types'
 import Link from 'next/link'
 import { useState } from 'react'
@@ -110,6 +111,11 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
                       RPC Verified | Slot #{dossier.onChain.slot?.toLocaleString('en-US')}
                     </span>
                   )}
+                  {isCoreSettlementMint(dossier.mint) && (
+                    <span className="rounded border border-[var(--cobalt)]/35 bg-[var(--cobalt-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--cobalt)]">
+                      {isRegulatedStableMint(dossier.mint) ? 'Regulated Stablecoin' : 'Core Settlement Asset'}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -203,7 +209,7 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
                   <div className="flex items-center justify-between">
                     <span className="font-bold uppercase text-[var(--text-primary)]">{w.label}</span>
                     {w.priceChangePct !== null && (
-                      <span className={w.priceChangePct >= 0 ? 'text-[#0E7650]' : 'text-[#C12E26]'}>
+                      <span className={w.priceChangePct >= 0 ? 'text-[var(--emerald)]' : 'text-[var(--vermilion)]'}>
                         {fmtPct(w.priceChangePct)}
                       </span>
                     )}
@@ -263,6 +269,7 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
         />
 
         <SupplyPanel
+          mint={dossier.mint}
           holderCount={dossier.supply.holderCount}
           top10Pct={dossier.supply.top10Pct}
           pct11to20={dossier.supply.pct11to20}

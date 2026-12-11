@@ -38,10 +38,11 @@ function StampInner({
   const [verification, setVerification] = useState<VerificationResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [copiedMemo, setCopiedMemo] = useState(false)
+  const fallbackOrigin = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
   const origin = useSyncExternalStore(
     noopSubscribe,
     () => window.location.origin,
-    () => 'http://localhost:3000',
+    () => fallbackOrigin,
   )
 
   const rpcEndpoint =
@@ -269,7 +270,7 @@ export function SolanaStampPanel({ mint, memoPayload }: { mint: string; memoPayl
                 cluster === c ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-text)]' : 'text-[var(--text-secondary)]'
               }`}
             >
-              {c}
+              {c === 'devnet' ? 'devnet (free test)' : c}
             </button>
           ))}
         </div>

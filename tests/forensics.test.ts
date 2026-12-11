@@ -322,4 +322,155 @@ describe('forensics/scoring', () => {
     expect(report.portfolioScore).toBeLessThan(80)
     expect(report.holdings[1].exitSlippagePct).toBeGreaterThan(20)
   })
+
+  it('calibrates core settlement assets (wSOL & regulated USDC) cleanly without sparing wash farms', () => {
+    const balancedTrades = Array.from({ length: 120 }, (_, i) => ({
+      txHash: `soltx-${i}`,
+      timestamp: `2026-12-10T11:${String(i % 60).padStart(2, '0')}:00Z`,
+      kind: (i % 2 === 0 ? 'buy' : 'sell') as 'buy' | 'sell',
+      volumeUsd: 300 + (i % 7) * 90,
+      dex: 'orca',
+      wallet: `solWallet-${i % 90}`,
+      isAnomalous: false,
+    }))
+
+    const wsol = computeTokenDossier(
+      baseDossier({
+        mint: 'So11111111111111111111111111111111111111112',
+        symbol: 'SOL',
+        name: 'Wrapped SOL',
+        holderCount: 4_400_000,
+        distribution: { top10Pct: 68, pct11to20: 10, pct21to40: 8, restPct: 14 },
+        gtScore: 90,
+        dailyOhlcv: [
+          { ts: Date.UTC(2026, 11, 1), close: 56, volumeUsd: 100_000_000 },
+          { ts: Date.UTC(2026, 11, 10), close: 58, volumeUsd: 110_000_000 },
+        ],
+        holdersSeries: [
+          { ts: Date.UTC(2026, 11, 1), holders: 4_900_000 },
+          { ts: Date.UTC(2026, 11, 10), holders: 4_400_000 }, // ephemeral wSOL unwrap dip
+        ],
+        trades: balancedTrades,
+        pools: [
+          {
+            address: 'solUsdc',
+            name: 'SOL / USDC',
+            dexId: 'orca',
+            reserveUsd: 14_200_000,
+            volume24h: 64_000_000,
+            buys24h: 95_000,
+            sells24h: 93_000,
+            uniqueTraders24h: 19_500,
+            priceUsd: 58,
+            priceChange24h: -3.2,
+            fdvUsd: 815_000_000,
+            marketCapUsd: 814_000_000,
+          },
+          {
+            address: 'solUsdt',
+            name: 'SOL / USDT',
+            dexId: 'raydium-clmm',
+            reserveUsd: 19_100_000,
+            volume24h: 32_000_000,
+            buys24h: 42_000,
+            sells24h: 40_000,
+            uniqueTraders24h: 9_000,
+            priceUsd: 58,
+            priceChange24h: -3.1,
+            fdvUsd: 815_000_000,
+            marketCapUsd: 814_000_000,
+          },
+        ],
+      }),
+    )
+
+    const usdc = computeTokenDossier(
+      baseDossier({
+        mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+        symbol: 'USDC',
+        name: 'USD Coin',
+        holderCount: 4_200_000,
+        distribution: { top10Pct: 24, pct11to20: 9, pct21to40: 11, restPct: 56 },
+        gtScore: 95,
+        trades: balancedTrades,
+        onChain: {
+          verified: true,
+          slot: 480_000_000,
+          program: 'SPL Token',
+          decimals: 6,
+          supplyUi: 8_500_000_000,
+          mintAuthority: 'BJE5MMbqVY3jAF772L3xK91m7B63N4f',
+          freezeAuthority: '7dGbd2QZcCKcTndnHcTL8q7SMVXAkp688NTQYwrRCrar',
+        },
+        pools: [
+          {
+            address: 'solUsdc',
+            name: 'SOL / USDC',
+            dexId: 'orca',
+            reserveUsd: 14_200_000,
+            volume24h: 64_000_000,
+            buys24h: 95_000,
+            sells24h: 93_000,
+            uniqueTraders24h: 19_500,
+            priceUsd: 1.0,
+            priceChange24h: 0.01,
+            fdvUsd: 8_500_000_000,
+            marketCapUsd: 69_000_000_000,
+          },
+        ],
+      }),
+    )
+
+    const scamWash = computeTokenDossier(
+      baseDossier({
+        mint: 'ScamMint1111111111111111111111111111111111',
+        symbol: 'BOTSCAM',
+        holderCount: 300,
+        distribution: { top10Pct: 86, pct11to20: 6, pct21to40: 4, restPct: 4 },
+        devHoldingPct: 22,
+        gtScore: 28,
+        onChain: {
+          verified: true,
+          slot: 480_000_000,
+          program: 'SPL Token',
+          decimals: 6,
+          supplyUi: 1_000_000_000,
+          mintAuthority: 'ScamDevAuthority11111111111111111111111',
+          freezeAuthority: 'ScamFreezeAuthority11111111111111111111',
+        },
+        trades: Array.from({ length: 80 }, (_, i) => ({
+          txHash: `scam-${i}`,
+          timestamp: '2026-12-10T11:00:00Z',
+          kind: i % 2 === 0 ? 'buy' : 'sell',
+          volumeUsd: 600,
+          dex: 'pumpswap',
+          wallet: `bot-${i % 4}`,
+          isAnomalous: true,
+        })),
+        pools: [
+          {
+            address: 'scamPool',
+            name: 'BOTSCAM / SOL',
+            dexId: 'pumpswap',
+            reserveUsd: 45_000,
+            volume24h: 18_000_000,
+            buys24h: 25_000,
+            sells24h: 25_000,
+            uniqueTraders24h: 1_200,
+            priceUsd: 0.01,
+            priceChange24h: 320,
+            fdvUsd: 10_000_000,
+            marketCapUsd: 10_000_000,
+          },
+        ],
+      }),
+    )
+
+    expect(wsol.integrityScore).toBeGreaterThanOrEqual(80)
+    expect(wsol.regime).toBe('ORGANIC_CONVICTION')
+    expect(usdc.integrityScore).toBeGreaterThanOrEqual(78)
+    expect(usdc.regime).toBe('ORGANIC_CONVICTION')
+    expect(scamWash.integrityScore).toBeLessThan(35)
+    expect(scamWash.regime).toBe('MIRAGE_WASH_RISK')
+  })
 })

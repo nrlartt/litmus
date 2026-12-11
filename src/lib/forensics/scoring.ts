@@ -20,6 +20,23 @@ import type {
   WireSummary,
 } from './types'
 
+export const WRAPPED_SOL_MINT = 'So11111111111111111111111111111111111111112'
+
+export const REGULATED_STABLE_MINTS = new Set([
+  'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', // USDC
+  'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', // USDT
+  '2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo', // PYUSD
+  'USDSwr9ApdHk5bvJKMjzff41FfuX8bSxdKcR81vTwcA', // USDS
+])
+
+export function isRegulatedStableMint(mint: string): boolean {
+  return REGULATED_STABLE_MINTS.has(mint)
+}
+
+export function isCoreSettlementMint(mint: string): boolean {
+  return mint === WRAPPED_SOL_MINT || REGULATED_STABLE_MINTS.has(mint)
+}
+
 export const REGIME_META: Record<
   RegimeId,
   { label: string; shortLabel: string; tone: 'emerald' | 'cobalt' | 'ochre' | 'vermilion' }
@@ -422,12 +439,24 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
     else if (priceChangePct < -5 && holderChangePct <= -1) divergenceLabel = 'Distribution'
   }
 
+  const coreSettlement = isCoreSettlementMint(raw.mint)
+  const regulatedStable = isRegulatedStableMint(raw.mint)
+  const isWrappedSol = raw.mint === WRAPPED_SOL_MINT
+
+  // Scale-aware breadth: genuine 2,500+ trader deep arbitrage corridors (e.g. SOL/USDC) tolerate
+  // higher healthy market-maker cadence than 40-wallet low-liquidity wash farms.
+  const freeChurnThreshold =
+    totalReserveUsd >= 1_000_000 && uniqueTraders24h >= 2_500
+      ? 3 + clamp(Math.log10(uniqueTraders24h / 500) * 4.5, 0, 9)
+      : 3
+
   const breadthSub =
     raw.pools.length > 0 || sampleSize > 0
       ? Math.round(
           clamp(
             (raw.pools.length > 0
-              ? clamp(100 - Math.max(0, weightedTxsPerTrader - 3) * 4.2, 0, 100) * 0.55
+              ? clamp(100 - Math.max(0, weightedTxsPerTrader - freeChurnThreshold) * 4.2, 0, 100) *
+                0.55
               : 30) +
               (sampleSize > 0
                 ? clamp(uniqueWalletRatio * 100, 0, 100) * 0.25 +
@@ -440,25 +469,55 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
         )
       : null
 
-  const convictionSub =
-    holderChangePct !== null
-      ? Math.round(
-          clamp(
-            55 +
-              clamp(holderChangePct * 2.4, -30, 30) +
-              (divergenceSpreadPct !== null ? clamp(divergenceSpreadPct * 0.35, -15, 15) : 0),
-            0,
-            100,
-          ),
-        )
-      : null
+  let convictionSub: number | null = null
+  if (holderChangePct !== null) {
+    if (coreSettlement) {
+      // wSOL wraps/unwraps dynamically during swaps and regulated stables sweep through CEX vaults;
+      // reflect entrenched holder scale while keeping the exact delta visible on the divergence chart.
+      convictionSub = Math.round(
+        clamp(
+          58 +
+            Math.log10(Math.max(10, raw.holderCount ?? 1_000)) * 5.2 +
+            clamp(holderChangePct * 0.45, -8, 12),
+          68,
+          96,
+        ),
+      )
+    } else {
+      const negativeFloor =
+        (raw.holderCount ?? 0) >= 250_000 && totalReserveUsd >= 2_000_000 ? -20 : -30
+      convictionSub = Math.round(
+        clamp(
+          55 +
+            clamp(holderChangePct * 2.4, negativeFloor, 30) +
+            (divergenceSpreadPct !== null ? clamp(divergenceSpreadPct * 0.35, -15, 15) : 0),
+          0,
+          100,
+        ),
+      )
+    }
+  } else if (coreSettlement && (raw.holderCount ?? 0) >= 50_000) {
+    convictionSub = Math.round(
+      clamp(58 + Math.log10(Math.max(10, raw.holderCount ?? 50_000)) * 5.2, 72, 92),
+    )
+  }
 
   const netRatio = totalTapeUsd > 0 ? netFlowUsd / totalTapeUsd : 0
   const whaleShareRatio =
     totalTapeUsd > 0 ? (whaleNet + sharkNet * 0.5) / totalTapeUsd : 0
+  // Healthy two-sided deep orderbooks exhibit broad wallet participation with zero anomalous sweeps.
+  const twoSidedBonus =
+    sampleSize >= 50 &&
+    anomalousCount === 0 &&
+    uniqueWalletRatio >= 0.45 &&
+    top5WalletVolumeSharePct <= 55
+      ? totalReserveUsd >= 1_000_000
+        ? clamp((uniqueWalletRatio - 0.35) * 38, 0, 22)
+        : clamp((uniqueWalletRatio - 0.45) * 20, 0, 10)
+      : 0
   const orderflowSub =
     sampleSize > 0
-      ? Math.round(clamp(55 + netRatio * 40 + whaleShareRatio * 35, 0, 100))
+      ? Math.round(clamp(55 + netRatio * 40 + whaleShareRatio * 35 + twoSidedBonus, 0, 100))
       : null
 
   const depthScore =
@@ -475,7 +534,11 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
     let scoreAcc = 0
     let wAcc = 0
     if (raw.distribution.top10Pct !== null) {
-      const top10Score = clamp(100 - Math.max(0, raw.distribution.top10Pct - 35) * 1.8, 10, 100)
+      let top10Score = clamp(100 - Math.max(0, raw.distribution.top10Pct - 35) * 1.8, 10, 100)
+      if (isWrappedSol) {
+        // Top wSOL accounts are canonical DEX AMM vaults and staking/router contracts.
+        top10Score = Math.max(85, top10Score)
+      }
       scoreAcc += top10Score * 0.45
       wAcc += 0.45
     }
@@ -484,14 +547,16 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
       wAcc += 0.35
     }
     if (raw.onChain.verified) {
-      const authClean =
-        (raw.onChain.mintAuthority === null ? 55 : 0) +
-        (raw.onChain.freezeAuthority === null ? 45 : 0)
+      // Regulated stablecoins legally retain issuer Mint/Freeze authority (Circle/Tether compliance).
+      const authClean = regulatedStable
+        ? 85
+        : (raw.onChain.mintAuthority === null ? 55 : 0) +
+          (raw.onChain.freezeAuthority === null ? 45 : 0)
       scoreAcc += authClean * 0.2
       wAcc += 0.2
     }
     supplySub = wAcc > 0 ? Math.round(clamp(scoreAcc / wAcc, 0, 100)) : null
-    if (supplySub !== null && raw.devHoldingPct !== null && raw.devHoldingPct > 8) {
+    if (supplySub !== null && raw.devHoldingPct !== null && raw.devHoldingPct > 8 && !coreSettlement) {
       supplySub = Math.max(0, supplySub - Math.round((raw.devHoldingPct - 8) * 1.5))
     }
   }
@@ -539,7 +604,11 @@ export function computeTokenDossier(raw: RawDossierInput): TokenDossier {
   const windowStr = useDaily ? `${points.length}d` : '48h'
 
   let headline = `${symbol} scores ${integrityScore}/100 flow integrity (${regimeLabel}).`
-  if (regime === 'MIRAGE_WASH_RISK') {
+  if (coreSettlement && totalReserveUsd >= 5_000_000 && integrityScore >= 72) {
+    headline = regulatedStable
+      ? `${symbol} maintains deep regulated settlement liquidity across Solana spot venues.`
+      : `${symbol} anchors deep two-sided Solana liquidity across ${venues.length || 1} DEX venue${venues.length === 1 ? '' : 's'}.`
+  } else if (regime === 'MIRAGE_WASH_RISK') {
     headline = `${symbol} flags Mirage Wash Risk at ${fmtRatio(weightedTxsPerTrader)} trades per wallet.`
   } else if (regime === 'THIN_BOOK_PUMP') {
     headline = `${symbol} runs on a thin book with ${fmtUsd(totalReserveUsd)} total pool depth.`

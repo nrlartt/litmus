@@ -97,6 +97,16 @@ export default function MethodologyPage() {
             Every dossier also generates a SHA-256 hash stampable via SPL Memo or Solana Actions at{' '}
             <code className="font-mono-tabular text-[var(--text-primary)]">/api/actions/audit/[mint]</code>.
           </p>
+          <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4">
+            <div className="font-mono-tabular text-xs font-bold uppercase text-[var(--emerald)]">
+              Core Settlement &amp; Institutional Calibration
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+              Canonical quote/settlement tokens (Wrapped SOL, USDC, USDT, PYUSD, USDS) are audited against
+              real non-spoofed base or verified quote pools, while ephemeral swap-account churn and
+              compliant stablecoin issuer authorities are separated from predatory wash-bot farms.
+            </p>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
             <Link
               href="/"

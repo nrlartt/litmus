@@ -311,7 +311,7 @@ export async function getTokenDossier(mint: string): Promise<TokenDossier> {
     throw new InvalidMintError('Invalid Solana SPL mint address')
   }
 
-  const cacheKey = `litmus:token:v3:${cleanMint}`
+  const cacheKey = `litmus:token:v4:${cleanMint}`
   const fresh = await getFreshCache<TokenDossier>(cacheKey)
   if (fresh) return fresh.data
 

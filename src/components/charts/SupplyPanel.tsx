@@ -1,7 +1,9 @@
 import { fmtCompact, fmtUsd, shortAddr } from '@/src/lib/forensics/format'
+import { isRegulatedStableMint } from '@/src/lib/forensics/scoring'
 import type { SolanaMintVerification, TopHolderEntry } from '@/src/lib/forensics/types'
 
 interface SupplyPanelProps {
+  mint?: string
   holderCount: number | null
   top10Pct: number | null
   pct11to20: number | null
@@ -14,6 +16,7 @@ interface SupplyPanelProps {
 }
 
 export function SupplyPanel({
+  mint,
   holderCount,
   top10Pct,
   pct11to20,
@@ -24,11 +27,12 @@ export function SupplyPanel({
   onChain,
   topHolders,
 }: SupplyPanelProps) {
+  const regulatedStable = Boolean(mint && isRegulatedStableMint(mint))
   const bands = [
-    { label: 'Top 10', pct: top10Pct ?? 0, color: '#141412' },
-    { label: '11–20', pct: pct11to20 ?? 0, color: '#5C5952' },
-    { label: '21–40', pct: pct21to40 ?? 0, color: '#1E4D8C' },
-    { label: 'Rest', pct: restPct ?? 0, color: '#0E7650' },
+    { label: 'Top 10', pct: top10Pct ?? 0, color: 'var(--text-primary)' },
+    { label: '11-20', pct: pct11to20 ?? 0, color: 'var(--text-secondary)' },
+    { label: '21-40', pct: pct21to40 ?? 0, color: '#3B82F6' },
+    { label: 'Rest', pct: restPct ?? 0, color: '#10B981' },
   ]
 
   return (
@@ -60,33 +64,55 @@ export function SupplyPanel({
       <div className="mb-4 grid grid-cols-2 gap-2.5 font-mono-tabular text-xs sm:grid-cols-4">
         <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-2.5">
           <span className="block text-[10px] uppercase text-[var(--text-secondary)]">Solana RPC</span>
-          <strong className={onChain.verified ? 'text-[#0E7650]' : 'text-[#B5680A]'}>
+          <strong className={onChain.verified ? 'text-[var(--emerald)]' : 'text-[var(--ochre)]'}>
             {onChain.verified ? `Slot #${onChain.slot?.toLocaleString('en-US')}` : 'Unverified'}
           </strong>
         </div>
         <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-2.5">
           <span className="block text-[10px] uppercase text-[var(--text-secondary)]">Mint Authority</span>
-          <strong className={onChain.mintAuthority === null ? 'text-[#0E7650]' : 'text-[#C12E26]'}>
+          <strong
+            className={
+              onChain.mintAuthority === null
+                ? 'text-[var(--emerald)]'
+                : regulatedStable
+                  ? 'text-[var(--cobalt)]'
+                  : 'text-[var(--vermilion)]'
+            }
+            title={onChain.mintAuthority ?? undefined}
+          >
             {onChain.verified
               ? onChain.mintAuthority === null
                 ? 'Revoked'
-                : shortAddr(onChain.mintAuthority)
+                : regulatedStable
+                  ? 'Issuer Managed'
+                  : shortAddr(onChain.mintAuthority)
               : '--'}
           </strong>
         </div>
         <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-2.5">
           <span className="block text-[10px] uppercase text-[var(--text-secondary)]">Freeze Authority</span>
-          <strong className={onChain.freezeAuthority === null ? 'text-[#0E7650]' : 'text-[#C12E26]'}>
+          <strong
+            className={
+              onChain.freezeAuthority === null
+                ? 'text-[var(--emerald)]'
+                : regulatedStable
+                  ? 'text-[var(--cobalt)]'
+                  : 'text-[var(--vermilion)]'
+            }
+            title={onChain.freezeAuthority ?? undefined}
+          >
             {onChain.verified
               ? onChain.freezeAuthority === null
                 ? 'Revoked'
-                : shortAddr(onChain.freezeAuthority)
+                : regulatedStable
+                  ? 'Issuer Managed'
+                  : shortAddr(onChain.freezeAuthority)
               : '--'}
           </strong>
         </div>
         <div className="rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-2.5">
           <span className="block text-[10px] uppercase text-[var(--text-secondary)]">Dev Holding</span>
-          <strong className={(devHoldingPct ?? 0) > 10 ? 'text-[#C12E26]' : 'text-[var(--text-primary)]'}>
+          <strong className={(devHoldingPct ?? 0) > 10 ? 'text-[var(--vermilion)]' : 'text-[var(--text-primary)]'}>
             {devHoldingPct !== null ? `${devHoldingPct.toFixed(2)}%` : '0.00%'}
           </strong>
         </div>

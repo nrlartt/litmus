@@ -137,10 +137,10 @@ export function LiquidityPanel({
             <strong
               className={`text-base ${
                 primaryImpact >= 10
-                  ? 'text-[#C12E26]'
+                  ? 'text-[var(--vermilion)]'
                   : primaryImpact >= 3
-                    ? 'text-[#B5680A]'
-                    : 'text-[#0E7650]'
+                    ? 'text-[var(--ochre)]'
+                    : 'text-[var(--emerald)]'
               }`}
             >
               {primaryImpact.toFixed(2)}%
@@ -153,10 +153,10 @@ export function LiquidityPanel({
             <strong
               className={`text-base ${
                 aggregatedImpact >= 10
-                  ? 'text-[#C12E26]'
+                  ? 'text-[var(--vermilion)]'
                   : aggregatedImpact >= 3
-                    ? 'text-[#B5680A]'
-                    : 'text-[#0E7650]'
+                    ? 'text-[var(--ochre)]'
+                    : 'text-[var(--emerald)]'
               }`}
             >
               {aggregatedImpact.toFixed(2)}%

@@ -50,10 +50,11 @@ export function DocsPlayground() {
   const [responseText, setResponseText] = useState<string>('')
   const [copiedCurl, setCopiedCurl] = useState(false)
 
+  const fallbackOrigin = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '')
   const origin = useSyncExternalStore(
     noopSubscribe,
     () => window.location.origin,
-    () => 'http://localhost:3000',
+    () => fallbackOrigin,
   )
 
   const active = PRESET_ENDPOINTS.find(p => p.id === selectedId) ?? PRESET_ENDPOINTS[0]

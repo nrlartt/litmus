@@ -9,6 +9,7 @@ import { CoinGeckoAttribution } from './CoinGeckoAttribution'
 import { RegimeBadge } from './RegimeBadge'
 import { ScoreGauge } from './ScoreGauge'
 
+const SOL_MINT = 'So11111111111111111111111111111111111111112'
 const JUP_MINT = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
 const BONK_MINT = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'
 
@@ -318,6 +319,13 @@ export function CompareArena({
         </div>
 
         <div className="flex flex-wrap gap-2 text-xs font-mono-tabular">
+          <Link
+            href={`/compare?a=${SOL_MINT}&b=${JUP_MINT}`}
+            prefetch={false}
+            className="rounded-md border border-[var(--emerald)]/40 bg-[var(--emerald-bg)] px-3 py-1.5 font-semibold text-[var(--emerald)] transition hover:border-[var(--emerald)]"
+          >
+            SOL vs JUP
+          </Link>
           <Link
             href={`/compare?a=${JUP_MINT}&b=${BONK_MINT}`}
             className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 font-semibold text-[var(--text-primary)] hover:border-[var(--text-primary)]"
