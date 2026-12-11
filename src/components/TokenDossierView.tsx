@@ -106,6 +106,12 @@ export function TokenDossierView({ dossier }: { dossier: TokenDossier }) {
                   >
                     Compare vs {comparePeerLabel} -&gt;
                   </Link>
+                  <a
+                    href="#publish-studio"
+                    className="rounded border border-[var(--cobalt)]/35 bg-[var(--cobalt-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--cobalt)] transition hover:border-[var(--cobalt)]"
+                  >
+                    Solana Proof &amp; Blink ↓
+                  </a>
                   {dossier.onChain.verified && (
                     <span className="rounded border border-[var(--emerald)]/30 bg-[var(--emerald-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--emerald)]">
                       RPC Verified | Slot #{dossier.onChain.slot?.toLocaleString('en-US')}

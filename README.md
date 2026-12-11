@@ -6,7 +6,7 @@ LITMUS audits where Solana DEX volume comes from real market breadth versus reci
 
 ## Features
 
-- **Today's Solana Desk (`/`)**: Cross-pool spot dispersion map comparing 24h `Trades / Unique Wallet` against `Volume / Pool Liquidity`, plus Zoom-to-Organic mode, a pinned pool inspector, sortable token screener (including Tokenized Stocks), corporate SOL balance sheets, and 24h sector rotation.
+- **Today's Solana Desk (`/`)**: Cross-pool spot dispersion map comparing 24h `Trades / Unique Wallet` against `Volume / Pool Liquidity`, plus Zoom-to-Organic mode, a pinned pool inspector, Flagged Risk Drivers breakdown, Clone Ticker Impersonator Radar, live New Launches scouting, 60s manual/auto live refresh, sortable paginated token screener (including Tokenized Stocks), a one-click Daily Dispatch Publishing Studio, corporate SOL balance sheets, and 24h sector rotation.
 - **Token Flow Dossier (`/token/[mint]`)**:
   - **5-Pillar Integrity Index (0 to 100)**: Breadth & Churn Defense, 30-Day Holder vs. Price Divergence (`Dual Axis` and `Base 100` modes, with automatic 48h intraday discovery for launches under 4 days), Size-Tiered Whale vs. Retail Tape, Multi-DEX Exit Slippage Simulator (`$5K` to `$1M`), and live Solana RPC Mint/Freeze Authority checks.
   - **Multi-Timeframe Velocity (`5m`, `15m`, `1h`, `6h`, `24h`)**: Live buy/sell ratio, trader counts, and price deltas across 5 windows.

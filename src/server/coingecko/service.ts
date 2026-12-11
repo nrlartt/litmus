@@ -5,6 +5,11 @@ import {
   computeTokenDossier,
   computeWalletRiskReport,
 } from '@/src/lib/forensics/scoring'
+import {
+  computeFlagBreakdown,
+  detectCopycatTickers,
+  sanitizeTokenSymbol,
+} from '@/src/lib/forensics/wireSignals'
 import type {
   CategoryFlow,
   PoolSignal,
@@ -91,7 +96,7 @@ function buildTokenMetaMap(included: z.infer<typeof PoolsListResponseSchema>['in
 
 function normalizePoolSignals(
   res: z.infer<typeof PoolsListResponseSchema> | null,
-  category: 'trending' | 'volume' | 'rwa',
+  category: 'trending' | 'volume' | 'rwa' | 'new',
 ): PoolSignal[] {
   if (!res) return []
   const metaMap = buildTokenMetaMap(res.included)
@@ -111,7 +116,7 @@ function normalizePoolSignals(
       mint,
       poolAddress: a.address,
       name: a.name,
-      symbol: meta?.symbol ?? fallbackSym,
+      symbol: sanitizeTokenSymbol(meta?.symbol, fallbackSym),
       imageUrl: meta?.imageUrl ?? null,
       dexId: p.relationships?.dex?.data?.id ?? 'solana-dex',
       category,
@@ -190,10 +195,15 @@ function aggregateTimeframes(
   })
 }
 
-export async function getMarketWire(): Promise<WireEdition> {
-  const cacheKey = 'litmus:wire:v4'
+export async function getMarketWire(options?: { forceRefresh?: boolean }): Promise<WireEdition> {
+  const cacheKey = 'litmus:wire:v5'
   const fresh = await getFreshCache<WireEdition>(cacheKey)
-  if (fresh) return fresh.data
+  if (fresh) {
+    const ageMs = Date.now() - Date.parse(fresh.data.asOf)
+    if (!options?.forceRefresh || (Number.isFinite(ageMs) && ageMs < 15_000)) {
+      return fresh.data
+    }
+  }
 
   try {
     return await dedupeInFlight(cacheKey, async () => {
@@ -205,6 +215,8 @@ export async function getMarketWire(): Promise<WireEdition> {
         reserveRes1,
         trendingRes1,
         trendingRes2,
+        newPoolsRes1,
+        newPoolsRes2,
         rwaRes1,
         rwaRes2,
         treasuryRes,
@@ -247,6 +259,16 @@ export async function getMarketWire(): Promise<WireEdition> {
           { timeoutMs: 9000 },
         ).catch(() => null),
         cgFetch(
+          '/onchain/networks/solana/new_pools?include=base_token,quote_token,dex&page=1',
+          PoolsListResponseSchema,
+          { timeoutMs: 9000 },
+        ).catch(() => null),
+        cgFetch(
+          '/onchain/networks/solana/new_pools?include=base_token,quote_token,dex&page=2',
+          PoolsListResponseSchema,
+          { timeoutMs: 9000 },
+        ).catch(() => null),
+        cgFetch(
           '/onchain/pools/megafilter?networks=solana&quote_token_preset=rwa_stock&include=base_token,quote_token,dex&page=1',
           PoolsListResponseSchema,
           { timeoutMs: 9000 },
@@ -278,6 +300,10 @@ export async function getMarketWire(): Promise<WireEdition> {
         ...normalizePoolSignals(trendingRes1, 'trending'),
         ...normalizePoolSignals(trendingRes2, 'trending'),
       ]
+      const rawNewSignals = [
+        ...normalizePoolSignals(newPoolsRes1, 'new'),
+        ...normalizePoolSignals(newPoolsRes2, 'new'),
+      ]
       const rwaRaw = [
         ...normalizePoolSignals(rwaRes1, 'rwa'),
         ...normalizePoolSignals(rwaRes2, 'rwa'),
@@ -300,6 +326,23 @@ export async function getMarketWire(): Promise<WireEdition> {
         .sort((a, b) => b.volume24h - a.volume24h)
         .slice(0, 120)
 
+      const newByMint = new Map<string, PoolSignal>()
+      for (const item of rawNewSignals) {
+        const existing = newByMint.get(item.mint)
+        if (
+          !existing ||
+          item.volume24h > existing.volume24h ||
+          (item.volume24h === existing.volume24h && item.reserveUsd > existing.reserveUsd)
+        ) {
+          newByMint.set(item.mint, item)
+        }
+      }
+
+      const newPools = Array.from(newByMint.values())
+        .filter(p => p.volume24h > 100 || p.reserveUsd > 500)
+        .sort((a, b) => b.volume24h - a.volume24h)
+        .slice(0, 40)
+
       const rwaByMint = new Map<string, PoolSignal>()
       const rwaByPool = new Map<string, PoolSignal>()
       for (const r of rwaRaw) {
@@ -314,6 +357,10 @@ export async function getMarketWire(): Promise<WireEdition> {
       const rwaPools = Array.from(rwaByMint.values())
         .sort((a, b) => b.volume24h - a.volume24h)
         .slice(0, 30)
+
+      const combinedSignals = [...pools, ...newPools]
+      const copycatTickers = detectCopycatTickers(combinedSignals)
+      const flagBreakdown = computeFlagBreakdown(combinedSignals, copycatTickers)
 
       const treasury: TreasurySummary | null = treasuryRes
         ? {
@@ -354,7 +401,10 @@ export async function getMarketWire(): Promise<WireEdition> {
         solSpot,
         summary: buildWireNarrative(pools, rwaPools, treasury),
         pools,
+        newPools,
         rwaPools,
+        copycatTickers,
+        flagBreakdown,
         treasury,
         categories,
       }

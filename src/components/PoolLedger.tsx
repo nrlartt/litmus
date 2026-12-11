@@ -16,35 +16,49 @@ const PAGE_SIZE = 25
 
 export function PoolLedger({
   pools,
+  newPools,
   rwaPools,
+  cloneSymbols = [],
   activeTab,
   onTabChange,
+  textFilter,
+  onTextFilterChange,
 }: {
   pools: PoolSignal[]
+  newPools: PoolSignal[]
   rwaPools: PoolSignal[]
-  activeTab: 'all' | 'organic' | 'mirage' | 'rwa'
-  onTabChange: (t: 'all' | 'organic' | 'mirage' | 'rwa') => void
+  cloneSymbols?: string[]
+  activeTab: 'all' | 'new' | 'organic' | 'mirage' | 'rwa'
+  onTabChange: (t: 'all' | 'new' | 'organic' | 'mirage' | 'rwa') => void
+  textFilter: string
+  onTextFilterChange: (q: string) => void
 }) {
   const router = useRouter()
   const [sortBy, setSortBy] = useState<SortKey>('volume24h')
   const [desc, setDesc] = useState(true)
-  const [textFilter, setTextFilter] = useState('')
   const [page, setPage] = useState(1)
   const [showAll, setShowAll] = useState(false)
   const [remoteSearching, setRemoteSearching] = useState(false)
   const [remoteError, setRemoteError] = useState<string | null>(null)
 
+  const cloneSet = useMemo(
+    () => new Set(cloneSymbols.map(s => s.trim().toUpperCase())),
+    [cloneSymbols],
+  )
+
   const filtered = useMemo(() => {
     const base =
-      activeTab === 'rwa'
-        ? rwaPools
-        : activeTab === 'organic'
-          ? pools.filter(p => p.regime === 'ORGANIC_CONVICTION')
-          : activeTab === 'mirage'
-            ? pools.filter(
-                p => p.regime === 'MIRAGE_WASH_RISK' || p.regime === 'THIN_BOOK_PUMP',
-              )
-            : pools
+      activeTab === 'new'
+        ? newPools
+        : activeTab === 'rwa'
+          ? rwaPools
+          : activeTab === 'organic'
+            ? pools.filter(p => p.regime === 'ORGANIC_CONVICTION')
+            : activeTab === 'mirage'
+              ? pools.filter(
+                  p => p.regime === 'MIRAGE_WASH_RISK' || p.regime === 'THIN_BOOK_PUMP',
+                )
+              : pools
 
     const q = textFilter.trim().toLowerCase()
     const matched = q
@@ -62,7 +76,7 @@ export function PoolLedger({
       const bv = b[sortBy]
       return desc ? bv - av : av - bv
     })
-  }, [pools, rwaPools, activeTab, sortBy, desc, textFilter])
+  }, [pools, newPools, rwaPools, activeTab, sortBy, desc, textFilter])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const safePage = Math.min(page, totalPages)
@@ -117,7 +131,7 @@ export function PoolLedger({
             type="text"
             value={textFilter}
             onChange={e => {
-              setTextFilter(e.target.value)
+              onTextFilterChange(e.target.value)
               setPage(1)
               setRemoteError(null)
             }}
@@ -129,6 +143,7 @@ export function PoolLedger({
           <div className="flex flex-wrap gap-1.5 text-xs font-medium">
             {[
               { id: 'all', label: `All (${pools.length})` },
+              { id: 'new', label: `New Launches (${newPools.length})` },
               { id: 'organic', label: `Organic (${pools.filter(p => p.regime === 'ORGANIC_CONVICTION').length})` },
               {
                 id: 'mirage',
@@ -246,8 +261,13 @@ export function PoolLedger({
                         </div>
                       )}
                       <div>
-                        <div className="font-semibold text-[var(--text-primary)] group-hover:underline">
-                          {p.symbol}{' '}
+                        <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[var(--text-primary)] group-hover:underline">
+                          <span>{p.symbol}</span>
+                          {cloneSet.has(p.symbol.trim().toUpperCase()) && (
+                            <span className="rounded border border-[var(--vermilion)]/30 bg-[var(--vermilion-bg)] px-1.5 py-0.5 font-mono-tabular text-[9px] font-bold uppercase text-[var(--vermilion)]">
+                              CLONE
+                            </span>
+                          )}
                           <span className="font-normal text-[var(--text-secondary)]">| {p.name}</span>
                         </div>
                         <div className="font-mono-tabular text-[10px] text-[var(--text-secondary)]">

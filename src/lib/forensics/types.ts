@@ -20,7 +20,7 @@ export interface PoolSignalInput {
   symbol: string
   imageUrl: string | null
   dexId: string
-  category: 'trending' | 'volume' | 'rwa'
+  category: 'trending' | 'volume' | 'rwa' | 'new'
   priceUsd: number
   priceChange24h: number
   volume24h: number
@@ -82,6 +82,21 @@ export interface WireSummary {
   subhead: string
 }
 
+export interface CopycatTickerAlert {
+  symbol: string
+  mintCount: number
+  totalVolume24h: number
+  mints: string[]
+  topMint: string
+}
+
+export interface FlagBreakdownItem {
+  id: 'high_churn' | 'extreme_turnover' | 'thin_liquidity' | 'clone_ticker'
+  label: string
+  count: number
+  sharePct: number
+}
+
 export interface WireEdition {
   asOf: string
   solSpot: {
@@ -91,7 +106,10 @@ export interface WireEdition {
   }
   summary: WireSummary
   pools: PoolSignal[]
+  newPools: PoolSignal[]
   rwaPools: PoolSignal[]
+  copycatTickers: CopycatTickerAlert[]
+  flagBreakdown: FlagBreakdownItem[]
   treasury: TreasurySummary | null
   categories: CategoryFlow[]
 }

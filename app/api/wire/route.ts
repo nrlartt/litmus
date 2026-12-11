@@ -1,13 +1,16 @@
 import { CoinGeckoError } from '@/src/server/coingecko/client'
 import { getMarketWire } from '@/src/server/coingecko/service'
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const forceRefresh = req.nextUrl.searchParams.get('refresh') === '1'
   try {
-    const edition = await getMarketWire()
+    const edition = await getMarketWire({ forceRefresh })
     return NextResponse.json(edition, {
       headers: {
-        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+        'Cache-Control': forceRefresh
+          ? 'no-store'
+          : 'public, s-maxage=60, stale-while-revalidate=300',
       },
     })
   } catch (err) {

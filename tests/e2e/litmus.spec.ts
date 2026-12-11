@@ -35,13 +35,26 @@ test.describe('LITMUS v4 live end-to-end verification', () => {
     expect(wire.status()).toBe(200)
     const wireJson = await wire.json()
     expect(wireJson.pools.length).toBeGreaterThan(5)
+    expect(Array.isArray(wireJson.newPools)).toBe(true)
+    expect(Array.isArray(wireJson.flagBreakdown)).toBe(true)
 
     await page.setViewportSize({ width: 1600, height: 900 })
     await page.goto('/', { waitUntil: 'load' })
     await expect(
-      page.getByText("Is a Solana token's volume real, or just wash bots?"),
+      page.getByText('Audit real liquidity. Spot mirage volume before you trade.'),
     ).toBeVisible()
+    await expect(page.getByText('Flagged Risk Drivers')).toBeVisible()
+    await expect(page.getByText('Clone Ticker Radar')).toBeVisible()
     await expect(page.getByText('Pool Integrity & Wash-Churn Ledger')).toBeVisible()
+
+    // Test Daily Market Dispatch Studio toggle
+    await page.getByRole('button', { name: 'Publish Daily Dispatch' }).click()
+    await expect(page.getByText('Daily Market Dispatch Studio')).toBeVisible()
+    await page.getByRole('button', { name: 'Close' }).click()
+
+    // Test New Launches screener tab switch
+    await page.getByRole('button', { name: /New Launches/i }).first().click()
+    await page.getByRole('button', { name: /^All \(/i }).click()
 
     const desktopOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

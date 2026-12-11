@@ -90,6 +90,15 @@ export function WalletScannerView({ report }: { report?: WalletRiskReport | null
                 <div className="flex flex-wrap items-center gap-2.5">
                   <WalletMultiButton />
                   <ConnectedWalletJump />
+                  {!report && (
+                    <Link
+                      href={`/wallet/${SAMPLE_WALLETS[0].address}`}
+                      prefetch={false}
+                      className="rounded-md bg-[var(--btn-primary-bg)] px-3.5 py-2.5 font-mono-tabular text-xs font-bold text-[var(--btn-primary-text)] transition hover:bg-[var(--btn-primary-hover)]"
+                    >
+                      Run Live Demo Wallet -&gt;
+                    </Link>
+                  )}
                 </div>
               </WalletModalProvider>
             </WalletProvider>
