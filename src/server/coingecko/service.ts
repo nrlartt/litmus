@@ -27,11 +27,19 @@ import {
   PublicTreasuryResponseSchema,
   SolCoinResponseSchema,
   TokenInfoResponseSchema,
+  TokenMarketResponseSchema,
   TokenOhlcvResponseSchema,
   TokenTradesResponseSchema,
   TopHoldersResponseSchema,
   WalletBalancesResponseSchema,
 } from './schemas'
+import {
+  computeOhlcvChange24h,
+  extractPoolTokenPrice,
+  getPoolTokenRole,
+  isSpoofedReservePool,
+  sanitizeAndRankTokenPools,
+} from './poolSelection'
 
 export class TokenNotFoundError extends Error {}
 export class InvalidMintError extends Error {}
@@ -90,6 +98,7 @@ function normalizePoolSignals(
   const out: PoolSignal[] = []
 
   for (const p of res.data) {
+    if (isSpoofedReservePool(p)) continue
     const mint = extractMint(p.relationships?.base_token?.data?.id)
     if (!mint || (category !== 'rwa' && SKIP_BASE_MINTS.has(mint))) continue
 
@@ -125,7 +134,10 @@ function normalizePoolSignals(
   return out
 }
 
-function aggregateTimeframes(pools: z.infer<typeof PoolsListResponseSchema>['data']): TimeframeSnapshot[] {
+function aggregateTimeframes(
+  pools: z.infer<typeof PoolsListResponseSchema>['data'],
+  mint: string,
+): TimeframeSnapshot[] {
   const keys: Array<{ key: TimeframeSnapshot['window']; label: string }> = [
     { key: 'm5', label: '5m' },
     { key: 'm15', label: '15m' },
@@ -133,9 +145,11 @@ function aggregateTimeframes(pools: z.infer<typeof PoolsListResponseSchema>['dat
     { key: 'h6', label: '6h' },
     { key: 'h24', label: '24h' },
   ]
-  const topPool = [...pools].sort(
-    (a, b) => (toNum(b.attributes.reserve_in_usd) ?? 0) - (toNum(a.attributes.reserve_in_usd) ?? 0),
-  )[0]
+  const topBasePool = [...pools]
+    .filter(p => getPoolTokenRole(p, mint) === 'base')
+    .sort(
+      (a, b) => (toNum(b.attributes.volume_usd?.h24) ?? 0) - (toNum(a.attributes.volume_usd?.h24) ?? 0),
+    )[0]
 
   return keys.map(({ key, label }) => {
     let buys = 0
@@ -157,7 +171,9 @@ function aggregateTimeframes(pools: z.infer<typeof PoolsListResponseSchema>['dat
 
     const totalTxs = buys + sells
     const txsPerTrader = uniqueTraders > 0 ? totalTxs / uniqueTraders : totalTxs > 0 ? 1 : 0
-    const priceChangePct = topPool ? toNum(topPool.attributes.price_change_percentage?.[key]) : null
+    const priceChangePct = topBasePool
+      ? toNum(topBasePool.attributes.price_change_percentage?.[key])
+      : null
 
     return {
       window: key,
@@ -175,7 +191,7 @@ function aggregateTimeframes(pools: z.infer<typeof PoolsListResponseSchema>['dat
 }
 
 export async function getMarketWire(): Promise<WireEdition> {
-  const cacheKey = 'litmus:wire:v2'
+  const cacheKey = 'litmus:wire:v3'
   const fresh = await getFreshCache<WireEdition>(cacheKey)
   if (fresh) return fresh.data
 
@@ -295,43 +311,54 @@ export async function getTokenDossier(mint: string): Promise<TokenDossier> {
     throw new InvalidMintError('Invalid Solana SPL mint address')
   }
 
-  const cacheKey = `litmus:token:v2:${cleanMint}`
+  const cacheKey = `litmus:token:v3:${cleanMint}`
   const fresh = await getFreshCache<TokenDossier>(cacheKey)
   if (fresh) return fresh.data
 
   try {
     return await dedupeInFlight(cacheKey, async () => {
-      const [infoRes, holdersChartRes, dailyOhlcvRes, tradesRes, topHoldersRes, poolsRes, onChain] =
-        await Promise.all([
-          cgFetch(`/onchain/networks/solana/tokens/${cleanMint}/info`, TokenInfoResponseSchema, {
-            allow404: true,
-          }),
-          cgFetch(
-            `/onchain/networks/solana/tokens/${cleanMint}/holders_chart?days=30`,
-            HoldersChartResponseSchema,
-            { allow404: true },
-          ).catch(() => null),
-          cgFetch(
-            `/onchain/networks/solana/tokens/${cleanMint}/ohlcv/day?limit=30`,
-            TokenOhlcvResponseSchema,
-            { allow404: true },
-          ).catch(() => null),
-          cgFetch(`/onchain/networks/solana/tokens/${cleanMint}/trades`, TokenTradesResponseSchema, {
-            allow404: true,
-          }).catch(() => null),
-          cgFetch(
-            `/onchain/networks/solana/tokens/${cleanMint}/top_holders?holders=20`,
-            TopHoldersResponseSchema,
-            { allow404: true },
-          ).catch(() => null),
-          cgFetch(`/onchain/networks/solana/tokens/${cleanMint}/pools?page=1`, PoolsListResponseSchema, {
-            allow404: true,
-          }),
-          verifySplMintOnChain(cleanMint),
-        ])
+      const [
+        tokenMarketRes,
+        infoRes,
+        holdersChartRes,
+        dailyOhlcvRes,
+        tradesRes,
+        topHoldersRes,
+        poolsRes,
+        onChain,
+      ] = await Promise.all([
+        cgFetch(`/onchain/networks/solana/tokens/${cleanMint}`, TokenMarketResponseSchema, {
+          allow404: true,
+        }).catch(() => null),
+        cgFetch(`/onchain/networks/solana/tokens/${cleanMint}/info`, TokenInfoResponseSchema, {
+          allow404: true,
+        }),
+        cgFetch(
+          `/onchain/networks/solana/tokens/${cleanMint}/holders_chart?days=30`,
+          HoldersChartResponseSchema,
+          { allow404: true },
+        ).catch(() => null),
+        cgFetch(
+          `/onchain/networks/solana/tokens/${cleanMint}/ohlcv/day?limit=30`,
+          TokenOhlcvResponseSchema,
+          { allow404: true },
+        ).catch(() => null),
+        cgFetch(`/onchain/networks/solana/tokens/${cleanMint}/trades`, TokenTradesResponseSchema, {
+          allow404: true,
+        }).catch(() => null),
+        cgFetch(
+          `/onchain/networks/solana/tokens/${cleanMint}/top_holders?holders=20`,
+          TopHoldersResponseSchema,
+          { allow404: true },
+        ).catch(() => null),
+        cgFetch(`/onchain/networks/solana/tokens/${cleanMint}/pools?page=1`, PoolsListResponseSchema, {
+          allow404: true,
+        }),
+        verifySplMintOnChain(cleanMint),
+      ])
 
       const poolsRaw = poolsRes?.data ?? []
-      if (!infoRes && poolsRaw.length === 0) {
+      if (!infoRes && !tokenMarketRes && poolsRaw.length === 0) {
         throw new TokenNotFoundError(`No Solana market data found for ${cleanMint}`)
       }
 
@@ -346,26 +373,48 @@ export async function getTokenDossier(mint: string): Promise<TokenDossier> {
         hourlyList = hourlyRes?.data?.attributes?.ohlcv_list ?? []
       }
 
+      const tokenMarketAttr = tokenMarketRes?.data?.attributes
       const infoAttr = infoRes?.data?.attributes
-      const primaryPool = poolsRaw[0]?.attributes
+      const { auditPools, primaryPool, primaryBasePool } = sanitizeAndRankTokenPools(
+        poolsRaw,
+        cleanMint,
+      )
+
+      const poolPrice = primaryPool ? extractPoolTokenPrice(primaryPool, cleanMint) : null
       const priceUsd =
-        toNum(primaryPool?.base_token_price_usd) ?? (dailyList.length > 0 ? dailyList[0][4] : 0)
-      const priceChange24h = toNum(primaryPool?.price_change_percentage?.h24) ?? 0
-      const marketCapUsd = toNum(primaryPool?.market_cap_usd)
-      const fdvUsd = toNum(primaryPool?.fdv_usd)
+        toNum(tokenMarketAttr?.price_usd) ??
+        poolPrice ??
+        (dailyList.length > 0 ? dailyList[0][4] : 0)
+
+      const priceChange24h =
+        (primaryBasePool ? toNum(primaryBasePool.attributes.price_change_percentage?.h24) : null) ??
+        computeOhlcvChange24h(dailyList, hourlyList)
+
+      const marketCapUsd =
+        toNum(tokenMarketAttr?.market_cap_usd) ??
+        (primaryBasePool ? toNum(primaryBasePool.attributes.market_cap_usd) : null)
+
+      const fdvUsd =
+        toNum(tokenMarketAttr?.fdv_usd) ??
+        (primaryBasePool ? toNum(primaryBasePool.attributes.fdv_usd) : null)
 
       const dist = infoAttr?.holders?.distribution_percentage
-      const rawName = infoAttr?.name || primaryPool?.name?.split('/')[0]?.trim() || cleanMint.slice(0, 6)
+      const basePoolSym = primaryBasePool?.attributes.name.split('/')[0]?.trim()
+      const rawName =
+        infoAttr?.name || tokenMarketAttr?.name || basePoolSym || cleanMint.slice(0, 6)
       const rawSymbol =
-        infoAttr?.symbol || primaryPool?.name?.split('/')[0]?.trim() || rawName.slice(0, 6).toUpperCase()
+        infoAttr?.symbol ||
+        tokenMarketAttr?.symbol ||
+        basePoolSym ||
+        rawName.slice(0, 6).toUpperCase()
 
       const dossier = computeTokenDossier({
         asOf: new Date().toISOString(),
         mint: cleanMint,
         symbol: rawSymbol,
         name: rawName,
-        imageUrl: infoAttr?.image_url ?? null,
-        coingeckoCoinId: infoAttr?.coingecko_coin_id ?? null,
+        imageUrl: infoAttr?.image_url ?? tokenMarketAttr?.image_url ?? null,
+        coingeckoCoinId: infoAttr?.coingecko_coin_id ?? tokenMarketAttr?.coingecko_coin_id ?? null,
         priceUsd,
         priceChange24h,
         marketCapUsd,
@@ -406,9 +455,10 @@ export async function getTokenDossier(mint: string): Promise<TokenDossier> {
           percentage: toNum(h.percentage) ?? 0,
           valueUsd: toNum(h.value),
         })),
-        pools: poolsRaw.map(p => {
+        pools: auditPools.map(p => {
           const a = p.attributes
           const tx = a.transactions?.h24
+          const isBase = getPoolTokenRole(p, cleanMint) === 'base'
           return {
             address: a.address,
             name: a.name,
@@ -418,13 +468,13 @@ export async function getTokenDossier(mint: string): Promise<TokenDossier> {
             buys24h: tx?.buys ?? 0,
             sells24h: tx?.sells ?? 0,
             uniqueTraders24h: tx?.unique_traders ?? 0,
-            priceUsd: toNum(a.base_token_price_usd) ?? priceUsd,
-            priceChange24h: toNum(a.price_change_percentage?.h24) ?? 0,
-            fdvUsd: toNum(a.fdv_usd),
-            marketCapUsd: toNum(a.market_cap_usd),
+            priceUsd: extractPoolTokenPrice(p, cleanMint) ?? priceUsd,
+            priceChange24h: isBase ? (toNum(a.price_change_percentage?.h24) ?? 0) : priceChange24h,
+            fdvUsd: isBase ? toNum(a.fdv_usd) : fdvUsd,
+            marketCapUsd: isBase ? toNum(a.market_cap_usd) : marketCapUsd,
           }
         }),
-        windows: aggregateTimeframes(poolsRaw),
+        windows: aggregateTimeframes(auditPools, cleanMint),
         onChain,
       })
 
@@ -450,7 +500,7 @@ export async function getWalletRiskReport(address: string): Promise<WalletRiskRe
     throw new InvalidMintError('Invalid Solana wallet address')
   }
 
-  const cacheKey = `litmus:wallet:v1:${cleanAddr}`
+  const cacheKey = `litmus:wallet:v2:${cleanAddr}`
   const fresh = await getFreshCache<WalletRiskReport>(cacheKey)
   if (fresh) return fresh.data
 
@@ -483,15 +533,19 @@ export async function getWalletRiskReport(address: string): Promise<WalletRiskRe
             PoolsListResponseSchema,
             { allow404: true, timeoutMs: 6000 },
           ).catch(() => null)
-          const topPool = pRes?.data?.[0]
+          const { auditPools, primaryPool: topPool } = sanitizeAndRankTokenPools(
+            pRes?.data ?? [],
+            c.address,
+          )
           if (!topPool) return
           const a = topPool.attributes
           const tx24 = a.transactions?.h24
-          const totalReserve = pRes.data.reduce(
+          const isBase = getPoolTokenRole(topPool, c.address) === 'base'
+          const totalReserve = auditPools.reduce(
             (s, item) => s + (toNum(item.attributes.reserve_in_usd) ?? 0),
             0,
           )
-          const totalVol = pRes.data.reduce(
+          const totalVol = auditPools.reduce(
             (s, item) => s + (toNum(item.attributes.volume_usd?.h24) ?? 0),
             0,
           )
@@ -499,16 +553,18 @@ export async function getWalletRiskReport(address: string): Promise<WalletRiskRe
             mint: c.address,
             poolAddress: a.address,
             name: a.name,
-            symbol: c.symbol || a.name.split('/')[0]?.trim() || 'TOKEN',
+            symbol: c.symbol || (isBase ? a.name.split('/')[0]?.trim() : null) || 'TOKEN',
             imageUrl: null,
             dexId: topPool.relationships?.dex?.data?.id ?? 'solana-dex',
             category: 'volume',
-            priceUsd: toNum(a.base_token_price_usd) ?? (toNum(c.price_usd) ?? 0),
-            priceChange24h: toNum(a.price_change_percentage?.h24) ?? (toNum(c.h24_price_change_percentage) ?? 0),
+            priceUsd: extractPoolTokenPrice(topPool, c.address) ?? (toNum(c.price_usd) ?? 0),
+            priceChange24h:
+              (isBase ? toNum(a.price_change_percentage?.h24) : null) ??
+              (toNum(c.h24_price_change_percentage) ?? 0),
             volume24h: totalVol,
             reserveUsd: totalReserve,
-            fdvUsd: toNum(a.fdv_usd),
-            marketCapUsd: toNum(a.market_cap_usd),
+            fdvUsd: isBase ? toNum(a.fdv_usd) : null,
+            marketCapUsd: isBase ? toNum(a.market_cap_usd) : null,
             buys24h: tx24?.buys ?? 0,
             sells24h: tx24?.sells ?? 0,
             buyers24h: tx24?.buyers ?? 0,
@@ -560,25 +616,45 @@ export async function searchSolanaTokens(query: string): Promise<SearchTokenResu
   if (!q) return []
 
   if (isValidSolanaMint(q)) {
-    const poolsRes = await cgFetch(
-      `/onchain/networks/solana/tokens/${q}/pools?include=base_token,dex&page=1`,
-      PoolsListResponseSchema,
-      { allow404: true, timeoutMs: 6000 },
-    ).catch(() => null)
-    const first = poolsRes?.data?.[0]
-    if (first) {
-      const sym = first.attributes.name.split('/')[0]?.trim() || q.slice(0, 6)
+    const [tokenMarketRes, poolsRes] = await Promise.all([
+      cgFetch(`/onchain/networks/solana/tokens/${q}`, TokenMarketResponseSchema, {
+        allow404: true,
+        timeoutMs: 6000,
+      }).catch(() => null),
+      cgFetch(
+        `/onchain/networks/solana/tokens/${q}/pools?include=base_token,dex&page=1`,
+        PoolsListResponseSchema,
+        { allow404: true, timeoutMs: 6000 },
+      ).catch(() => null),
+    ])
+    const tokenAttr = tokenMarketRes?.data?.attributes
+    const { primaryPool: first, primaryBasePool } = sanitizeAndRankTokenPools(
+      poolsRes?.data ?? [],
+      q,
+    )
+    if (first || tokenAttr) {
+      const fallbackBaseSym = primaryBasePool?.attributes.name.split('/')[0]?.trim()
+      const sym = tokenAttr?.symbol || fallbackBaseSym || q.slice(0, 6)
+      const name = tokenAttr?.name || sym
+      const price =
+        toNum(tokenAttr?.price_usd) ?? (first ? extractPoolTokenPrice(first, q) : null) ?? 0
       return [
         {
           mint: q,
-          poolAddress: first.attributes.address,
+          poolAddress: first?.attributes.address ?? q,
           symbol: sym,
-          name: sym,
-          imageUrl: null,
-          priceUsd: toNum(first.attributes.base_token_price_usd) ?? 0,
-          volume24h: toNum(first.attributes.volume_usd?.h24) ?? 0,
-          reserveUsd: toNum(first.attributes.reserve_in_usd) ?? 0,
-          dexId: first.relationships?.dex?.data?.id ?? 'solana-dex',
+          name,
+          imageUrl: tokenAttr?.image_url ?? null,
+          priceUsd: price,
+          volume24h:
+            (first ? toNum(first.attributes.volume_usd?.h24) : null) ??
+            toNum(tokenAttr?.volume_usd?.h24) ??
+            0,
+          reserveUsd:
+            (first ? toNum(first.attributes.reserve_in_usd) : null) ??
+            toNum(tokenAttr?.total_reserve_in_usd) ??
+            0,
+          dexId: first?.relationships?.dex?.data?.id ?? 'solana-dex',
         },
       ]
     }
@@ -599,6 +675,7 @@ export async function searchSolanaTokens(query: string): Promise<SearchTokenResu
   const seen = new Map<string, SearchTokenResult>()
 
   for (const p of res.data) {
+    if (isSpoofedReservePool(p)) continue
     const mint = extractMint(p.relationships?.base_token?.data?.id)
     if (!mint) continue
     const reserveUsd = toNum(p.attributes.reserve_in_usd) ?? 0

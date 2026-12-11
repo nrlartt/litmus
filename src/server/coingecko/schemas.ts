@@ -22,6 +22,7 @@ export const PoolItemSchema = z
         name: z.string(),
         pool_created_at: z.string().nullable().optional(),
         base_token_price_usd: NumLike,
+        quote_token_price_usd: NumLike,
         fdv_usd: NumLike,
         market_cap_usd: NumLike,
         reserve_in_usd: NumLike,
@@ -126,6 +127,35 @@ export const TokenInfoResponseSchema = z
               })
               .passthrough()
               .nullable()
+              .optional(),
+          })
+          .passthrough(),
+      })
+      .passthrough(),
+  })
+  .passthrough()
+
+export const TokenMarketResponseSchema = z
+  .object({
+    data: z
+      .object({
+        id: z.string().optional(),
+        attributes: z
+          .object({
+            address: z.string(),
+            name: z.string().nullable().optional(),
+            symbol: z.string().nullable().optional(),
+            image_url: z.string().nullable().optional(),
+            coingecko_coin_id: z.string().nullable().optional(),
+            price_usd: NumLike,
+            fdv_usd: NumLike,
+            market_cap_usd: NumLike,
+            total_reserve_in_usd: NumLike,
+            volume_usd: z
+              .object({
+                h24: NumLike,
+              })
+              .passthrough()
               .optional(),
           })
           .passthrough(),
