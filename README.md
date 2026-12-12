@@ -30,8 +30,8 @@ LITMUS audits where Solana DEX volume comes from real market breadth versus reci
 LITMUS uses CoinGecko Pro/Analyst API endpoints (`pro-api.coingecko.com/api/v3`) server-side with token-bucket rate limiting and SWR caching (`src/server/coingecko/`):
 
 1. `/onchain/pools/megafilter` (`networks=solana`, `h24_volume_usd_desc` & `quote_token_preset=rwa_stock`): powers Today's Desk volume quality breakdown, spot dispersion map, and tokenized stock tracking.
-2. `/onchain/networks/solana/trending_pools` & `/onchain/search/pools`: surfaces emerging Solana pools and powers live token search.
-3. `/onchain/networks/solana/tokens/{mint}/info`, `pools`, `ohlcv/day`, `ohlcv/hour`, `holders_chart`, `top_holders`, and `trades`: drives every 5-pillar Token Dossier, `5m-24h` velocity strip, Holder Divergence chart, Whale-vs-Retail swap tape, and Head-to-Head Compare.
+2. `/onchain/networks/solana/new_pools`, `/onchain/networks/solana/trending_pools`, and `/onchain/search/pools`: surfaces emerging launches, Clone Ticker Radar clusters, and live token search.
+3. `/onchain/networks/solana/tokens/{mint}`, `info`, `pools`, `ohlcv/day`, `ohlcv/hour`, `holders_chart`, `top_holders`, and `trades`: drives every 5-pillar Token Dossier, `5m-24h` velocity strip, Holder Divergence chart, Whale-vs-Retail swap tape, and Head-to-Head Compare.
 4. `/onchain/wallets/{address}/balances`: retrieves live Solana token holdings for the Wallet Exposure Check before cross-auditing each holding against its active DEX pools.
 5. `/companies/public_treasury/solana`, `/coins/categories`, and `/coins/solana`: powers institutional SOL treasury cushions, 24h sector flows, and live SOL header pricing.
 

@@ -66,6 +66,8 @@ test.describe('LITMUS v4 live end-to-end verification', () => {
     await page.waitForTimeout(150)
     await page.getByRole('button', { name: 'Full View' }).click()
 
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.waitForTimeout(150)
     await page.screenshot({
       path: path.join(DOCS_MEDIA_DIR, 'desk-overview.png'),
       fullPage: false,
@@ -137,6 +139,8 @@ test.describe('LITMUS v4 live end-to-end verification', () => {
     await page.getByRole('button', { name: '$250.0K' }).click()
     await expect(page.getByText('$250,000')).toBeVisible()
 
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.waitForTimeout(150)
     await page.screenshot({
       path: path.join(DOCS_MEDIA_DIR, 'token-audit.png'),
       fullPage: false,
